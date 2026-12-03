@@ -99,6 +99,8 @@ app.use(cors({
         if (!allowed.length) return callback(null, true);
         return callback(null, allowed.includes(origin) || APP_WEBVIEW_ORIGINS.includes(origin));
     },
+    // Let browsers reuse the preflight answer instead of sending an OPTIONS before every API call.
+    maxAge: 7200,
 }));
 app.use(morgan('dev'));
 app.use(express.json({

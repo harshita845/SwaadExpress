@@ -609,7 +609,10 @@ export default function OrdersPage({ statusKey = "all" }) {
       return undefined
     }
 
-    const socket = io(resolveSocketOrigin(), {
+    const socketOrigin = resolveSocketOrigin()
+    if (!socketOrigin) return undefined
+
+    const socket = io(socketOrigin, {
       transports: ["websocket", "polling"],
       reconnection: true,
       reconnectionAttempts: Infinity,

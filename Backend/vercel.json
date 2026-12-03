@@ -1,7 +1,18 @@
 {
   "version": 2,
   "functions": {
-    "api/index.js": { "maxDuration": 60, "includeFiles": "src/**" }
+    "api/index.js": {
+      "maxDuration": 60,
+      "includeFiles": "src/**"
+    }
   },
-  "rewrites": [{ "source": "/(.*)", "destination": "/api/index.js" }]
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/api/index.js"
+    }
+  ],
+  "regions": [
+    "bom1"
+  ]
 }

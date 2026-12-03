@@ -51,7 +51,15 @@ export const ensurePaymentIndexes = async () => {
 export const connectDB = async () => {
     try {
         const isLocal = config.mongodbUri.includes('127.0.0.1') || config.mongodbUri.includes('localhost');
-        const conn = await mongoose.connect(config.mongodbUri, {
+        // Serverless (Vercel): each instance serves few requests at a time, and index builds are
+        // left to the long-running server (they're already in place) so cold starts stay fast.
+        const serverless = Boolean(process.env.VERCEL);
+        const conn = await mongoose.connect(config.mongodbUri, serverless ? {
+            maxPoolSize: 10,
+            minPoolSize: 0,
+            socketTimeoutMS: 45000,
+            autoIndex: false,
+        } : {
             maxPoolSize: 100,       // Handle up to 100 concurrent DB operations (default is ~5-10)
             minPoolSize: 5,         // Keep 5 connections warm for instant response
             socketTimeoutMS: 45000, // Timeout idle sockets after 45s
@@ -61,7 +69,7 @@ export const connectDB = async () => {
         } else {
             logger.warn(`⚠️  MongoDB Connected to [PRODUCTION / ATLAS]: ${conn.connection.host}/${conn.connection.name}`);
         }
-        await ensurePaymentIndexes();
+        if (!serverless) await ensurePaymentIndexes();
     } catch (error) {
         logger.error(`MongoDB connection error: ${error.message}`);
         process.exit(1);

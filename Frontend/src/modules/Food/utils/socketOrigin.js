@@ -49,6 +49,10 @@ function toSocketOriginFromApi(apiUrl) {
  * You can override explicitly with VITE_SOCKET_BASE_URL.
  */
 export function resolveSocketOrigin() {
+  // VITE_SOCKET_BASE_URL=off: no live socket server (e.g. Vercel hosting) - don't try to connect.
+  if (/^(off|none|false|disabled)$/i.test(SOCKET_BASE_URL)) {
+    return '';
+  }
   if (SOCKET_BASE_URL) {
     return SOCKET_BASE_URL;
   }
