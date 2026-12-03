@@ -8,9 +8,9 @@
  * already has restaurants. The source database is only read, never changed.
  *
  * What ends up in the target:
- *   - Zones: "Indore Zone" (copied) and a new "Barmer Zone" (Rajasthan). Nothing else.
+ *   - Zones: "Indore Zone" (copied) and a new "Balotra Zone" (Rajasthan). Nothing else.
  *   - Restaurants: the 3 Indore restaurants, plus 3 restaurants from other zones re-pinned to
- *     Barmer addresses. Each one's items, combos, menu, outlet timings and commission rule come
+ *     Balotra addresses. Each one's items, combos, menu, outlet timings and commission rule come
  *     along, so no item ever belongs to a restaurant in another zone.
  *   - Categories: global ones, plus restaurant-scoped ones of the copied restaurants only.
  *   - Platform settings: admin login, fees, plans, banners, landing page, business settings and
@@ -41,27 +41,27 @@ const secrets = JSON.parse(fs.readFileSync(secretsPath, 'utf8'));
 const BRAND = 'SwaadExpress';
 const INDORE_ZONE_NAME = 'Indore Zone';
 
-// Restaurants moved to Barmer, with real Barmer localities (pincode 344001)
-const BARMER_RESTAURANTS = {
-    'Amritsari Tadka': { addressLine1: 'Station Road, Near Railway Station', area: 'Station Road', landmark: 'Near Barmer Railway Station', lat: 25.7468, lng: 71.3925 },
-    'The Pind Cafe': { addressLine1: 'Ahinsa Circle, Sardarpura', area: 'Sardarpura', landmark: 'Near Ahinsa Circle', lat: 25.7555, lng: 71.3870 },
-    'South Indian Dosa House': { addressLine1: 'Gandhi Chowk, Main Market', area: 'Gandhi Chowk', landmark: 'Near Gandhi Chowk', lat: 25.7510, lng: 71.3990 }
+// Restaurants moved to Balotra, with real Balotra localities (pincode 344022)
+const BALOTRA_RESTAURANTS = {
+    'Amritsari Tadka': { addressLine1: 'Station Road, Near Railway Station', area: 'Station Road', landmark: 'Near Balotra Railway Station', lat: 25.8290, lng: 72.2420 },
+    'The Pind Cafe': { addressLine1: 'Khed Road, Near Bus Stand', area: 'Khed Road', landmark: 'Near Balotra Bus Stand', lat: 25.8400, lng: 72.2330 },
+    'South Indian Dosa House': { addressLine1: 'Sadar Bazaar, Main Market', area: 'Sadar Bazaar', landmark: 'Near Sadar Bazaar', lat: 25.8335, lng: 72.2385 }
 };
 
-const BARMER_ZONE = {
+const BALOTRA_ZONE = {
     _id: new mongoose.Types.ObjectId(),
-    name: 'Barmer Zone',
-    zoneName: 'Barmer Zone',
+    name: 'Balotra Zone',
+    zoneName: 'Balotra Zone',
     country: 'India',
-    serviceLocation: 'Barmer, Rajasthan',
+    serviceLocation: 'Balotra, Rajasthan',
     unit: 'kilometer',
     coordinates: [
-        { latitude: 25.70, longitude: 71.34 },
-        { latitude: 25.80, longitude: 71.34 },
-        { latitude: 25.80, longitude: 71.45 },
-        { latitude: 25.70, longitude: 71.45 }
+        { latitude: 25.78, longitude: 72.17 },
+        { latitude: 25.97, longitude: 72.17 },
+        { latitude: 25.97, longitude: 72.32 },
+        { latitude: 25.78, longitude: 72.32 }
     ],
-    centerPoint: { latitude: 25.7521, longitude: 71.3967 },
+    centerPoint: { latitude: 25.875, longitude: 72.245 },
     isActive: true,
     createdAt: new Date(),
     updatedAt: new Date()
@@ -96,23 +96,23 @@ const run = async () => {
     // Zones
     const indore = await src.collection('food_zones').findOne({ name: INDORE_ZONE_NAME });
     if (!indore) throw new Error('Indore Zone not found in source');
-    add('food_zones', [indore, BARMER_ZONE]);
+    add('food_zones', [indore, BALOTRA_ZONE]);
 
     // Restaurants
     const indoreRestaurants = await src.collection('food_restaurants').find({ zoneId: indore._id }).toArray();
-    const barmerSource = await src.collection('food_restaurants')
-        .find({ restaurantName: { $in: Object.keys(BARMER_RESTAURANTS) } }).toArray();
-    if (barmerSource.length !== Object.keys(BARMER_RESTAURANTS).length) {
-        throw new Error('Some Barmer source restaurants are missing');
+    const balotraSource = await src.collection('food_restaurants')
+        .find({ restaurantName: { $in: Object.keys(BALOTRA_RESTAURANTS) } }).toArray();
+    if (balotraSource.length !== Object.keys(BALOTRA_RESTAURANTS).length) {
+        throw new Error('Some Balotra source restaurants are missing');
     }
-    const barmerRestaurants = barmerSource.map((r) => {
-        const a = BARMER_RESTAURANTS[r.restaurantName];
-        const address = `${a.addressLine1}, Barmer, Rajasthan 344001, India`;
-        const place = { addressLine1: a.addressLine1, addressLine2: '', area: a.area, city: 'Barmer', state: 'Rajasthan', pincode: '344001', landmark: a.landmark };
+    const balotraRestaurants = balotraSource.map((r) => {
+        const a = BALOTRA_RESTAURANTS[r.restaurantName];
+        const address = `${a.addressLine1}, Balotra, Rajasthan 344022, India`;
+        const place = { addressLine1: a.addressLine1, addressLine2: '', area: a.area, city: 'Balotra', state: 'Rajasthan', pincode: '344022', landmark: a.landmark };
         return {
             ...r,
             ...place,
-            zoneId: BARMER_ZONE._id,
+            zoneId: BALOTRA_ZONE._id,
             location: {
                 ...(r.location || {}),
                 type: 'Point',
@@ -126,7 +126,7 @@ const run = async () => {
             updatedAt: new Date()
         };
     });
-    const restaurants = [...indoreRestaurants, ...barmerRestaurants].map((r) => ({
+    const restaurants = [...indoreRestaurants, ...balotraRestaurants].map((r) => ({
         ...r, fcmTokens: [], fcmTokenMobile: [], pushDevices: []
     }));
     add('food_restaurants', restaurants);
@@ -201,7 +201,7 @@ const run = async () => {
         console.log(`  ${col.padEnd(36)} ${docs.length}`);
     }
     for (const r of restaurants) {
-        const zone = idStr(r.zoneId) === idStr(BARMER_ZONE._id) ? 'Barmer' : 'Indore';
+        const zone = idStr(r.zoneId) === idStr(BALOTRA_ZONE._id) ? 'Balotra' : 'Indore';
         const n = plan.food_items.filter((i) => idStr(i.restaurantId) === idStr(r._id)).length;
         console.log(`  [${zone}] ${r.restaurantName} — ${r.city}, ${n} items`);
     }
