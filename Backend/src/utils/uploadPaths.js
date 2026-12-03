@@ -7,6 +7,10 @@ import { fileURLToPath } from 'url';
 const BACKEND_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const isDevLike = () => ['development', 'test'].includes(String(process.env.NODE_ENV || '').trim().toLowerCase());
 
-export const defaultUploadRoot = () => (isDevLike() ? path.join(BACKEND_ROOT, 'uploads') : '/var/www/uploads');
+export const defaultUploadRoot = () => {
+    // Serverless (Vercel): only /tmp is writable; real uploads go to Cloudinary.
+    if (process.env.VERCEL) return '/tmp/uploads';
+    return isDevLike() ? path.join(BACKEND_ROOT, 'uploads') : '/var/www/uploads';
+};
 
 export const resolveUploadRoot = () => defaultUploadRoot();

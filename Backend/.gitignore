@@ -43,3 +43,5 @@ Thumbs.db
 *.pem
 AuthKey_*
 serviceAccount*.json
+.vercel
+.env*
