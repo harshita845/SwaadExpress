@@ -16,6 +16,7 @@ import { useDelayedLoading } from "@food/hooks/useDelayedLoading"
 import { getPlaceholderImage } from "@/shared/utils/media.js"
 import { calculateDistance } from "@food/utils/common"
 import { useAppLogo } from "@food/hooks/useAppLogo"
+import useAppBackNavigation from "@food/hooks/useAppBackNavigation"
 
 const BACKEND_ORIGIN = API_BASE_URL.replace(/\/api(\/v\d+)?\/?$/, "")
 
@@ -44,6 +45,7 @@ const pickRestaurantImage = (restaurant) => {
 }
 
 export default function Restaurants() {
+  const goBack = useAppBackNavigation()
   const { addFavorite, removeFavorite, isFavorite } = useProfile()
   const { location: userLocation, zoneId } = useAppLocation()
   const logoUrl = useAppLogo('user_app') || "/logo.png"
@@ -143,11 +145,9 @@ export default function Restaurants() {
       <div className="max-w-7xl mx-auto px-3 sm:px-4 md:px-6 lg:px-8 xl:px-12 py-4 sm:py-6 md:py-8 lg:py-10 space-y-4 sm:space-y-6 lg:space-y-8">
         <ScrollReveal>
           <div className="flex items-center gap-3 sm:gap-4 lg:gap-5 mb-4 lg:mb-6">
-            <Link to="/">
-              <Button variant="ghost" size="icon" className="rounded-full h-11 w-11 bg-[#F6EDCF] hover:bg-[#EEDBA0] dark:bg-gray-800">
-                <ArrowLeft className="h-5 w-5 text-[#8C6914] dark:text-gray-100" />
-              </Button>
-            </Link>
+            <Button variant="ghost" size="icon" onClick={goBack} aria-label="Back" className="rounded-full h-11 w-11 bg-[#F6EDCF] hover:bg-[#EEDBA0] dark:bg-gray-800">
+              <ArrowLeft className="h-5 w-5 text-[#8C6914] dark:text-gray-100" />
+            </Button>
             <TextReveal className="flex items-center gap-2 sm:gap-3 lg:gap-4">
               <div>
                 <h1 className="text-lg sm:text-xl md:text-2xl lg:text-3xl xl:text-4xl font-bold text-gray-900 dark:text-white">
