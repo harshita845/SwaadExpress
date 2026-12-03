@@ -2411,12 +2411,6 @@ function RestaurantDetailsContent() {
   if (loadingRestaurant && !restaurant) {
     return (
       <>
-        {showScanAnimation && (
-          <MenuScanAnimation
-            duration={2200}
-            onComplete={() => setShowScanAnimation(false)}
-          />
-        )}
         <RestaurantDetailSkeleton />
       </>
     )
@@ -2474,6 +2468,7 @@ function RestaurantDetailsContent() {
       {showScanAnimation && (
         <MenuScanAnimation
           duration={2200}
+          ready={!loadingRestaurant && !loadingMenuItems}
           onComplete={() => setShowScanAnimation(false)}
         />
       )}

@@ -429,10 +429,10 @@ export default function Under250() {
   const handleCategorySwitch = useCallback((categoryId) => {
     setIsSwitchingCategory(true)
     setActiveCategory(categoryId)
-    // Small artificial delay to show skeleton and allow images to load gracefully
+    // Brief skeleton so the list swap doesn't flash
     setTimeout(() => {
       setIsSwitchingCategory(false)
-    }, 400)
+    }, 150)
   }, [])
 
   // Helper function to parse distance (e.g., "0.4 km" -> 0.4)
@@ -1279,6 +1279,7 @@ export default function Under250() {
       {showScanAnimation && (
         <MenuScanAnimation
           duration={2200}
+          ready={!loadingRestaurants}
           onComplete={() => setShowScanAnimation(false)}
         />
       )}
