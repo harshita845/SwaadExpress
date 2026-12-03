@@ -1,0 +1,26 @@
+branch_structure.json
+temp_auto_push.bat
+temp_interactive_push.bat
+backups/
+*.dump
+
+
+# built APKs (large binaries, not tracked)
+releases/*.apk
+releases/*.aab
+
+# upload keystore + credentials (never commit)
+keystores/
+config.bat
+node_modules
+
+# old release bundles (large binaries)
+releases/*.zip
+
+# OS / local tool files
+.DS_Store
+.claude/settings.local.json
+
+# throwaway scripts with local secrets
+Backend/scratch_token.js
+*.log
