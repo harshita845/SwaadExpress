@@ -1967,27 +1967,7 @@ export default function Cart() {
         return
       }
 
-      // Check if any delivery partners are available online in the zone (for immediate orders)
-      if (!isScheduled) {
-        try {
-          const availRes = await orderAPI.checkRiderAvailability({
-            restaurantId: finalRestaurantId,
-            zoneId: zoneId || defaultAddress?.zoneId || undefined,
-          });
-          if (availRes?.data?.data && availRes.data.data.available === false) {
-            toast.error("All riders are busy, kindly try after some time");
-            setIsPlacingOrder(false);
-            return;
-          }
-        } catch (availErr) {
-          const msg = availErr?.response?.data?.message || availErr?.message;
-          if (msg && msg.toLowerCase().includes('busy')) {
-            toast.error("All riders are busy, kindly try after some time");
-            setIsPlacingOrder(false);
-            return;
-          }
-        }
-      }
+      // No rider-availability gate: orders wait unassigned until a rider of the zone goes online.
 
       // Create order in backend
       const orderResponse = await orderAPI.createOrder(orderPayload)
@@ -2272,14 +2252,13 @@ export default function Cart() {
     }
   }
 
+  // Leave the success screen up while navigating: hiding it first would re-render this page with
+  // the (now cleared) cart and flash "Your cart is empty" before the tracking page appears. The page
+  // unmounts on navigation, which resets this state anyway. `replace` keeps Back from landing on the
+  // empty cart.
   const handleGoToOrders = () => {
-    setShowOrderSuccess(false)
-    setShowSavingsCongrats(false)
-    setCongratssSavingsAmount(0)
-    setCongratssSavingsPercentage(0)
-    setCongratssSavingsItems([])
-    setOrderSuccessSavingsAmount(0)
     navigate(`/user/orders/${placedOrderId}?confirmed=true`, {
+      replace: true,
       state: { order: placedOrder },
     })
   }

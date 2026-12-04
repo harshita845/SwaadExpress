@@ -474,6 +474,18 @@ export const removeOwnerPushDevice = async ({ ownerType, ownerId, fcmToken, voip
     return { success: true };
 };
 
+/**
+ * Marks which app a push is for (data.audience: user | restaurant | delivery | admin).
+ * All apps can share one browser origin and thus one FCM token, so the receiving app uses this
+ * to ignore pushes meant for another app (e.g. a restaurant's "New order" in the customer app).
+ */
+const AUDIENCE_BY_OWNER_TYPE = { USER: 'user', RESTAURANT: 'restaurant', DELIVERY_PARTNER: 'delivery', DELIVERY: 'delivery', ADMIN: 'admin' };
+export const withPushAudience = (payload = {}, ownerType) => {
+    const audience = AUDIENCE_BY_OWNER_TYPE[String(ownerType || '').toUpperCase()];
+    if (!audience) return payload;
+    return { ...payload, data: { ...(payload?.data || {}), audience } };
+};
+
 export const sendPushNotification = async (tokens, payload = {}) => {
     const projectId = getFirebaseProjectId();
     const accessToken = await getFirebaseAccessToken();
@@ -529,7 +541,7 @@ export const sendPushNotification = async (tokens, payload = {}) => {
 
 export const sendNotificationToOwner = async ({ ownerType, ownerId, payload, platform } = {}) => {
     // 💡 Clone the payload to avoid side-effects (e.g. adding multiple prefixes to the same object during broadcasting)
-    const enrichedPayload = { ...payload };
+    const enrichedPayload = withPushAudience({ ...payload }, ownerType);
 
     // 🏷️ Add Highlighter Prefix to the Title
     if (enrichedPayload && !enrichedPayload.skipHighlighter) {

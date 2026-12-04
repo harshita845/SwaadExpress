@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { Server } from 'socket.io';
 import { Emitter } from '@socket.io/redis-emitter';
 import { config } from './env.js';
@@ -8,6 +9,86 @@ import { getFirebaseDB } from './firebase.js';
 
 let io = null;
 let redisEmitter = null;
+let httpBridge = null;
+
+/*
+ * HTTP bridge (no Redis): the API server (server.js) and the socket server (socket-server.js) are
+ * separate processes. With Redis they share events through the Redis emitter; without it, events
+ * created by the API (new order, status updates, rider offers) would never reach connected apps.
+ * The bridge forwards each io.to(room).emit(event, data) to the socket server's /internal/emit,
+ * which emits it for real. Authenticated with a key derived from the JWT secret both share.
+ */
+const BRIDGE_PATH = '/internal/emit';
+
+export const getBridgeKey = () => {
+    const secret = config.jwtAccessSecret || process.env.JWT_ACCESS_SECRET || process.env.JWT_SECRET || '';
+    return process.env.SOCKET_BRIDGE_KEY ||
+        (secret ? crypto.createHmac('sha256', secret).update('socket-bridge-v1').digest('hex') : '');
+};
+
+const createHttpBridge = () => {
+    const url = process.env.SOCKET_BRIDGE_URL || `http://127.0.0.1:${config.socketPort || 5001}${BRIDGE_PATH}`;
+    let lastFailureLogAt = 0;
+    const send = (rooms, event, data) => {
+        const key = getBridgeKey();
+        if (!key) return;
+        let body;
+        try {
+            body = JSON.stringify({ rooms, event, data });
+        } catch (err) {
+            logger.warn(`[SocketBridge] Could not serialise "${event}": ${err.message}`);
+            return;
+        }
+        fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Socket-Bridge-Key': key },
+            body,
+            signal: AbortSignal.timeout(5000)
+        }).then((res) => {
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        }).catch((err) => {
+            const now = Date.now();
+            if (now - lastFailureLogAt > 60000) {
+                lastFailureLogAt = now;
+                logger.warn(`[SocketBridge] Socket server unreachable at ${url} (${err.message}); live events are not delivered. Is socket-server.js running?`);
+            }
+        });
+    };
+    const target = (rooms) => ({
+        to: (room) => target([...rooms, String(room)]),
+        in: (room) => target([...rooms, String(room)]),
+        emit: (event, ...args) => {
+            send(rooms, event, args[0]);
+            return true;
+        }
+    });
+    logger.info(`[SocketBridge] Redis disabled: forwarding socket events over HTTP to ${url}`);
+    return {
+        to: (room) => target([String(room)]),
+        in: (room) => target([String(room)]),
+        emit: (event, ...args) => {
+            send([], event, args[0]);
+            return true;
+        }
+    };
+};
+
+/** Express handler for socket-server.js: emits events forwarded by the API server's bridge. */
+export const handleBridgeEmit = (req, res) => {
+    const key = getBridgeKey();
+    const given = String(req.headers['x-socket-bridge-key'] || '');
+    const valid = key && given.length === key.length &&
+        crypto.timingSafeEqual(Buffer.from(given), Buffer.from(key));
+    if (!valid) return res.status(403).json({ success: false });
+    if (!io) return res.status(503).json({ success: false, message: 'Socket.IO not ready' });
+
+    const { rooms, event, data } = req.body || {};
+    if (typeof event !== 'string' || !event) return res.status(400).json({ success: false });
+    const roomList = Array.isArray(rooms) ? rooms.filter((r) => typeof r === 'string' && r) : [];
+    if (roomList.length) io.to(roomList).emit(event, data);
+    else io.emit(event, data);
+    return res.json({ success: true });
+};
 
 function logDeliverySocket(message, extra = {}) {
     const suffix = Object.keys(extra).length ? ` ${JSON.stringify(extra)}` : '';
@@ -16,7 +97,8 @@ function logDeliverySocket(message, extra = {}) {
 
 function getTokenFromHandshake(socket) {
     const authToken = socket?.handshake?.auth?.token;
-    if (typeof authToken === 'string' && authToken.trim()) return authToken.trim();
+    // Some clients send "Bearer <jwt>" here (admin panel); accept both forms.
+    if (typeof authToken === 'string' && authToken.trim()) return authToken.trim().replace(/^Bearer\s+/i, '');
     const header = socket?.handshake?.headers?.authorization || socket?.handshake?.headers?.Authorization;
     if (typeof header === 'string' && header.startsWith('Bearer ')) return header.substring(7).trim();
     const queryToken = socket?.handshake?.query?.token;
@@ -215,11 +297,11 @@ export const initSocket = async (server) => {
             const speed = Number.isFinite(Number(data.speed)) ? Number(data.speed) : 0;
             const accuracy = Number.isFinite(Number(data.accuracy)) ? Number(data.accuracy) : null;
 
-            // Throttle: max one broadcast per 10s per orderId
-            // (reduces server→client events and network consumption)
+            // Throttle: max one broadcast per 4s per orderId - smooth enough for the customer's
+            // map (it interpolates between points) while keeping traffic low.
             const now = Date.now();
             const lastTS = _lastLocationBroadcast[data.orderId] || 0;
-            if (now - lastTS < 10000) return;
+            if (now - lastTS < 4000) return;
             _lastLocationBroadcast[data.orderId] = now;
 
             // ── MINIFIED tracking payload (sent to users watching the map) ──
@@ -450,6 +532,11 @@ export const initRedisEmitter = (redisClient) => {
 export const getIO = () => {
     if (io) return io;
     if (redisEmitter) return redisEmitter;
+    // Serverless (Vercel) has no socket server to forward to.
+    if (!config.redisEnabled && !process.env.VERCEL) {
+        httpBridge = httpBridge || createHttpBridge();
+        return httpBridge;
+    }
     
     logger.warn(
         `[SocketInit] Socket.IO not initialized (No local Server or Redis Emitter). redisEnabled=${config.redisEnabled} redisUrlPresent=${Boolean(config.redisUrl)} pid=${process.pid}`

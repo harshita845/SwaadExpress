@@ -378,7 +378,7 @@ const transformOrderForTracking = (apiOrder, previousOrder = null, explicitResta
       phone: apiOrder.deliveryPartnerId.phone || apiOrder.deliveryPartnerId.phoneNumber || '',
       avatar: apiOrder.deliveryPartnerId.avatar || apiOrder.deliveryPartnerId.profilePicture || null
     } : (previousOrder?.deliveryPartner || null),
-    deliveryPartnerId: apiOrder?.deliveryPartnerId?._id || apiOrder?.deliveryPartnerId || apiOrder?.dispatch?.deliveryPartnerId?._id || apiOrder?.dispatch?.deliveryPartnerId || apiOrder?.assignmentInfo?.deliveryPartnerId || null,
+    deliveryPartnerId: apiOrder?.deliveryPartnerId?._id || apiOrder?.deliveryPartnerId || apiOrder?.dispatch?.deliveryPartnerId?._id || apiOrder?.dispatch?.deliveryPartnerId || apiOrder?.assignmentInfo?.deliveryPartnerId || previousOrder?.deliveryPartnerId || previousOrder?.dispatch?.deliveryPartnerId || null,
     dispatch: apiOrder?.dispatch || previousOrder?.dispatch || null,
     assignmentInfo: apiOrder?.assignmentInfo || previousOrder?.assignmentInfo || null,
     tracking: apiOrder?.tracking || previousOrder?.tracking || {},
@@ -558,7 +558,15 @@ export default function OrderTracking() {
 
   // Check if order is already rated
   const hasRestaurantRating = Number.isFinite(Number(order?.ratings?.restaurant?.rating || order?.restaurantRating))
-  const hasDeliveryPartner = !!(order?.deliveryPartnerId || order?.deliveryPartnerName)
+  // A rider can be recorded in several places depending on which update last refreshed the order
+  // (API poll, socket status event, local cache); the server requires a rider rating whenever one delivered it.
+  const hasDeliveryPartner = !!(
+    order?.deliveryPartnerId ||
+    order?.deliveryPartnerName ||
+    order?.deliveryPartner?.name ||
+    order?.dispatch?.deliveryPartnerId ||
+    order?.assignmentInfo?.deliveryPartnerId
+  )
   const hasDeliveryRating = Number.isFinite(Number(order?.ratings?.deliveryPartner?.rating || order?.deliveryPartnerRating))
   const isOrderRated = hasRestaurantRating && (!hasDeliveryPartner || hasDeliveryRating)
 
@@ -571,7 +579,7 @@ export default function OrderTracking() {
   }
 
   const handleSubmitRating = async () => {
-    const deliveryPartnerCheck = !!(order?.deliveryPartnerId || order?.deliveryPartnerName)
+    const deliveryPartnerCheck = hasDeliveryPartner
     const isMissingDeliveryRating = deliveryPartnerCheck && selectedDeliveryRating === null
     if (!order || selectedRestaurantRating === null || isMissingDeliveryRating) {
       toast.error("Please select all required ratings first")

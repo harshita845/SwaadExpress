@@ -93,6 +93,10 @@ const isActiveOrder = (order) => {
   const phase = getOrderPhase(order);
   if (TERMINAL_STATUSES.has(status)) return false;
   if (phase === "completed" || phase === "delivered") return false;
+  // Online-payment order whose payment never completed: nothing to track.
+  const paymentMethod = String(order?.payment?.method || order?.paymentMethod || "").toLowerCase();
+  const paymentStatus = String(order?.payment?.status || order?.paymentStatus || "").toLowerCase();
+  if (paymentMethod === "razorpay" && (paymentStatus === "created" || paymentStatus === "failed")) return false;
 
   // Don't show live tracker for scheduled orders that haven't started yet
   // They stay in 'confirmed' status until the restaurant starts preparing them.
@@ -194,12 +198,24 @@ function OrderTrackingCardInner({ hasBottomNav = true }) {
 
   const uniqueOrders = useMemo(() => {
     const isMongoObjectId = (value) => /^[a-f0-9]{24}$/i.test(String(value || ""));
-    const serverKeys = new Set(
-      (apiOrders || []).map((o) => String(getOrderKey(o) || "")).filter(Boolean),
-    );
+    const idsOf = (o) => [o?.id, o?._id, o?.orderId, o?.orderMongoId].map((v) => String(v || "")).filter(Boolean);
+    const serverKeys = new Set();
+    (apiOrders || []).forEach((o) => idsOf(o).forEach((id) => serverKeys.add(id)));
     const seen = new Set();
+    const LOCAL_GRACE_MS = 10 * 60 * 1000;
 
-    return [...apiOrders, ...contextOrders].filter((order) => {
+    // The server is the source of truth. A locally saved order (localStorage "userOrders") is only
+    // used when the server doesn't know it yet: an order placed moments ago. Otherwise a stale
+    // local copy ("preparing") would keep the tracker on screen after the order was delivered.
+    const localOrders = (contextOrders || []).filter((order) => {
+      const ids = idsOf(order);
+      if (ids.some((id) => serverKeys.has(id))) return false;
+      // Age check applies even before the server list arrives (or if that request hangs).
+      const placedAt = new Date(order?.createdAt || order?.orderDate || order?.date || 0).getTime();
+      return Number.isFinite(placedAt) && Date.now() - placedAt < LOCAL_GRACE_MS;
+    });
+
+    return [...apiOrders, ...localOrders].filter((order) => {
       const key = getOrderKey(order);
       if (!key || seen.has(key)) {
         return false;
@@ -301,37 +317,87 @@ function OrderTrackingCardInner({ hasBottomNav = true }) {
     return () => clearInterval(interval);
   }, [activeOrder]);
 
-  // Proactive verification for active orders not found in recent API list
+  // Before showing an order that the server list didn't confirm (a local copy, or the list
+  // request is slow/failed), ask the server for that one order. Terminal or unknown -> hide.
+  const verifiedKeysRef = useRef(new Map()); // key -> last check time
   useEffect(() => {
-    // Wait for the server list first: stale local orders are then filtered out without a 404 probe.
-    if (!hasFetchedApi) return;
-    const key = getOrderKey(activeOrder);
+    const key = String(getOrderKey(activeOrder) || "");
     if (!key || invalidOrderIds.has(key)) return;
+    const idsOf = (o) => [o?.id, o?._id, o?.orderId, o?.orderMongoId].map((v) => String(v || "")).filter(Boolean);
+    const activeIds = idsOf(activeOrder);
+    const confirmedByList = apiOrders.some((o) => idsOf(o).some((id) => activeIds.includes(id)));
+    if (confirmedByList) return;
 
-    // If order is present in the recent server-provided list, we consider it valid without extra check
-    const isRecentlyConfirmed = apiOrders.some((o) => getOrderKey(o) === key);
-    if (isRecentlyConfirmed) return;
+    const lastCheck = verifiedKeysRef.current.get(key) || 0;
+    if (Date.now() - lastCheck < 20000) return;
+    verifiedKeysRef.current.set(key, Date.now());
 
-    const verifyOrderExists = async () => {
-      try {
-        await orderAPI.getOrderDetails(key);
-      } catch (error) {
-        if (error?.response?.status === 404 || error?.response?.status === 400) {
-          setInvalidOrderIds((prev) => {
-            const next = new Set(prev);
-            next.add(key);
-            return next;
-          });
+    const markInvalid = () =>
+      setInvalidOrderIds((prev) => {
+        const next = new Set(prev);
+        activeIds.forEach((id) => next.add(id));
+        next.add(key);
+        return next;
+      });
+
+    (async () => {
+      // A local copy may carry a client-only id ("ORD-..."): try the server ids first.
+      const candidates = [activeOrder?.orderMongoId, activeOrder?._id, activeOrder?.orderId, key]
+        .map((v) => String(v || ""))
+        .filter((v, i, arr) => v && arr.indexOf(v) === i && !/^ORD-/.test(v));
+      if (!candidates.length) { markInvalid(); return; }
+      for (const id of candidates) {
+        try {
+          const response = await orderAPI.getOrderDetails(id);
+          const fresh = response?.data?.data?.order || response?.data?.order || response?.data?.data || null;
+          if (!fresh) continue;
+          if (!isActiveOrder(fresh)) markInvalid();
+          else setActiveOrderOverride(fresh);
+          return;
+        } catch (error) {
+          const status = error?.response?.status;
+          if (status === 404 || status === 400) continue;
+          return; // network/server hiccup: keep showing, re-check later
         }
       }
-    };
+      markInvalid();
+    })();
+  }, [activeOrder, apiOrders, invalidOrderIds]);
 
-    verifyOrderExists();
-  }, [activeOrder, apiOrders, invalidOrderIds, hasFetchedApi]);
+  // Coming back to the tab: refresh the order list so a delivered/cancelled order disappears.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible") fetchOrders();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+    };
+  }, [fetchOrders]);
 
   const [dismissedKey, setDismissedKey] = useState(null);
 
-  if (!activeOrder) {
+  // Only show what the server has confirmed: an order present in the server list, or one the
+  // server returned as still active when asked directly (activeOrderOverride). A copy saved in the
+  // browser is never shown on its own, so a reload can't flash a stale "Preparing your order"
+  // for an order that was delivered while the list was still loading.
+  const displayOrder = (() => {
+    if (!activeOrder || !hasFetchedApi) return null;
+    const ids = [activeOrder?.id, activeOrder?._id, activeOrder?.orderId, activeOrder?.orderMongoId]
+      .map((v) => String(v || ""))
+      .filter(Boolean);
+    const inServerList = apiOrders.some((o) =>
+      [o?.id, o?._id, o?.orderId, o?.orderMongoId].some((v) => v && ids.includes(String(v))),
+    );
+    const confirmedDirectly =
+      activeOrderOverride && getOrderKey(activeOrderOverride) === getOrderKey(activeOrder);
+    if (!inServerList && !confirmedDirectly) return null;
+    return isActiveOrder(activeOrder) ? activeOrder : null;
+  })();
+
+  if (!displayOrder) {
     return null;
   }
 
@@ -347,7 +413,12 @@ function OrderTrackingCardInner({ hasBottomNav = true }) {
   }
 
   const restaurantName =
-    activeOrder.restaurant || activeOrder.restaurantName || "Restaurant";
+    (typeof activeOrder.restaurant === "string" && activeOrder.restaurant) ||
+    activeOrder.restaurantName ||
+    activeOrder.restaurantId?.restaurantName ||
+    activeOrder.restaurant?.restaurantName ||
+    activeOrder.restaurant?.name ||
+    "Restaurant";
   const statusText = (() => {
     const s = String(orderStatus);
     const p = String(orderPhase);

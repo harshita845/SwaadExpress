@@ -369,8 +369,42 @@ export const updateDeliveryAvailability = async (userId, payload) => {
         partner.lastLocationAt = new Date();
     }
     await partner.save();
+    if (validStatus === 'online') {
+        dispatchWaitingOrdersForRider(partner).catch((err) =>
+            console.error('Dispatch of waiting orders failed:', err?.message || err)
+        );
+    }
     return { availabilityStatus: partner.availabilityStatus };
 };
+
+/**
+ * Orders can be placed while no rider is online; they wait with dispatch.status 'unassigned'.
+ * When a rider goes online, offer the waiting orders of restaurants in the rider's zone
+ * (recent ones only, oldest first). tryAutoAssign does the actual, lock-protected dispatch.
+ */
+const WAITING_ORDER_MAX_AGE_MS = 2 * 60 * 60 * 1000;
+async function dispatchWaitingOrdersForRider(partner) {
+    if (!partner?.zoneId) return;
+    const { FoodRestaurant } = await import('../../restaurant/models/restaurant.model.js');
+    const { FoodOrder } = await import('../../orders/models/order.model.js');
+    const { tryAutoAssign } = await import('../../orders/services/order-dispatch.service.js');
+
+    const restaurantIds = await FoodRestaurant.distinct('_id', { zoneId: partner.zoneId });
+    if (!restaurantIds.length) return;
+    const waiting = await FoodOrder.find({
+        restaurantId: { $in: restaurantIds },
+        'dispatch.status': 'unassigned',
+        orderStatus: { $in: ['confirmed', 'preparing', 'ready_for_pickup', 'ready'] },
+        scheduledAt: null,
+        createdAt: { $gte: new Date(Date.now() - WAITING_ORDER_MAX_AGE_MS) },
+    }).sort({ createdAt: 1 }).limit(10).select('_id').lean();
+
+    for (const order of waiting) {
+        await tryAutoAssign(order._id).catch((err) =>
+            console.error(`Dispatch of waiting order ${order._id} failed:`, err?.message || err)
+        );
+    }
+}
 
 // ----- Delivery partner wallet (Pocket / requests page) -----
 export const getDeliveryPartnerWallet = async (deliveryPartnerId) => {

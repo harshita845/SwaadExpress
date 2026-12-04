@@ -3803,7 +3803,7 @@ function OrderCard({
           ) : null}
 
           {/* Bottom Actions Row - Clean Grid/Flex */}
-          <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-50 mt-auto">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 pt-2 border-t border-slate-50 mt-auto">
             {scheduledAt ? (
               <div className="flex flex-col gap-0.5">
                 <span className="text-[8px] font-bold text-green-600 uppercase">Scheduled For</span>
@@ -3829,7 +3829,7 @@ function OrderCard({
               </div>
             )}
 
-            <div className="flex items-center gap-1.5 flex-shrink-0">
+            <div className="flex flex-wrap items-center justify-end gap-1.5 ml-auto min-w-0">
               {(isPreparing || isReady || normalizedStatus === "confirmed") && (
                 <>
                   {deliveryPartnerId && (
@@ -3864,7 +3864,7 @@ function OrderCard({
                     onMarkReady({ orderId, mongoId, customerName });
                   }}
                   disabled={isMarkingReady}
-                  className="px-3 py-1.5 rounded-lg text-[9px] font-black text-white shadow-sm transition-transform active:scale-95 disabled:opacity-50"
+                  className="px-3 py-1.5 rounded-lg text-[9px] font-black text-white whitespace-nowrap shadow-sm transition-transform active:scale-95 disabled:opacity-50"
                   style={{ backgroundColor: brandColor }}>
                   {isMarkingReady ? "..." : "MARK READY"}
                 </button>

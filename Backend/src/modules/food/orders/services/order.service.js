@@ -161,18 +161,9 @@ export async function createOrder(userId, dto) {
 
   await assertOrderWithinRestaurantZone(restaurant, dto);
 
-  // Check if delivery partners are available online in the zone (for immediate orders)
-  if (!dto.scheduledAt) {
-    const riderAvailability = await dispatchService.checkRidersAvailabilityInZone({
-      restaurantId: dto.restaurantId,
-      zoneId: dto.zoneId || restaurant.zoneId,
-    });
-    if (!riderAvailability.available) {
-      const err = new ValidationError('All riders are busy, kindly try after some time');
-      err.code = 'NO_RIDERS_AVAILABLE';
-      throw err;
-    }
-  }
+  // Orders are accepted even when no rider is online: the order waits unassigned, the restaurant
+  // can start preparing, and it is offered to riders of the zone as soon as one goes online
+  // (see dispatchWaitingOrdersForRider in delivery.service.js).
 
   const settings = await getDispatchSettings();
   const dispatchMode = settings.dispatchMode;
@@ -196,6 +187,12 @@ export async function createOrder(userId, dto) {
     dto.paymentMethod === "card" ? "razorpay" : dto.paymentMethod;
   const isCash = paymentMethod === "cash";
   const isWallet = paymentMethod === "wallet";
+
+  // Without gateway keys an online-payment order could never be paid: refuse it up front instead
+  // of saving an unpaid order and failing in the app ("Failed to initialize payment").
+  if (paymentMethod === "razorpay" && !isRazorpayConfigured()) {
+    throw new ValidationError("Online payment is not available right now. Please choose Cash on Delivery.");
+  }
 
   if (isCash) {
     const customer = await FoodUser.findById(userId).select("codEnabled").lean();
@@ -1061,17 +1058,13 @@ export async function submitOrderRatings(orderId, userId, dto) {
     throw new ValidationError("You can rate only delivered orders");
   }
 
-  const hasDeliveryPartner = !!order.dispatch?.deliveryPartnerId;
-  if (hasDeliveryPartner && !dto.deliveryPartnerRating) {
-    throw new ValidationError("Delivery partner rating is required");
-  }
+  // The rider rating is optional: a customer who only rates the food is not turned away.
+  const hasDeliveryPartner =
+    !!order.dispatch?.deliveryPartnerId && Number.isFinite(Number(dto.deliveryPartnerRating)) && Number(dto.deliveryPartnerRating) > 0;
 
-  const restaurantAlreadyRated = Number.isFinite(
-    Number(order?.ratings?.restaurant?.rating),
-  );
-  const deliveryAlreadyRated = Number.isFinite(
-    Number(order?.ratings?.deliveryPartner?.rating),
-  );
+  // Number(null) is 0, so an empty rating slot must not count as "already rated".
+  const restaurantAlreadyRated = Number(order?.ratings?.restaurant?.rating) > 0;
+  const deliveryAlreadyRated = Number(order?.ratings?.deliveryPartner?.rating) > 0;
   if (restaurantAlreadyRated || (hasDeliveryPartner && deliveryAlreadyRated)) {
     throw new ValidationError("Ratings already submitted for this order");
   }

@@ -1,4 +1,19 @@
 /* eslint-disable no-undef */
+
+// Registered before Firebase so it runs first. Chrome fires "pushsubscriptionchange" when the
+// site's notification permission or push subscription changes. Firebase's compat worker handler
+// then tries to delete the old token (rejected: "caller does not have permission") and to get a
+// new one without a registration (TypeError: reading 'pushManager'). Skip it and let the open
+// app re-register its token from the page, where getToken works.
+self.addEventListener("pushsubscriptionchange", (event) => {
+  event.stopImmediatePropagation();
+  event.waitUntil(
+    clients.matchAll({ type: "window", includeUncontrolled: true }).then((windowClients) => {
+      windowClients.forEach((client) => client.postMessage({ type: "push-subscription-changed" }));
+    }),
+  );
+});
+
 importScripts("https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js");
 importScripts("https://www.gstatic.com/firebasejs/10.13.2/firebase-messaging-compat.js");
 

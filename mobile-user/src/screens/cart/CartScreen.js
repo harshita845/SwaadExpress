@@ -972,25 +972,7 @@ export default function CartScreen() {
         return;
       }
 
-      if (!isScheduled) {
-        try {
-          const avail = await checkRiderAvailability({
-            restaurantId: finalRestaurantId,
-            zoneId: zoneId || defaultAddress?.zoneId || undefined,
-          });
-          if (avail?.data && avail.data.available === false) {
-            toast.error("All riders are busy, kindly try after some time");
-            setIsPlacingOrder(false);
-            return;
-          }
-        } catch (availErr) {
-          if (String(availErr?.message || "").toLowerCase().includes("busy")) {
-            toast.error("All riders are busy, kindly try after some time");
-            setIsPlacingOrder(false);
-            return;
-          }
-        }
-      }
+      // No rider-availability gate: orders wait unassigned until a rider of the zone goes online.
 
       const orderResponse = await createOrder(orderPayload);
       const { order, razorpay } = orderResponse?.data || {};

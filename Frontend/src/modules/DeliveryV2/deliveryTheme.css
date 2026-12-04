@@ -183,9 +183,11 @@
   --tw-shadow-color: color-mix(in srgb, var(--dv-primary) 35%, transparent) !important;
 }
 
+/* Online: SwaadExpress gold (logo theme) */
 .delivery-v2-theme .delivery-online-toggle.is-online {
-  background-color: #22c55e !important; /* Green 500 */
-  --tw-shadow-color: rgba(34, 197, 94, 0.32) !important;
+  background-color: var(--dv-primary) !important;
+  background-image: linear-gradient(135deg, #D4AF37 0%, var(--dv-primary) 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 6px 16px -4px color-mix(in srgb, var(--dv-primary) 55%, transparent) !important;
 }
 
 .delivery-v2-theme .delivery-online-toggle.is-offline {

@@ -766,7 +766,7 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
         }
       }
 
-      if (now - lastHttpSyncAt.current >= 45000) {
+      if (now - lastHttpSyncAt.current >= 15000) { // keeps admin map + dispatch positions fresh
         lastHttpSyncAt.current = now;
         deliveryAPI.updateLocation(lat, lng, true, { heading: resolvedHeading, speed: speed || 0, accuracy: pos.coords.accuracy }).catch(() => {});
       }

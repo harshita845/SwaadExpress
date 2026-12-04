@@ -25,7 +25,10 @@ export const getPublicConfig = (req, res) => {
                 messagingSenderId: read('VITE_FIREBASE_MESSAGING_SENDER_ID'),
                 storageBucket: read('VITE_FIREBASE_STORAGE_BUCKET'),
                 measurementId: read('VITE_FIREBASE_MEASUREMENT_ID'),
-                databaseURL: read('VITE_FIREBASE_DATABASE_URL'),
+                // Not shared with the apps: the Realtime Database is locked to the backend (admin SDK).
+                // Apps don't sign in to Firebase, so any client-readable rule would expose rider
+                // locations to everyone. Apps get live data from the socket server instead.
+                databaseURL: process.env.FIREBASE_RTDB_PUBLIC === 'true' ? read('VITE_FIREBASE_DATABASE_URL') : '',
                 vapidKey: read('VITE_FIREBASE_VAPID_KEY'),
             },
             // Prefills the login phone field for testing, only when enabled in the admin panel

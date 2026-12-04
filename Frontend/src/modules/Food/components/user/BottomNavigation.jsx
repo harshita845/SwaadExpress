@@ -1,5 +1,5 @@
 import { Link, useLocation } from "react-router-dom"
-import { Tag, User, Home as HomeIcon, UtensilsCrossed, ShoppingBag } from "lucide-react"
+import { Tag, User, Home as HomeIcon, UtensilsCrossed, ShoppingBag, Search } from "lucide-react"
 import { useState, useEffect } from "react"
 import { getPublicLandingSettings } from "@food/api"
 import { useAppLocation } from "@food/hooks/useAppLocation"
@@ -38,11 +38,13 @@ export default function BottomNavigation() {
   const isUnder250 = pathname === "/food/under-250" || pathname.startsWith("/food/user/under-250")
   const isOrders = pathname === "/food/orders" || pathname.startsWith("/food/user/orders")
   const isProfile = pathname === "/food/profile" || pathname.startsWith("/food/user/profile")
+  const isSearch = pathname.startsWith("/food/user/search")
   const isHome =
     !isDining &&
     !isUnder250 &&
     !isOrders &&
     !isProfile &&
+    !isSearch &&
     (pathname === "/food" ||
       pathname === "/food/" ||
       pathname === "/food/user" ||
@@ -53,6 +55,7 @@ export default function BottomNavigation() {
 
   const tabs = [
     { to: "/food/user/", label: "Home", Icon: HomeIcon, active: isHome },
+    { to: "/food/user/search", label: "Search", Icon: Search, active: isSearch },
     { to: "/food/user/under-250", label: `Under ₹${under250PriceLimit}`, Icon: Tag, active: isUnder250 },
     { to: "/food/user/orders", label: "Orders", Icon: ShoppingBag, active: isOrders },
     { to: "/food/user/profile", label: "Profile", Icon: User, active: isProfile },
@@ -69,13 +72,13 @@ export default function BottomNavigation() {
             key={to}
             to={to}
             aria-current={active ? "page" : undefined}
-            className={`flex-1 h-[54px] flex flex-col items-center justify-center gap-1 rounded-[20px] transition-all duration-300 active:scale-95 ${active
+            className={`flex-1 min-w-0 h-[54px] flex flex-col items-center justify-center gap-1 rounded-[20px] transition-all duration-300 active:scale-95 ${active
                 ? "bg-[#F6EDCF] dark:bg-[#8C6914]/25 text-[#8C6914] dark:text-[#F3D27A]"
                 : "text-slate-500 dark:text-gray-400 hover:text-[#8C6914]"
               }`}
           >
             <Icon className="h-5 w-5" strokeWidth={active ? 2.5 : 2} fill={active && Icon === HomeIcon ? "currentColor" : "none"} />
-            <span className={`text-[10px] sm:text-xs leading-none ${active ? "font-bold" : "font-semibold"}`}>{label}</span>
+            <span className={`text-[10px] sm:text-xs leading-none whitespace-nowrap ${active ? "font-bold" : "font-semibold"}`}>{label}</span>
           </Link>
         ))}
       </nav>

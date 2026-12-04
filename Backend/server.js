@@ -67,7 +67,7 @@ const startServer = async () => {
             initRedisEmitter(getRedisClient());
             logger.info('[Bootstrap] Redis emitter setup attempted from API server');
         } else {
-            logger.warn('[Bootstrap] Redis is disabled in API server; getIO() will warn unless socket events stay inside socket-server.js');
+            logger.info(`[Bootstrap] Redis disabled: live socket events are forwarded over HTTP to socket-server.js (port ${config.socketPort || 5001})`);
         }
 
         // Watchdog recovered stuck orders is moved to scheduler-server.js

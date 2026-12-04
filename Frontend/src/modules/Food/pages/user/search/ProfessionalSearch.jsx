@@ -15,6 +15,7 @@ import { createPortal } from "react-dom"
 import OptimizedImage from "@food/components/OptimizedImage"
 import { useVoiceSearch } from "@food/hooks/useVoiceSearch"
 import PremiumLoader from "./PremiumLoader"
+import HeroMediaStrip from "@food/components/user/home/HeroMediaStrip"
 import { calculateDistance } from "@food/utils/common"
 import { readScopedValue, writeScopedValue } from "@food/utils/appStorage"
 
@@ -381,6 +382,9 @@ export default function ProfessionalSearch() {
       </div>
 
       <div className="max-w-3xl mx-auto px-4 pb-10">
+        {/* Hero video / slides from the home page (admin's fest banners) */}
+        <HeroMediaStrip className="mt-1 mb-4" />
+
         {/* Recent searches */}
         {!query && history.length > 0 && (
           <div className="mt-2 mb-4">

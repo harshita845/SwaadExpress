@@ -96,9 +96,11 @@ export function ensureFirebaseInitialized(options = {}) {
 
   if (enableRealtimeDb && !firebaseRealtimeDb) {
     try {
+      // No URL from the server = Realtime Database not available to the apps (it is locked to
+      // the backend). Don't guess the default URL: that only produces connection warnings.
       firebaseRealtimeDb = getFirebaseConfig().databaseURL
         ? getDatabase(firebaseApp, getFirebaseConfig().databaseURL)
-        : getDatabase(firebaseApp);
+        : null;
     } catch (err) {
       console.warn('[Firebase] Realtime Database initialization skipped:', err?.message || err);
       firebaseRealtimeDb = null;

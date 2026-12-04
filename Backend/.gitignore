@@ -45,3 +45,4 @@ AuthKey_*
 serviceAccount*.json
 .vercel
 .env*
+socket-server.log

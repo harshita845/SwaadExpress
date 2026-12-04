@@ -6,7 +6,7 @@ import { getGoogleMapsApiKey } from "@food/utils/googleMapsApiKey"
 import { Loader } from "@googlemaps/js-api-loader"
 import { subscribeAllDeliveryLocations } from "@food/realtimeTracking"
 
-const API_REFRESH_MS = 30000
+const API_REFRESH_MS = 10000 // main source of rider positions (Firebase RTDB is locked to the backend)
 
 function escapeHtml(value = "") {
   return String(value)

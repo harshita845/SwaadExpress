@@ -225,10 +225,10 @@ export function PhotoUploadModal({ isOpen, onClose, onUpload }) {
         animate={{ y: 0 }}
         exit={{ y: "100%" }}
         transition={{ type: "spring", stiffness: 300, damping: 30 }}
-        className="relative w-full max-w-md bg-white sm:rounded-2xl rounded-t-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+        className="relative w-full max-w-md bg-white sm:rounded-2xl rounded-t-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] max-h-[90dvh]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="p-4 border-b border-gray-100 flex items-center justify-between bg-gray-50/50">
+        <div className="shrink-0 p-4 border-b border-gray-100 flex items-center justify-between bg-gray-50/50">
           <div>
             <h2 className="text-lg font-black text-gray-900 uppercase tracking-tight">Verify Identity</h2>
             <p className="text-xs text-gray-500 font-medium">Please verify your face & location</p>
@@ -238,7 +238,7 @@ export function PhotoUploadModal({ isOpen, onClose, onUpload }) {
           </button>
         </div>
 
-        <div className="p-6 flex-1 overflow-y-auto flex flex-col items-center">
+        <div className="p-6 flex-1 min-h-0 overflow-y-auto overscroll-contain flex flex-col items-center">
           {!photoPreview ? (
             <div className="flex flex-col items-center w-full">
               {cameraError ? (
@@ -290,7 +290,7 @@ export function PhotoUploadModal({ isOpen, onClose, onUpload }) {
             </div>
           ) : (
             <div className="flex flex-col items-center gap-4 w-full">
-              <div className="relative w-48 h-48 rounded-full border-4 border-green-500 overflow-hidden shadow-xl">
+              <div className="relative w-40 h-40 min-[400px]:w-48 min-[400px]:h-48 shrink-0 rounded-full border-4 border-green-500 overflow-hidden shadow-xl">
                 <img src={photoPreview} alt="Preview" className="w-full h-full object-cover scale-x-[-1]" />
                 <button 
                   onClick={retakePhoto}
@@ -331,7 +331,7 @@ export function PhotoUploadModal({ isOpen, onClose, onUpload }) {
 
         {/* Submit Button */}
         {photoPreview && (
-          <div className="p-4 bg-white border-t border-gray-100">
+          <div className="shrink-0 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] bg-white border-t border-gray-100">
             <button
               onClick={handleSubmit}
               disabled={!base64Image || locationState.loading || isSubmitting}

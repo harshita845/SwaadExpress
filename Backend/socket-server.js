@@ -4,13 +4,16 @@ import dns from "node:dns/promises";
 dns.setServers(["8.8.8.8", "1.1.1.1"]);
 import { config } from './src/config/env.js';
 import { connectRedis, closeRedis } from './src/config/redis.js';
-import { initSocket } from './src/config/socket.js';
+import { initSocket, handleBridgeEmit } from './src/config/socket.js';
 import { logger } from './src/utils/logger.js';
 import { loadEnvFromDb } from './src/config/envLoader.js';
 import { connectDB, disconnectDB } from './src/config/db.js';
 import { initializeFirebaseRealtime } from './src/config/firebase.js';
 
 const app = express();
+
+// Events forwarded by the API server when Redis is off (see the HTTP bridge in config/socket.js).
+app.post('/internal/emit', express.json({ limit: '2mb' }), handleBridgeEmit);
 
 // Healthcheck route
 app.get('/health', (req, res) => {
@@ -39,6 +42,13 @@ const startSocketServer = async () => {
         await initSocket(httpServer);
 
         const port = config.socketPort || 5001;
+        httpServer.on('error', (err) => {
+            if (err?.code === 'EADDRINUSE') {
+                logger.error(`[Bootstrap] Port ${port} is already in use: another socket server is still running. Stop it (or run: kill $(lsof -tiTCP:${port} -sTCP:LISTEN)) and start again.`);
+                process.exit(1);
+            }
+            throw err;
+        });
         httpServer.listen(port, config.host || '127.0.0.1', () => {
             logger.info(`Dedicated Socket.IO Server running on ${config.host || '127.0.0.1'}:${port}`);
         });

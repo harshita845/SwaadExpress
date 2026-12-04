@@ -8,7 +8,7 @@ import { FoodDeliveryPartner } from '../../modules/food/delivery/models/delivery
 import { FoodAdmin } from '../admin/admin.model.js';
 import { config } from '../../config/env.js';
 import { logger } from '../../utils/logger.js';
-import { sendPushNotification } from './firebase.service.js';
+import { sendPushNotification, withPushAudience } from './firebase.service.js';
 
 const OWNER_MODELS = {
     USER: FoodUser,
@@ -352,7 +352,7 @@ export const sendUrgentOrderNotificationToOwner = async ({ ownerType, ownerId, p
     const standardFcmTokens = androidFcmTokens && androidFcmTokens.length > 0 ? androidFcmTokens : fcmTokens;
     if (standardFcmTokens && standardFcmTokens.length > 0) {
         try {
-            responses.fcm = await sendPushNotification(standardFcmTokens, payload);
+            responses.fcm = await sendPushNotification(standardFcmTokens, withPushAudience(payload, ownerType));
         } catch (error) {
             logger.warn(`Android FCM fallback failed for ${ownerType}:${ownerId} - ${error?.message || error}`);
         }

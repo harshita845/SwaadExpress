@@ -773,6 +773,13 @@ function attachServiceWorkerMessageListener() {
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.addEventListener("message", (event) => {
       const data = isRecord(event?.data) ? event.data : null;
+      if (data?.type === "push-subscription-changed") {
+        // Browser replaced the push subscription: forget the cached token and register again.
+        const moduleName = normalizeModuleFromPath();
+        clearCachedFcmToken(moduleName);
+        registerWebPushForCurrentModule(window.location.pathname).catch(() => {});
+        return;
+      }
       if (!data || data.type !== "push-notification-received") return;
       if (typeof document !== "undefined" && document.visibilityState === "hidden") {
         pushDebugLog(PUSH_DEBUG_PREFIX, "Skipping page notification render for SW relay because tab is hidden");
@@ -813,7 +820,35 @@ function attachServiceWorkerMessageListener() {
   serviceWorkerMessageListenerAttached = true;
 }
 
+// All apps can run on one origin (one FCM token per browser), so a tab may receive pushes meant
+// for another app. Only show a push in the app it was sent to: data.audience from the backend,
+// else inferred from its link. Pushes with neither are shown everywhere, as before.
+function getPushAudience(payload = {}) {
+  const data = isRecord(payload?.data) ? payload.data : {};
+  const explicit = String(data.audience || "").trim().toLowerCase();
+  if (["user", "restaurant", "delivery", "admin"].includes(explicit)) return explicit;
+  const link = String(data.link || data.targetUrl || data.click_action || payload?.fcmOptions?.link || "");
+  const path = link.replace(/^https?:\/\/[^/]+/i, "").replace(/^#/, "");
+  if (/^\/(food\/)?admin(\/|$)/i.test(path)) return "admin";
+  if (/^\/(food\/)?restaurant(\/|$)/i.test(path)) return "restaurant";
+  if (/^\/(food\/)?delivery(\/|$)/i.test(path)) return "delivery";
+  if (/^\/(food\/)?user(\/|$)/i.test(path)) return "user";
+  return "";
+}
+
+function getCurrentAppModule() {
+  if (typeof window === "undefined") return "user";
+  // The delivery app uses hash routes (/#/food/delivery/...).
+  const hashPath = String(window.location.hash || "").replace(/^#/, "");
+  return normalizeModuleFromPath(`${window.location.pathname}${hashPath}`);
+}
+
 function scheduleForegroundNotification(payload, options = {}) {
+  const audience = getPushAudience(payload);
+  if (audience && audience !== getCurrentAppModule()) {
+    pushDebugLog(PUSH_DEBUG_PREFIX, "Skipping push meant for another app", { audience });
+    return;
+  }
   // Keep message handlers fast to avoid Chrome [Violation] warnings.
   // Defer heavier work (toast, audio) to idle time / next tick.
   const run = () => showForegroundNotification(payload, options);

@@ -448,6 +448,26 @@ export async function notifyRestaurantNewOrder(orderDoc) {
         `[RestaurantOrders] Emitting new_order to ${rooms.restaurant(orderDoc.restaurantId)} for order ${orderDoc._id?.toString?.() || ''}`,
       );
       io.to(rooms.restaurant(orderDoc.restaurantId)).emit("new_order", payload);
+
+      // Admin panel: live new-order alert (Orders page rings + refreshes; other pages show a toast).
+      io.to("admin").emit("admin_new_order", {
+        orderId: payload.orderId,
+        orderMongoId: payload.orderMongoId,
+        restaurantName: normalized?.restaurantName || orderDoc.restaurantId?.restaurantName || "",
+        total: normalized?.pricing?.total ?? orderDoc.pricing?.total,
+        createdAt: orderDoc.createdAt,
+      });
+    }
+
+    try {
+      const { notifyAdminsSafely } = await import("../../../../core/notifications/firebase.service.js");
+      void notifyAdminsSafely({
+        title: "New order received",
+        body: `Order #${orderDoc.order_id || orderDoc._id} has been placed.`,
+        data: { type: "admin_new_order", orderId: orderDoc._id.toString(), link: "/admin/food/orders" },
+      });
+    } catch {
+      // Admin push is best-effort.
     }
 
     const pushTargets = await listOwnerUrgentPushTargets({ ownerType: "RESTAURANT", ownerId: orderDoc.restaurantId });

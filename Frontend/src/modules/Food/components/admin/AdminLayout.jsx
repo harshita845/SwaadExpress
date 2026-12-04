@@ -56,6 +56,20 @@ export default function AdminLayout() {
       window.dispatchEvent(new Event("sidebar_badges_update"));
     });
 
+    // New orders: the Orders page rings and shows its own toast; elsewhere show one here.
+    socket.on("admin_new_order", (payload = {}) => {
+      if (!/\/orders/.test(window.location.pathname)) {
+        toast.info("New order received", {
+          description: payload?.restaurantName
+            ? `${payload.restaurantName} • ${payload.orderId || ""}`
+            : `Order ${payload?.orderId || ""}`,
+          duration: 6000,
+        });
+      }
+      window.dispatchEvent(new Event("sidebar_badges_update"));
+      window.dispatchEvent(new Event("adminNotificationsUpdated"));
+    });
+
     socket.on("sidebar_badges_update", () => {
       window.dispatchEvent(new Event("sidebar_badges_update"));
       window.dispatchEvent(new Event("adminNotificationsUpdated"));

@@ -10,20 +10,22 @@ try {
 
 import { config } from '../../../../config/env.js';
 
-const KEY_ID = config.razorpayKeyId || process.env.RAZORPAY_KEY_ID || '';
-const KEY_SECRET = config.razorpayKeySecret || process.env.RAZORPAY_KEY_SECRET || '';
+// Keys are read on every use, not once at import: the admin panel's keys are loaded from the
+// database after this module is imported (and can change while the server runs).
+const keyId = () => config.razorpayKeyId || process.env.RAZORPAY_KEY_ID || '';
+const keySecret = () => config.razorpayKeySecret || process.env.RAZORPAY_KEY_SECRET || '';
 
 export function isRazorpayConfigured() {
-    return Boolean(KEY_ID && KEY_SECRET && Razorpay);
+    return Boolean(keyId() && keySecret() && Razorpay);
 }
 
 export function getRazorpayKeyId() {
-    return KEY_ID;
+    return keyId();
 }
 
 export function getRazorpayInstance() {
     if (!isRazorpayConfigured()) return null;
-    return new Razorpay({ key_id: KEY_ID, key_secret: KEY_SECRET });
+    return new Razorpay({ key_id: keyId(), key_secret: keySecret() });
 }
 
 export function createRazorpayOrder(amountPaise, currency = 'INR', receipt = '') {
@@ -90,9 +92,9 @@ export function fetchRazorpayQrCode(qrId) {
 }
 
 export function verifyPaymentSignature(orderId, paymentId, signature) {
-    if (!KEY_SECRET) return false;
+    if (!keySecret()) return false;
     const body = `${orderId}|${paymentId}`;
-    const expected = crypto.createHmac('sha256', KEY_SECRET).update(body).digest('hex');
+    const expected = crypto.createHmac('sha256', keySecret()).update(body).digest('hex');
     return expected === signature;
 }
 
