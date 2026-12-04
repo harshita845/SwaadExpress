@@ -62,6 +62,7 @@ import { getRestaurantDashboardStatsController } from '../controllers/restaurant
 import { deleteRestaurantAccountController } from '../controllers/deleteAccount.controller.js';
 
 import { cacheResponse, invalidateCache } from '../../../../middleware/cache.js';
+import { restrictRestaurantToRequestZone } from '../../../../services/zoneScope.service.js';
 
 const router = express.Router();
 
@@ -85,9 +86,9 @@ router.post('/register', uploadFields, registerRestaurantController);
 
 // Public: approved restaurants list (for user app)
 router.get('/restaurants', cacheResponse(300, 'restaurants'), listApprovedRestaurantsController);
-router.get('/restaurants/:id', cacheResponse(600, 'restaurant_detail'), getApprovedRestaurantController);
-router.get('/restaurants/:id/menu', cacheResponse(600, 'restaurant_menu'), getPublicRestaurantMenuController);
-router.get('/restaurants/:id/outlet-timings', cacheResponse(600, 'restaurant_timings'), getOutletTimingsByRestaurantIdController);
+router.get('/restaurants/:id', restrictRestaurantToRequestZone, cacheResponse(600, 'restaurant_detail'), getApprovedRestaurantController);
+router.get('/restaurants/:id/menu', restrictRestaurantToRequestZone, cacheResponse(600, 'restaurant_menu'), getPublicRestaurantMenuController);
+router.get('/restaurants/:id/outlet-timings', restrictRestaurantToRequestZone, cacheResponse(600, 'restaurant_timings'), getOutletTimingsByRestaurantIdController);
 router.get('/offers', cacheResponse(300, 'offers'), listPublicOffersController);
 // Public: categories list (zone-aware; returns zone categories + global)
 router.get('/categories/public', cacheResponse(600, 'categories'), listCategoriesController);
@@ -179,7 +180,7 @@ router.patch('/menu', authMiddleware, requireRestaurant, async (req, res, next) 
 router.post('/feedback-experience', authMiddleware, requireRestaurant, feedbackExperienceController.createFeedbackExperience);
 
 // Public: restaurant add-ons (user app)
-router.get('/restaurants/:id/addons', cacheResponse(600, 'restaurant_addons'), getPublicRestaurantAddonsController);
+router.get('/restaurants/:id/addons', restrictRestaurantToRequestZone, cacheResponse(600, 'restaurant_addons'), getPublicRestaurantAddonsController);
 
 // Foods (restaurant creates/updates items -> stored in food_items collection)
 router.post('/foods', authMiddleware, requireRestaurant, async (req, res, next) => {

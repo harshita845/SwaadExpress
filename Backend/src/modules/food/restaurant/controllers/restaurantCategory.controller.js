@@ -7,6 +7,7 @@ import {
 } from '../services/restaurantCategory.service.js';
 import { sendResponse, sendError } from '../../../../utils/response.js';
 import { FoodRestaurant } from '../models/restaurant.model.js';
+import { resolveRequestZoneId } from '../../../../services/zoneScope.service.js';
 
 export const listCategoriesController = async (req, res, next) => {
     try {
@@ -15,7 +16,8 @@ export const listCategoriesController = async (req, res, next) => {
         // This returns (zone categories + global categories) instead of only global.
         const query = { ...(req.query || {}) };
         if (!restaurantId) {
-            // Public endpoint: no auth available. Return approved categories (zone-aware).
+            // Public endpoint: global categories + those of the customer's zone only.
+            query.zoneId = (await resolveRequestZoneId(req)) || '';
             const data = await listPublicCategories(query);
             return sendResponse(res, 200, 'Categories fetched successfully', data);
         }

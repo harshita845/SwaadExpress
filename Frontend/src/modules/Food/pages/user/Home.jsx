@@ -8,6 +8,7 @@ import React, {
   startTransition,
 } from "react";
 import { createPortal } from "react-dom";
+import { getMediaUrl, isVideoUrl, withDefaultHeroImage } from "@/shared/utils/media";
 import {
   Star,
   Clock,
@@ -265,21 +266,35 @@ export default function Home() {
         .replace(/(^-|-$)/g, ""),
     [],
   );
-  const hasAdminHeroMedia =
-    Array.isArray(festBannerImages) && festBannerImages.length > 0;
-  // Hero always shows media: admin's fest video/images, or a default food photo
-  const heroMedia = hasAdminHeroMedia
-    ? festBannerImages
-    : [typeof window !== "undefined" ? `${window.location.origin}/images/hero_bg.png` : "/images/hero_bg.png"];
+  // Hero slider: admin's fest videos/images, plus the default food photo when no image was uploaded
+  const heroMedia = useMemo(() => withDefaultHeroImage(festBannerImages), [festBannerImages]);
   const festVideoActive = heroMedia.length > 0;
+  const heroVideoRefs = useRef([]);
+  const activeHeroIndex = heroMedia.length > 0 ? bgIndex % heroMedia.length : 0;
+  const activeHeroIsVideo = isVideoUrl(heroMedia[activeHeroIndex]);
+  const advanceHero = useCallback(() => {
+    setBgIndex((prev) => (prev + 1) % Math.max(heroMedia.length, 1));
+  }, [heroMedia.length]);
 
+  // Images stay 2.5s; a video plays to its end (onEnded), capped at 15s so the slider keeps moving.
   useEffect(() => {
-    if (!festVideoActive || heroMedia.length <= 1) return;
-    const timer = setInterval(() => {
-      setBgIndex(prev => (prev + 1) % heroMedia.length);
-    }, 5000);
-    return () => clearInterval(timer);
-  }, [festVideoActive, heroMedia.length]);
+    if (heroMedia.length <= 1) return;
+    const timer = setTimeout(advanceHero, activeHeroIsVideo ? 15000 : 2500);
+    return () => clearTimeout(timer);
+  }, [activeHeroIndex, activeHeroIsVideo, heroMedia.length, advanceHero]);
+
+  // Restart the active video from the beginning; pause the hidden ones.
+  useEffect(() => {
+    heroVideoRefs.current.forEach((video, index) => {
+      if (!video) return;
+      if (index === activeHeroIndex) {
+        try { video.currentTime = 0; } catch { /* not loaded yet */ }
+        video.play?.().catch(() => {});
+      } else {
+        video.pause?.();
+      }
+    });
+  }, [activeHeroIndex, heroMedia]);
 
   // Stable list of restaurant ids for menu-category union so we don't refetch menus
   // when `restaurantsData` changes for reasons like distance recalculation or outletTimings enrichment.
@@ -2218,31 +2233,34 @@ export default function Home() {
             {festVideoActive && (
               <div className="absolute inset-0 z-0 overflow-hidden bg-slate-900 pointer-events-auto">
                 {heroMedia.map((image, index) => {
-                  const mediaUrl = image?.startsWith('/') ? `${BACKEND_ORIGIN}${image}` : image;
-                  const isVideo = typeof mediaUrl === 'string' && (mediaUrl.toLowerCase().endsWith('.mp4') || mediaUrl.toLowerCase().endsWith('.webm') || mediaUrl.toLowerCase().endsWith('.ogg'));
+                  const mediaUrl = getMediaUrl(image);
+                  const isVideo = isVideoUrl(image);
                   return isVideo ? (
                     <video
                       key={`hero-bg-${index}-${mediaUrl}`}
+                      ref={(el) => { heroVideoRefs.current[index] = el; }}
                       src={mediaUrl}
-                      className="absolute inset-0 w-full h-full object-cover transition-opacity duration-1000 ease-in-out"
+                      className="absolute inset-0 w-full h-full object-cover transition-opacity duration-500 ease-in-out"
                       style={{
-                        opacity: bgIndex === index ? 1 : 0,
-                        zIndex: bgIndex === index ? 2 : 1,
+                        opacity: activeHeroIndex === index ? 1 : 0,
+                        zIndex: activeHeroIndex === index ? 2 : 1,
                       }}
-                      autoPlay
-                      loop
+                      autoPlay={index === activeHeroIndex}
+                      loop={heroMedia.length === 1}
+                      onEnded={index === activeHeroIndex ? advanceHero : undefined}
                       muted
                       playsInline
+                      preload={index === activeHeroIndex ? "auto" : "metadata"}
                     />
                   ) : (
                     <img
                       key={`hero-bg-${index}-${mediaUrl}`}
                       src={mediaUrl}
                       alt=""
-                      className="absolute inset-0 w-full h-full object-cover transition-opacity duration-1000 ease-in-out"
+                      className="absolute inset-0 w-full h-full object-cover transition-opacity duration-500 ease-in-out"
                       style={{
-                        opacity: bgIndex === index ? 1 : 0,
-                        zIndex: bgIndex === index ? 2 : 1,
+                        opacity: activeHeroIndex === index ? 1 : 0,
+                        zIndex: activeHeroIndex === index ? 2 : 1,
                       }}
                       loading={index === 0 ? "eager" : "lazy"}
                       draggable={false}

@@ -1,5 +1,6 @@
 // In-flight dedupe + short TTL caches, ported from Frontend/src/services/api/index.js
 // (createInFlightCache, publicGetOnce and the per-endpoint "Once" helpers).
+import { getZoneId } from "./client";
 
 export function stableStringify(value) {
   if (value === null || value === undefined) return String(value);
@@ -23,7 +24,9 @@ export function createInFlightCache({ ttlMs }) {
     return hit.v;
   };
 
-  const getOrCreate = (key, factory) => {
+  const getOrCreate = (rawKey, factory) => {
+    // Responses are zone-scoped by the backend (X-Zone-Id header): never reuse one across zones.
+    const key = `${getZoneId() || "none"}|${rawKey}`;
     const cachedValue = getCached(key);
     if (cachedValue) return Promise.resolve(cachedValue);
     if (inFlight.has(key)) return inFlight.get(key);
@@ -42,7 +45,7 @@ export function createInFlightCache({ ttlMs }) {
 
   const invalidate = (key) => {
     if (key === undefined) cached.clear();
-    else cached.delete(key);
+    else cached.delete(`${getZoneId() || "none"}|${key}`);
   };
 
   return { getOrCreate, invalidate };

@@ -1,5 +1,6 @@
 import { getRedisClient } from '../config/redis.js';
 import { logger } from '../utils/logger.js';
+import { zoneCacheKeySuffix } from '../services/zoneScope.service.js';
 
 /**
  * Redis-backed response cache middleware.
@@ -22,7 +23,8 @@ export const redisCacheMiddleware = ({ ttlSeconds = 180, prefix = 'api_cache' } 
     }
 
     // Build a unique cache key from the request URL (includes query params)
-    const cacheKey = `${prefix}:${req.originalUrl || req.url}`;
+    // Zone comes in a header (X-Zone-Id), not the URL: key on it so zones never share a cached response
+    const cacheKey = `${prefix}:${req.originalUrl || req.url}${zoneCacheKeySuffix(req)}`;
 
     try {
       const cached = await redis.get(cacheKey);

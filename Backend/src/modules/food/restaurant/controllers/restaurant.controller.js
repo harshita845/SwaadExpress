@@ -22,6 +22,7 @@ import { validateRestaurantRegisterDto } from '../validators/restaurant.validato
 import { sendResponse } from '../../../../utils/response.js';
 import { FoodBusinessSettings } from '../../admin/models/businessSettings.model.js';
 import { sendRestaurantOnboardingEmail } from '../../../../utils/email.js';
+import { resolveRequestZoneId, getZoneRestaurantIds } from '../../../../services/zoneScope.service.js';
 
 export const registerRestaurantController = async (req, res, next) => {
     try {
@@ -52,8 +53,15 @@ export const registerRestaurantController = async (req, res, next) => {
 
 export const listApprovedRestaurantsController = async (req, res, next) => {
     try {
+        // Customers only see restaurants of their own zone; no zone = out of service = nothing.
+        const zoneId = await resolveRequestZoneId(req);
+        if (!zoneId) {
+            const limit = Number(req.query?.limit) || 0;
+            return sendResponse(res, 200, 'Restaurants fetched successfully', { restaurants: [], total: 0, page: 1, limit });
+        }
         const mergedQuery = {
             ...req.query,
+            zoneId,
             lat: req.query?.lat ?? req.headers['x-user-lat'],
             lng: req.query?.lng ?? req.headers['x-user-lng']
         };
@@ -66,7 +74,11 @@ export const listApprovedRestaurantsController = async (req, res, next) => {
 
 export const listPublicApprovedFoodsController = async (req, res, next) => {
     try {
-        const data = await listPublicApprovedFoods(req.query || {});
+        const zoneId = await resolveRequestZoneId(req);
+        if (!zoneId) {
+            return sendResponse(res, 200, 'Foods fetched successfully', { foods: [], total: 0, page: 1, limit: Number(req.query?.limit) || 0 });
+        }
+        const data = await listPublicApprovedFoods({ ...(req.query || {}), zoneId });
         return sendResponse(res, 200, 'Foods fetched successfully', data);
     } catch (error) {
         next(error);
@@ -166,7 +178,14 @@ export const uploadRestaurantMenuImagesController = async (req, res, next) => {
 
 export const listPublicOffersController = async (req, res, next) => {
     try {
+        const zoneId = await resolveRequestZoneId(req);
         const data = await listPublicOffers(req.query || {});
+        // Offers of a selected restaurant are shown only in that restaurant's zone; "all restaurants"
+        // offers are shown everywhere (and apply to the zone's own restaurants).
+        const zoneRestaurantIds = new Set((zoneId ? await getZoneRestaurantIds(zoneId) : []).map(String));
+        data.allOffers = (data.allOffers || []).filter(
+            (o) => o.restaurantScope !== 'selected' || (o.restaurantId && zoneRestaurantIds.has(String(o.restaurantId)))
+        );
         return sendResponse(res, 200, 'Offers fetched successfully', data);
     } catch (error) {
         next(error);

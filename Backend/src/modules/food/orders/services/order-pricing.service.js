@@ -9,6 +9,8 @@ import { FoodZone } from '../../admin/models/zone.model.js';
 import { ValidationError } from '../../../../core/auth/errors.js';
 import { haversineKm } from './order.helpers.js';
 import { getDrivingDistances } from '../../../../services/googleMaps.service.js';
+import { findZoneForPoint } from '../../../../services/zoneScope.service.js';
+import { FoodItem } from '../../admin/models/food.model.js';
 
 function isOfferEndDateValid(endDate, now = new Date()) {
   if (!endDate) return true;
@@ -16,6 +18,39 @@ function isOfferEndDateValid(endDate, now = new Date()) {
   if (Number.isNaN(end.getTime())) return false;
   end.setUTCHours(23, 59, 59, 999);
   return now.getTime() <= end.getTime();
+}
+
+/**
+ * An order never crosses zones: the delivery address must be in the restaurant's zone, and every
+ * item must belong to that restaurant.
+ */
+export async function assertOrderWithinRestaurantZone(restaurant, dto) {
+  // createOrder sends `address`, the cart's price calculation sends `deliveryAddress`
+  const coords = (dto.address || dto.deliveryAddress)?.location?.coordinates;
+  const lng = Array.isArray(coords) ? Number(coords[0]) : NaN;
+  const lat = Array.isArray(coords) ? Number(coords[1]) : NaN;
+  let deliveryZoneId = null;
+  if (Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0)) {
+    const zone = await findZoneForPoint(lat, lng);
+    if (!zone) throw new ValidationError("We don't deliver to this address yet. Please choose an address in a service area.");
+    deliveryZoneId = String(zone._id);
+  } else if (dto.zoneId && mongoose.Types.ObjectId.isValid(String(dto.zoneId))) {
+    deliveryZoneId = String(dto.zoneId);
+  }
+  if (deliveryZoneId && restaurant.zoneId && String(restaurant.zoneId) !== deliveryZoneId) {
+    throw new ValidationError("This restaurant doesn't deliver to your address. Please pick a restaurant near you.");
+  }
+
+  const itemIds = (dto.items || [])
+    .map((it) => String(it?.itemId || ''))
+    .filter((id) => mongoose.Types.ObjectId.isValid(id));
+  if (itemIds.length) {
+    const foreign = await FoodItem.countDocuments({
+      _id: { $in: itemIds },
+      restaurantId: { $ne: restaurant._id },
+    });
+    if (foreign > 0) throw new ValidationError("Your cart has items from another restaurant. Please review your cart.");
+  }
 }
 
 export async function calculateOrderPricing(userId, dto) {
@@ -29,7 +64,8 @@ export async function calculateOrderPricing(userId, dto) {
     let isIndore = false;
     if (restaurant.zoneId) {
       const zone = await FoodZone.findById(restaurant.zoneId).select('name').lean();
-      if (zone && zone.name && zone.name.toLowerCase() === 'indore') {
+      // Zone is named "Indore Zone": match the city name, not the exact zone name
+      if (zone && /\bindore\b/i.test(String(zone.name || ''))) {
         isIndore = true;
       }
     }
@@ -40,6 +76,9 @@ export async function calculateOrderPricing(userId, dto) {
 
   if (restaurant.status !== "approved")
     throw new ValidationError("Restaurant not available");
+
+  // Checked before fees: a cart for another zone's restaurant must say so, whatever else is wrong.
+  await assertOrderWithinRestaurantZone(restaurant, dto);
 
   const items = Array.isArray(dto.items) ? dto.items : [];
   let itemDiscountTotal = 0;

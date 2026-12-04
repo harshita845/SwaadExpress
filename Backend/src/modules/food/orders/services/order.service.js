@@ -33,7 +33,7 @@ import * as foodTransactionService from './foodTransaction.service.js';
 import * as userWalletService from '../../user/services/userWallet.service.js';
 import * as financeService from './finance.service.js';
 import { withTransaction, sessionOpts } from '../../../../utils/dbTransaction.js';
-import { calculateOrderPricing } from './order-pricing.service.js';
+import { calculateOrderPricing, assertOrderWithinRestaurantZone } from './order-pricing.service.js';
 import * as dispatchService from './order-dispatch.service.js';
 import { clearDeliveryOffersForOrder } from './order-dispatch.firebase.js';
 import * as deliveryService from './order-delivery.service.js';
@@ -131,6 +131,7 @@ export async function calculateOrder(userId, dto) {
   return calculateOrderPricing(userId, dto);
 }
 
+
 // ----- Create order -----
 export async function createOrder(userId, dto) {
   const restaurant = await FoodRestaurant.findById(dto.restaurantId)
@@ -143,7 +144,8 @@ export async function createOrder(userId, dto) {
     let isIndore = false;
     if (restaurant.zoneId) {
       const zone = await FoodZone.findById(restaurant.zoneId).select('name').lean();
-      if (zone && zone.name && zone.name.toLowerCase() === 'indore') {
+      // Zone is named "Indore Zone": match the city name, not the exact zone name
+      if (zone && /\bindore\b/i.test(String(zone.name || ''))) {
         isIndore = true;
       }
     }
@@ -156,6 +158,8 @@ export async function createOrder(userId, dto) {
     throw new ValidationError("Restaurant not accepting orders");
   if (restaurant.isAcceptingOrders === false)
     throw new ValidationError("Restaurant not accepting orders");
+
+  await assertOrderWithinRestaurantZone(restaurant, dto);
 
   // Check if delivery partners are available online in the zone (for immediate orders)
   if (!dto.scheduledAt) {

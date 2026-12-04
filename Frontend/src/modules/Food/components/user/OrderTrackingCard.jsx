@@ -303,6 +303,8 @@ function OrderTrackingCardInner({ hasBottomNav = true }) {
 
   // Proactive verification for active orders not found in recent API list
   useEffect(() => {
+    // Wait for the server list first: stale local orders are then filtered out without a 404 probe.
+    if (!hasFetchedApi) return;
     const key = getOrderKey(activeOrder);
     if (!key || invalidOrderIds.has(key)) return;
 
@@ -325,7 +327,7 @@ function OrderTrackingCardInner({ hasBottomNav = true }) {
     };
 
     verifyOrderExists();
-  }, [activeOrder, apiOrders, invalidOrderIds]);
+  }, [activeOrder, apiOrders, invalidOrderIds, hasFetchedApi]);
 
   const [dismissedKey, setDismissedKey] = useState(null);
 

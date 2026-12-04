@@ -251,34 +251,35 @@ export default function AddressSelectorPage() {
   const handleUseCurrentLocation = async () => {
     try {
       toast.loading("Getting location...", { id: "geo" })
-      clearStoredUserLocation()
       const loc = await requestLocation(true) // Force fresh GPS
-      if (loc?.latitude) {
-        const newPos = [loc.latitude, loc.longitude]
-        setMapPosition(newPos)
-
-        // Update local currentAddress state immediately with the detailed info from the hook
-        const detailedAddress = loc.formattedAddress || loc.address || ""
-        setCurrentAddress(detailedAddress)
-
-        // Explicitly pan the map to center the user location
-        if (googleMapRef.current) {
-          googleMapRef.current.panTo({ lat: loc.latitude, lng: loc.longitude })
-          googleMapRef.current.setZoom(17)
-        }
-
-        persistDeliveryAddressMode("current")
-        persistUserLocation(loc, { mode: "current" })
-
-        toast.success("Location ready: " + (loc.area || loc.city || "Current Location"), { id: "geo" })
-
-        // Return to previous page after a short delay to allow map to pan visually
-        setTimeout(() => {
-          handleBack()
-        }, 200)
+      if (!loc?.latitude || !loc?.longitude) {
+        toast.error("Could not detect your location. Please try again.", { id: "geo" })
+        return
       }
+      const newPos = [loc.latitude, loc.longitude]
+      setMapPosition(newPos)
+
+      // Update local currentAddress state immediately with the detailed info from the hook
+      const detailedAddress = loc.formattedAddress || loc.address || ""
+      setCurrentAddress(detailedAddress)
+
+      // Explicitly pan the map to center the user location
+      if (googleMapRef.current) {
+        googleMapRef.current.panTo({ lat: loc.latitude, lng: loc.longitude })
+        googleMapRef.current.setZoom(17)
+      }
+
+      persistDeliveryAddressMode("current")
+      persistUserLocation(loc, { mode: "current" })
+
+      toast.success("Location ready: " + (loc.area || loc.city || "Current Location"), { id: "geo" })
+
+      // Return to previous page after a short delay to allow map to pan visually
+      setTimeout(() => {
+        handleBack()
+      }, 200)
     } catch (e) {
-      toast.error("Failed to get location", { id: "geo" })
+      toast.error(e?.message || "Failed to get location", { id: "geo" })
     }
   }
 
@@ -359,7 +360,7 @@ export default function AddressSelectorPage() {
         toast.error("Could not obtain GPS location", { id: "geo-form" })
       }
     } catch (e) {
-      toast.error("Failed to get location", { id: "geo-form" })
+      toast.error(e?.message || "Failed to get location", { id: "geo-form" })
     }
   }
 

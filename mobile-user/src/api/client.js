@@ -41,6 +41,9 @@ export function setZoneContext(next) {
   zoneContext = { ...zoneContext, ...next };
 }
 
+/** Current zone id, used to keep cached responses from crossing zones. */
+export const getZoneId = () => zoneContext.zoneId || null;
+
 // Called once by AuthContext so a failed refresh logs the user out.
 export function onSessionExpired(handler) {
   sessionExpiredHandler = handler;

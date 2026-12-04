@@ -1,4 +1,5 @@
 import * as diningService from '../services/dining.service.js';
+import { resolveRequestZoneId } from '../../../../services/zoneScope.service.js';
 
 export async function getPublicDiningCategories(req, res, next) {
     try {
@@ -11,7 +12,11 @@ export async function getPublicDiningCategories(req, res, next) {
 
 export async function getPublicDiningRestaurants(req, res, next) {
     try {
-        const restaurants = await diningService.listDiningRestaurantsPublic(req.query || {});
+        // Dining restaurants of the customer's zone only; out of service = none.
+        const zoneId = await resolveRequestZoneId(req);
+        const restaurants = zoneId
+            ? await diningService.listDiningRestaurantsPublic({ ...(req.query || {}), zoneId })
+            : [];
         res.status(200).json({ success: true, message: 'Dining restaurants fetched successfully', data: restaurants });
     } catch (error) {
         next(error);

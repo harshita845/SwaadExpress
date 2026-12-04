@@ -7,11 +7,12 @@ import { FoodExploreIcon } from '../models/exploreIcon.model.js';
 import { FoodRestaurant } from '../../restaurant/models/restaurant.model.js';
 import { sendResponse } from '../../../../utils/response.js';
 import mongoose from 'mongoose';
+import { resolveRequestZoneId } from '../../../../services/zoneScope.service.js';
 
 /** Public hero banners for user home: active only, sorted, with linkedRestaurants populated for click-through */
 export const getPublicHeroBannersController = async (req, res, next) => {
     try {
-        const zoneId = req.zoneId || req.query.zoneId || req.headers['x-zone-id'];
+        const zoneId = await resolveRequestZoneId(req);
         let docs = [];
 
         if (zoneId && zoneId !== 'null' && zoneId !== 'undefined' && mongoose.Types.ObjectId.isValid(zoneId)) {
@@ -45,24 +46,25 @@ export const getPublicHeroBannersController = async (req, res, next) => {
                     .lean();
             }
 
-            // Also ensure linked restaurants match user zone if linked
-            docs = (docs || []).filter(banner => {
-                const linked = banner.linkedRestaurantIds || [];
-                if (linked.length === 0) return true;
-                return linked.some(r => String(r.zoneId || '') === targetZone);
-            });
+            // Linked restaurants: keep only this zone's; drop a banner whose links are all elsewhere
+            docs = (docs || [])
+                .map((banner) => {
+                    const linked = (banner.linkedRestaurantIds || []).filter(Boolean);
+                    const inZone = linked.filter((r) => String(r.zoneId || '') === targetZone);
+                    return { ...banner, linkedRestaurantIds: inZone, _hadLinks: linked.length > 0 };
+                })
+                .filter((banner) => !banner._hadLinks || banner.linkedRestaurantIds.length > 0)
+                .map(({ _hadLinks, ...banner }) => banner);
         } else {
-            docs = await FoodHeroBanner.find({
+            // Out of service: global banners that do not point at any restaurant
+            docs = (await FoodHeroBanner.find({
                 isActive: true,
                 $or: [{ zoneId: null }, { zoneId: { $exists: false } }]
             })
                 .sort({ sortOrder: 1, createdAt: -1 })
-                .populate({
-                    path: 'linkedRestaurantIds',
-                    select: '_id restaurantName slug area city rating cuisines profileImage pureVegRestaurant zoneId',
-                    model: 'FoodRestaurant'
-                })
-                .lean();
+                .lean())
+                .filter((b) => !Array.isArray(b.linkedRestaurantIds) || b.linkedRestaurantIds.length === 0)
+                .map((b) => ({ ...b, linkedRestaurantIds: [] }));
         }
 
         const banners = (docs || []).map((b) => {
@@ -81,7 +83,7 @@ export const getPublicHeroBannersController = async (req, res, next) => {
 
 export const getPublicUnder250BannersController = async (req, res, next) => {
     try {
-        const zoneId = req.zoneId || req.query.zoneId || req.headers['x-zone-id'];
+        const zoneId = await resolveRequestZoneId(req);
         const query = { isActive: true };
         if (zoneId && zoneId !== 'null' && zoneId !== 'undefined' && mongoose.Types.ObjectId.isValid(zoneId)) {
             query.$or = [
@@ -101,7 +103,7 @@ export const getPublicUnder250BannersController = async (req, res, next) => {
 
 export const getPublicDiningBannersController = async (req, res, next) => {
     try {
-        const zoneId = req.zoneId || req.query.zoneId || req.headers['x-zone-id'];
+        const zoneId = await resolveRequestZoneId(req);
         let docs = [];
         if (zoneId && zoneId !== 'null' && zoneId !== 'undefined' && mongoose.Types.ObjectId.isValid(zoneId)) {
             docs = await FoodDiningBanner.find({ isActive: true, zoneId: new mongoose.Types.ObjectId(zoneId) })
@@ -125,7 +127,7 @@ export const getPublicDiningBannersController = async (req, res, next) => {
 
 export const getPublicExploreIconsController = async (req, res, next) => {
     try {
-        const zoneId = req.zoneId || req.query.zoneId || req.headers['x-zone-id'];
+        const zoneId = await resolveRequestZoneId(req);
         let docs = [];
         if (zoneId && zoneId !== 'null' && zoneId !== 'undefined' && mongoose.Types.ObjectId.isValid(zoneId)) {
             docs = await FoodExploreIcon.find({ isActive: true, zoneId: new mongoose.Types.ObjectId(zoneId) })
@@ -151,7 +153,7 @@ export const getPublicExploreIconsController = async (req, res, next) => {
 
 export const getPublicGourmetController = async (req, res, next) => {
     try {
-        const zoneId = req.zoneId || req.query.zoneId || req.headers['x-zone-id'];
+        const zoneId = await resolveRequestZoneId(req);
         const toRestaurants = (docs) => (docs || [])
             .filter((d) => d && d.restaurant && d.restaurant._id)
             .map((d) => ({
@@ -171,11 +173,10 @@ export const getPublicGourmetController = async (req, res, next) => {
             if (!docs.length) {
                 docs = await getPublicGourmetRestaurants({ $or: [{ zoneId: null }, { zoneId: { $exists: false } }] });
             }
-            restaurants = toRestaurants(docs);
-        } else {
-            const docs = await getPublicGourmetRestaurants({ $or: [{ zoneId: null }, { zoneId: { $exists: false } }] });
-            restaurants = toRestaurants(docs);
+            // Global gourmet entries can point at any zone's restaurant: keep this zone's only
+            restaurants = toRestaurants(docs).filter((r) => String(r.zoneId || '') === String(zoneId));
         }
+        // Out of service: no gourmet restaurants
 
         return sendResponse(res, 200, 'Gourmet restaurants fetched', { restaurants });
     } catch (error) {
@@ -185,7 +186,7 @@ export const getPublicGourmetController = async (req, res, next) => {
 
 export const getPublicLandingSettingsController = async (req, res, next) => {
     try {
-        const { zoneId } = req.query;
+        const zoneId = await resolveRequestZoneId(req);
         const settings = await getLandingSettings();
         const ids = settings?.recommendedRestaurantIds || [];
         let recommendedRestaurants = [];

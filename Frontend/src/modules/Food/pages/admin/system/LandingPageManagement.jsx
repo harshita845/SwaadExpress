@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useMemo, useCallback } from "react"
 import { Upload, Trash2, Image as ImageIcon, Loader2, AlertCircle, CheckCircle2, ArrowUp, ArrowDown, Layout, Tag, UtensilsCrossed, ChefHat, Megaphone, Search, MapPin } from "lucide-react"
 import api from "@food/api"
 import { adminAPI } from "@food/api"
-import { getMediaUrl, getPlaceholderImage } from "@/shared/utils/media"
+import { getMediaUrl, getPlaceholderImage, isVideoUrl, withDefaultHeroImage, DEFAULT_HERO_IMAGE } from "@/shared/utils/media"
 import { getModuleToken } from "@food/utils/auth"
 import { Input } from "@food/components/ui/input"
 import { Label } from "@food/components/ui/label"
@@ -194,6 +194,8 @@ export default function LandingPageManagement() {
 
     return {
       ...additionalConfig,
+      // Non-/admin/ URLs (e.g. /uploads/video) would otherwise get the user token from the interceptor
+      contextModule: 'admin',
       headers: mergedHeaders,
     }
   }
@@ -2240,30 +2242,53 @@ export default function LandingPageManagement() {
                         </Button>
                       </div>
 
-                      {settings.festBannerImages && settings.festBannerImages.length > 0 && (
-                        <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mt-3">
-                          {settings.festBannerImages.map((imgUrl, idx) => {
-                            const currentMediaUrl = getMediaUrl(imgUrl);
-                            const isVideo = typeof currentMediaUrl === 'string' && (currentMediaUrl.toLowerCase().endsWith('.mp4') || currentMediaUrl.toLowerCase().endsWith('.webm'));
-                            return (
-                              <div key={idx} className="relative aspect-[4/3] rounded overflow-hidden border border-slate-200">
-                                {isVideo ? (
-                                  <video src={currentMediaUrl} className="w-full h-full object-cover" muted loop autoPlay playsInline />
-                                ) : (
-                                  <img src={currentMediaUrl} alt={`Fest banner ${idx}`} className="w-full h-full object-cover" />
-                                )}
-                                <button
-                                  type="button"
-                                  onClick={() => handleRemoveFestBannerImage(idx)}
-                                  className="absolute top-1 right-1 bg-red-500 text-white p-1 rounded-full hover:bg-red-600 shadow-md"
-                                >
-                                  <Trash2 className="w-3 h-3" />
-                                </button>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
+                      {(() => {
+                        // Same list the home slider shows: uploads + the default photo when no image is uploaded
+                        const uploaded = settings.festBannerImages || []
+                        const showsDefault = withDefaultHeroImage(uploaded).length > uploaded.length
+                        const items = [
+                          ...(showsDefault ? [{ url: DEFAULT_HERO_IMAGE, isDefault: true }] : []),
+                          ...uploaded.map((url, idx) => ({ url, idx })),
+                        ]
+                        return (
+                          <>
+                            <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mt-3">
+                              {items.map((item) => {
+                                const currentMediaUrl = getMediaUrl(item.url)
+                                const isVideo = isVideoUrl(item.url)
+                                return (
+                                  <div key={item.isDefault ? 'default' : `${item.idx}-${item.url}`} className="relative aspect-[4/3] rounded overflow-hidden border border-slate-200">
+                                    {isVideo ? (
+                                      <video src={currentMediaUrl} className="w-full h-full object-cover" muted loop autoPlay playsInline />
+                                    ) : (
+                                      <img src={currentMediaUrl} alt={item.isDefault ? 'Default hero photo' : `Fest banner ${item.idx}`} className="w-full h-full object-cover" />
+                                    )}
+                                    {isVideo && (
+                                      <span className="absolute bottom-1 left-1 bg-black/70 text-white text-[10px] font-semibold px-1.5 py-0.5 rounded">Video</span>
+                                    )}
+                                    {item.isDefault ? (
+                                      <span className="absolute top-1 left-1 bg-slate-800/80 text-white text-[10px] font-semibold px-1.5 py-0.5 rounded">Default</span>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleRemoveFestBannerImage(item.idx)}
+                                        className="absolute top-1 right-1 bg-red-500 text-white p-1 rounded-full hover:bg-red-600 shadow-md"
+                                      >
+                                        <Trash2 className="w-3 h-3" />
+                                      </button>
+                                    )}
+                                  </div>
+                                )
+                              })}
+                            </div>
+                            {showsDefault && (
+                              <p className="text-xs text-slate-500 mt-2">
+                                The default photo is shown in the slider until you upload an image of your own.
+                              </p>
+                            )}
+                          </>
+                        )
+                      })()}
                     </div>
                   </div>
 

@@ -8,6 +8,7 @@ import { API_ENDPOINTS, API_BASE_URL } from "./config.js";
 import { getUploadErrorMessage } from '../../shared/utils/uploadErrors.js';
 import * as authService from "./auth.js";
 import { getModuleFcmToken, getModuleRefreshToken } from "@food/utils/auth";
+import { readStoredZoneContext } from "@food/utils/locationPersistence";
 
 const stub = () =>
   Promise.resolve({
@@ -1151,7 +1152,15 @@ function createInFlightCache({ ttlMs }) {
     return hit.v;
   };
 
-  const getOrCreate = (key, factory) => {
+  const getOrCreate = (rawKey, factory) => {
+    // Responses are zone-scoped by the backend (X-Zone-Id header): never reuse one across zones.
+    let zoneKey = "none";
+    try {
+      zoneKey = readStoredZoneContext()?.zoneId || "none";
+    } catch {
+      /* storage unavailable */
+    }
+    const key = `${zoneKey}|${rawKey}`;
     const cachedValue = getCached(key);
     if (cachedValue) return Promise.resolve(cachedValue);
     if (inFlight.has(key)) return inFlight.get(key);

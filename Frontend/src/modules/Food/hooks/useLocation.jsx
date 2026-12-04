@@ -1081,7 +1081,7 @@ export function useLocationEngine() {
           },
           async (err) => {
             // If timeout and we haven't retried yet, try with lower accuracy
-            if (err.code === 3 && retryCount === 0 && options.enableHighAccuracy) {
+            if ((err.code === 3 || err.code === 2) && retryCount === 0 && options.enableHighAccuracy) {
               debugWarn("?? High accuracy timeout, retrying with lower accuracy...")
               // Retry with lower accuracy - faster response (uses network-based location)
               getPositionWithRetry({
@@ -1089,6 +1089,24 @@ export function useLocationEngine() {
                 timeout: 5000,  // 5 seconds for lower accuracy (network-based is faster)
                 maximumAge: 300000 // Allow 5 minute old cached location for instant response
               }, 1).then(resolve).catch(reject)
+              return
+            }
+
+            // "Use current location" (explicit, fresh request): report the GPS failure instead of
+            // silently returning an older DB/cached location as if it were the current one.
+            if (forceFresh && showLoading) {
+              const message =
+                err.code === 1
+                  ? "Location permission denied. Allow location access for this site in your browser settings."
+                  : err.code === 3
+                    ? "Location request timed out. Please try again."
+                    : "Could not detect your location. Turn on GPS/location services and try again."
+              setError(message)
+              if (err.code === 1) setPermissionGranted(false)
+              setLoading(false)
+              const gpsError = new Error(message)
+              gpsError.code = err.code
+              reject(gpsError)
               return
             }
 
@@ -1109,13 +1127,9 @@ export function useLocationEngine() {
               // Strategy 2: Use cached location from localStorage
               if (!fallback) {
                 const storedLocation = readStoredUserLocation()
-                if (stored) {
-                  try {
-                    fallback = JSON.parse(stored)
-                    debugLog("? Using cached location from localStorage")
-                  } catch (parseErr) {
-                    debugWarn("?? Failed to parse stored location:", parseErr)
-                  }
+                if (storedLocation?.latitude && storedLocation?.longitude) {
+                  fallback = storedLocation
+                  debugLog("? Using cached location from localStorage")
                 }
               }
 
@@ -1685,17 +1699,13 @@ export function useLocationEngine() {
     setError(null)
 
     try {
-      persistDeliveryAddressMode("current")
-      notifyDeliveryModeUpdated("current")
-
-      if (forceFresh) {
-        // Clear cached location to force fresh fetch
-        clearStoredUserLocation()
-        debugLog("??? Cleared cached location from localStorage")
-      }
-
-      // Show loading, so pass showLoading = true
+      // forceFresh already asks the browser for a new fix (maximumAge: 0), so the stored location
+      // is kept until GPS succeeds: a denied/failed request must not wipe the user's selection.
       const location = await getLocation(updateDB, forceFresh, true)
+      if (location?.latitude && location?.longitude) {
+        persistDeliveryAddressMode("current")
+        notifyDeliveryModeUpdated("current")
+      }
 
       debugLog("??? Fresh location requested successfully:", location)
       debugLog("??? Complete Location details:", {

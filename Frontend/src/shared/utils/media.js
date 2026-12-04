@@ -115,3 +115,16 @@ export const getMediaUrl = (path) => {
   return backendOrigin ? `${backendOrigin}${normalizedUploadsPath}` : normalizedUploadsPath;
 };
 
+
+/** Built-in hero photo (Frontend/public/images), shown when the admin has uploaded no image. */
+export const DEFAULT_HERO_IMAGE = '/images/hero_bg.png';
+
+const VIDEO_URL_REGEX = /\.(mp4|webm|mov|ogg)(\?.*)?$/i;
+export const isVideoUrl = (url) =>
+  typeof url === 'string' && (VIDEO_URL_REGEX.test(url.trim()) || /\/video\/upload\//i.test(url));
+
+/** Hero slider media: admin uploads, plus the default photo when none of them is an image. */
+export const withDefaultHeroImage = (media) => {
+  const list = Array.isArray(media) ? media.filter((m) => typeof m === 'string' && m.trim()) : [];
+  return list.some((m) => !isVideoUrl(m)) ? list : [DEFAULT_HERO_IMAGE, ...list];
+};

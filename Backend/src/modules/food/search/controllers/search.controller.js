@@ -1,13 +1,20 @@
 import { searchUnified, getAdminCategories } from '../services/search.service.js';
 import { sendResponse, sendError } from '../../../../utils/response.js';
+import { resolveRequestZoneId } from '../../../../services/zoneScope.service.js';
 
 /**
  * Unified Search for Restaurants, Food Items, and Cuisines
  */
 export const searchController = async (req, res, next) => {
     try {
-        const { q, lat, lng, radiusKm, categoryId, minRating, maxDeliveryTime, isVeg, page, limit, zoneId } = req.query;
-        console.log(`[Search-Debug] q="${q}", catId="${categoryId}", zone="${zoneId}", coords=[${lat}, ${lng}]`);
+        const { q, lat, lng, radiusKm, categoryId, minRating, maxDeliveryTime, isVeg, page, limit } = req.query;
+        // Search only inside the customer's zone; out of service = no results.
+        const zoneId = await resolveRequestZoneId(req);
+        if (!zoneId) {
+            return sendResponse(res, 200, 'Search results fetched successfully', {
+                restaurants: [], total: 0, page: parseInt(page) || 1, limit: parseInt(limit) || 20, zoneFiltered: true
+            });
+        }
 
         const results = await searchUnified({
             q,

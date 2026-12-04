@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useMemo, Fragment } from "react"
 import { createPortal } from "react-dom"
 import { Link, useNavigate } from "react-router-dom"
-import { Plus, Minus, ArrowLeft, ChevronRight, Clock, MapPin, Phone, FileText, Utensils, Tag, Percent, Share2, ChevronUp, ChevronDown, X, Check, Settings, CreditCard, Wallet, Building2, Sparkles, Banknote, Zap, CheckCircle2, MessageCircle, Send, Mail, Copy } from "lucide-react"
+import { Plus, Minus, ArrowLeft, ChevronRight, Clock, MapPin, Phone, FileText, Utensils, Tag, Percent, Share2, ChevronUp, ChevronDown, X, Check, Settings, CreditCard, Wallet, Building2, Sparkles, Banknote, Zap, CheckCircle2, MessageCircle, Send, Mail, Copy, AlertCircle } from "lucide-react"
 import { motion, AnimatePresence } from "framer-motion"
 import confetti from "canvas-confetti"
 
@@ -26,6 +26,10 @@ import zoopSound from "@food/assets/audio/zomato_sms.mp3"
 const debugLog = (...args) => { }
 const debugWarn = (...args) => { }
 const debugError = (...args) => { }
+
+// Backend replies when the cart's restaurant is in another zone than the customer/address.
+const isZoneMismatchMessage = (message) =>
+  /does not deliver to your location|doesn't deliver to your address/i.test(String(message || ""))
 
 
 
@@ -248,6 +252,13 @@ export default function Cart() {
   const [loadingRestaurant, setLoadingRestaurant] = useState(false)
   const [pricing, setPricing] = useState(null)
   const [loadingPricing, setLoadingPricing] = useState(false)
+  // Why the backend refused to price this cart (e.g. delivery fee not configured, restaurant
+  // unavailable). While set, the order can't be placed: the shown total is only an estimate.
+  const [pricingError, setPricingError] = useState(null)
+  // The cart's restaurant is in another zone than the customer / delivery address: the backend
+  // hides it (404) and refuses to price it. Show one clear notice instead of failing requests.
+  const [zoneBlocked, setZoneBlocked] = useState(false)
+  const zoneBlockedMessage = `${cart[0]?.restaurant || "This restaurant"} doesn't deliver to your selected address. Choose an address in its area, or clear the cart and order from a restaurant near you.`
 
   // Addons state
   const [addons, setAddons] = useState([])
@@ -637,6 +648,12 @@ export default function Cart() {
             return
           }
         } catch (error) {
+          if (isZoneMismatchMessage(error?.response?.data?.message)) {
+            setZoneBlocked(true)
+            setRestaurantData(null)
+            setLoadingRestaurant(false)
+            return
+          }
           debugWarn("?? Failed to fetch by cart restaurantId, trying fallback...", error)
         }
       }
@@ -707,7 +724,7 @@ export default function Cart() {
     }
 
     fetchRestaurantData()
-  }, [cart.length, cart[0]?.restaurantId, cart[0]?.restaurant])
+  }, [cart.length, cart[0]?.restaurantId, cart[0]?.restaurant, zoneBlocked])
 
   // Fetch approved addons for the restaurant
   useEffect(() => {
@@ -820,10 +837,12 @@ export default function Cart() {
     let isMounted = true
     const fetchMoreRestaurantItems = async () => {
       const idToFetch = restaurantData?._id || restaurantData?.restaurantId || restaurantData?.slug || cart[0]?.restaurantId || restaurantId
-      if (!idToFetch || cart.length === 0) {
+      if (!idToFetch || cart.length === 0 || zoneBlocked) {
         setMoreRestaurantItems([])
         return
       }
+      // Wait for the restaurant lookup: it tells us whether this restaurant is reachable at all.
+      if (loadingRestaurant || !restaurantData) return
 
       try {
         setLoadingMoreItems(true)
@@ -866,7 +885,7 @@ export default function Cart() {
     return () => {
       isMounted = false
     }
-  }, [restaurantData?._id, restaurantData?.restaurantId, restaurantData?.slug, cart[0]?.restaurantId, restaurantId, cart.length === 0])
+  }, [restaurantData?._id, restaurantData?.restaurantId, restaurantData?.slug, cart[0]?.restaurantId, restaurantId, cart.length === 0, zoneBlocked, loadingRestaurant])
 
   const handleAddMoreItemToCart = (item) => {
     const cartRestaurantId = cart[0]?.restaurantId || restaurantData?.restaurantId || restaurantData?._id || restaurantId
@@ -1027,6 +1046,8 @@ export default function Cart() {
         if (response?.data?.success && response?.data?.data?.pricing) {
           const newPricing = response.data.data.pricing
           setPricing(newPricing)
+          setPricingError(null)
+          setZoneBlocked(false)
 
           if (newPricing.couponError && appliedCoupon) {
             toast.error(newPricing.couponError)
@@ -1048,6 +1069,27 @@ export default function Cart() {
         // Network errors or 404 errors - silently handle, fallback to frontend calculation
         if (error.code !== 'ERR_NETWORK' && error.response?.status !== 404) {
           debugError("Error calculating pricing:", error)
+        }
+        // The backend rejected the cart (4xx with a reason): show that reason instead of silently
+        // falling back to a frontend estimate. Network/server hiccups keep the estimate as before.
+        const status = error.response?.status
+        if (status >= 400 && status < 500 && status !== 401 && status !== 404) {
+          const backendMessage = error.response?.data?.message || ""
+          // Setup problems (fees "not configured by admin") are for the admin, not the customer:
+          // show a neutral message and keep the real reason in the console.
+          const isSetupProblem = /not configured|configured by admin/i.test(backendMessage)
+          if (isSetupProblem) console.warn("[Cart] Pricing unavailable:", backendMessage)
+          const message = !backendMessage || isSetupProblem
+            ? "Ordering from this restaurant is temporarily unavailable. Please try again in a little while."
+            : backendMessage
+          setPricingError(message)
+          if (isZoneMismatchMessage(backendMessage)) {
+            setZoneBlocked(true)
+          } else {
+            toast.error(message, { id: "cart-pricing-error" })
+          }
+        } else {
+          setPricingError(null)
         }
         // Fallback to frontend calculation if backend fails
         setPricing(null)
@@ -1671,6 +1713,11 @@ export default function Cart() {
 
     if (cart.length === 0) {
       alert("Your cart is empty")
+      return
+    }
+
+    if (zoneBlocked || pricingError) {
+      toast.error(zoneBlocked ? zoneBlockedMessage : pricingError, { id: "cart-pricing-error" })
       return
     }
 
@@ -3253,6 +3300,37 @@ export default function Cart() {
       >
         <div className="max-w-7xl mx-auto px-4 md:px-6 py-3 md:py-4">
           <div className="w-full max-w-lg md:max-w-3xl mx-auto space-y-3">
+            {zoneBlocked ? (
+              <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-red-700 dark:border-red-900/50 dark:bg-red-900/20 dark:text-red-300">
+                <div className="flex items-start gap-2">
+                  <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
+                  <p className="text-xs font-semibold leading-snug">{zoneBlockedMessage}</p>
+                </div>
+                <div className="mt-2 flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => navigate("/food/user/address-selector")}
+                    className="flex-1 rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-red-700 border border-red-200 active:scale-[0.98] dark:bg-transparent dark:text-red-300 dark:border-red-800"
+                  >
+                    Change address
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { clearCart(); setZoneBlocked(false); setPricingError(null) }}
+                    className="flex-1 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-bold text-white active:scale-[0.98]"
+                  >
+                    Clear cart
+                  </button>
+                </div>
+              </div>
+            ) : pricingError && (
+              <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-red-700 dark:border-red-900/50 dark:bg-red-900/20 dark:text-red-300">
+                <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
+                <p className="text-xs font-semibold leading-snug">
+                  {pricingError}
+                </p>
+              </div>
+            )}
             {/* Pay Using - Slim Pro UI */}
             <div
               className="flex items-center justify-between p-2 bg-gray-50 dark:bg-[#222222] rounded-xl border border-gray-100 dark:border-gray-800 cursor-pointer hover:bg-gray-100 dark:hover:bg-[#282828] active:scale-[0.98] transition-all duration-200 shadow-sm"

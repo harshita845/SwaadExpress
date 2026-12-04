@@ -131,10 +131,13 @@ export function useZone(location) {
 
     if (Number.isFinite(lat) && Number.isFinite(lng)) {
       if (coordsChanged) {
-        prevCoordsRef.current = { latitude: lat, longitude: lng }
         setZoneStatus('loading')
         if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current)
         debounceTimerRef.current = setTimeout(() => {
+          debounceTimerRef.current = null
+          // Mark coords as handled only once detection really starts: if this timer is cancelled
+          // (StrictMode remount, quick re-render), the next run still sees them as new.
+          prevCoordsRef.current = { latitude: lat, longitude: lng }
           detectZone(lat, lng)
         }, 350)
       }
