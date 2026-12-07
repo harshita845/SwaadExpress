@@ -1183,11 +1183,15 @@ function createInFlightCache({ ttlMs }) {
 // Public user-app endpoints can be called by multiple components/effects on refresh (and React StrictMode in dev).
 // A small in-flight + short TTL cache collapses duplicate requests without changing functionality.
 const publicRestaurantsCache = createInFlightCache({ ttlMs: 1000 }); // 1 second for fast updates
-const publicRestaurantMenuCache = createInFlightCache({ ttlMs: 300000 });
-const publicRestaurantOutletTimingsCache = createInFlightCache({ ttlMs: 300000 });
-const publicCategoriesCache = createInFlightCache({ ttlMs: 300000 });
-const publicFoodsCache = createInFlightCache({ ttlMs: 300000 });
-const publicGenericGetCache = createInFlightCache({ ttlMs: 300000 });
+// Short reuse windows: enough for the several components of one page to share a request, short
+// enough that menu, price, stock, banner and settings changes made in the restaurant app or admin
+// panel reach an open user app within seconds instead of minutes.
+const PUBLIC_CONTENT_TTL_MS = 20000;
+const publicRestaurantMenuCache = createInFlightCache({ ttlMs: PUBLIC_CONTENT_TTL_MS });
+const publicRestaurantOutletTimingsCache = createInFlightCache({ ttlMs: PUBLIC_CONTENT_TTL_MS });
+const publicCategoriesCache = createInFlightCache({ ttlMs: PUBLIC_CONTENT_TTL_MS });
+const publicFoodsCache = createInFlightCache({ ttlMs: PUBLIC_CONTENT_TTL_MS });
+const publicGenericGetCache = createInFlightCache({ ttlMs: PUBLIC_CONTENT_TTL_MS });
 
 export const publicGetOnce = (url, config = {}) => {
   const safeUrl = typeof url === "string" ? url.trim() : "";

@@ -5,10 +5,10 @@ import { api } from "./client";
 import { createInFlightCache, stableStringify, withoutTs } from "./cache";
 
 const restaurantsCache = createInFlightCache({ ttlMs: 1000 });
-const menuCache = createInFlightCache({ ttlMs: 300000 });
-const outletTimingsCache = createInFlightCache({ ttlMs: 300000 });
-const categoriesCache = createInFlightCache({ ttlMs: 300000 });
-const foodsCache = createInFlightCache({ ttlMs: 300000 });
+const menuCache = createInFlightCache({ ttlMs: 20000 });
+const outletTimingsCache = createInFlightCache({ ttlMs: 20000 });
+const categoriesCache = createInFlightCache({ ttlMs: 20000 });
+const foodsCache = createInFlightCache({ ttlMs: 20000 });
 
 const EMPTY = { success: false, data: null };
 

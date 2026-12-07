@@ -5,11 +5,16 @@ import { Loader2, ChevronRight } from "lucide-react";
 import { getMediaUrl } from "@/shared/utils/media";
 import { readStoredZoneContext } from "@food/utils/locationPersistence";
 
+// "Seen" is remembered per set of screens (ids + last edit), not as a plain flag: when the admin adds,
+// edits or re-enables an intro screen, the fingerprint changes and the user sees it on the next open.
+const SEEN_KEY = "appIntroSeen";
 const safeGetIntroSeen = () => {
-  try { return sessionStorage.getItem("appIntroSeen"); } catch (e) { return null; }
+  try { return sessionStorage.getItem(SEEN_KEY); } catch (e) { return null; }
 };
-const safeSetIntroSeen = () => {
-  try { sessionStorage.setItem("appIntroSeen", "true"); } catch (e) {}
+const screensFingerprint = (list) =>
+  (list || []).map((s) => `${s?._id}:${s?.updatedAt || ""}`).join("|");
+const safeSetIntroSeen = (fingerprint) => {
+  try { if (fingerprint) sessionStorage.setItem(SEEN_KEY, fingerprint); } catch (e) {}
 };
 
 export default function AppIntroSplash({ onComplete }) {
@@ -17,28 +22,28 @@ export default function AppIntroSplash({ onComplete }) {
   const [screens, setScreens] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [loading, setLoading] = useState(true);
-  
+  // Already watched intros this session: check quietly in the background, no full-screen loader.
+  const [quietCheck] = useState(() => !!safeGetIntroSeen());
+  const fingerprint = screensFingerprint(screens);
+  const finish = () => {
+    safeSetIntroSeen(fingerprint);
+    onComplete();
+  };
+
   useEffect(() => {
-    // Check if already seen in this session
-    if (safeGetIntroSeen()) {
-      onComplete();
-      return;
-    }
-    
     const fetchScreens = async () => {
       try {
         const { zoneId } = readStoredZoneContext() || {};
         const query = zoneId ? `?zoneId=${encodeURIComponent(zoneId)}` : '';
         const res = await api.get(`/food/app-intro-ads/public${query}`);
-        if (res.data?.success && res.data.data.length > 0) {
-          setScreens(res.data.data);
+        const list = res.data?.success && Array.isArray(res.data.data) ? res.data.data : [];
+        if (list.length > 0 && screensFingerprint(list) !== safeGetIntroSeen()) {
+          setScreens(list);
         } else {
-          safeSetIntroSeen();
           onComplete();
         }
       } catch (err) {
         console.error("Failed to fetch intro screens", err);
-        safeSetIntroSeen();
         onComplete();
       } finally {
         setLoading(false);
@@ -54,8 +59,7 @@ export default function AppIntroSplash({ onComplete }) {
         if (currentIndex < screens.length - 1) {
           setCurrentIndex(prev => prev + 1);
         } else {
-          safeSetIntroSeen();
-          onComplete();
+          finish();
         }
       }, duration);
       return () => clearTimeout(timer);
@@ -70,8 +74,8 @@ export default function AppIntroSplash({ onComplete }) {
     }
   }, [currentIndex]);
 
-  if (safeGetIntroSeen()) return null;
   if (loading) {
+    if (quietCheck) return null;
     return (
       <div className="fixed inset-0 z-[100000] bg-white flex items-center justify-center">
         <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
@@ -91,8 +95,7 @@ export default function AppIntroSplash({ onComplete }) {
 
   const handleAdClick = () => {
     if (targetSlug) {
-      safeSetIntroSeen();
-      onComplete();
+      finish();
       navigate(`/food/user/restaurants/${targetSlug}`);
     }
   };
@@ -139,8 +142,7 @@ export default function AppIntroSplash({ onComplete }) {
       
       <button 
         onClick={() => {
-          safeSetIntroSeen();
-          onComplete();
+          finish();
         }}
         className="absolute top-6 right-6 px-4 py-2 bg-black/40 text-white rounded-full text-sm font-medium backdrop-blur-sm z-50 hover:bg-black/60 transition-colors"
       >

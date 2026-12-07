@@ -1,5 +1,5 @@
 import { Outlet, useLocation, useNavigate } from "react-router-dom"
-import { useEffect, useState, createContext, useContext } from "react"
+import { useCallback, useEffect, useState, createContext, useContext } from "react"
 import { ProfileProvider } from "@food/context/ProfileContext"
 import { CartProvider } from "@food/context/CartContext"
 import { OrdersProvider } from "@food/context/OrdersContext"
@@ -148,18 +148,15 @@ function UserLayoutShell() {
 }
 
 export default function UserLayout() {
-  const [introFinished, setIntroFinished] = useState(() => {
-    try {
-      return !!(typeof window !== 'undefined' && sessionStorage.getItem("appIntroSeen"))
-    } catch (e) {
-      return true;
-    }
-  })
+  // The splash always asks the server: it shows intro screens added or edited in the admin panel
+  // since the user last saw them, and closes itself silently when there is nothing new.
+  const [introFinished, setIntroFinished] = useState(false)
+  const handleIntroComplete = useCallback(() => setIntroFinished(true), [])
 
   return (
     <div className="min-h-screen min-h-[100dvh] bg-[#f5f5f5] dark:bg-[#0a0a0a] transition-colors duration-200 box-border">
       {!introFinished && (
-        <AppIntroSplash onComplete={() => setIntroFinished(true)} />
+        <AppIntroSplash onComplete={handleIntroComplete} />
       )}
 
       <CartProvider>

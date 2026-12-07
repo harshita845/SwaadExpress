@@ -4,9 +4,9 @@
 import { api } from "./client";
 import { createInFlightCache, stableStringify, withoutTs } from "./cache";
 
-const genericGetCache = createInFlightCache({ ttlMs: 300000 });
+const genericGetCache = createInFlightCache({ ttlMs: 20000 });
 
-// Cached GET for public endpoints (5 min TTL, in-flight dedupe). Config: {params, noCache, ...axios}.
+// Cached GET for public endpoints (20 s TTL so admin/restaurant changes show quickly, in-flight dedupe). Config: {params, noCache, ...axios}.
 export function publicGetOnce(url, config = {}) {
   const safeUrl = typeof url === "string" ? url.trim() : "";
   const { noCache, params, ...rest } = config || {};
