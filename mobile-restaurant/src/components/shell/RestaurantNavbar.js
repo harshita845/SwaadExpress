@@ -1,7 +1,7 @@
-// Port of components/restaurant/RestaurantNavbar.jsx at phone width: the red gradient header with
-// the hamburger, logo, restaurant name, address and company, the display-only Online/Offline
-// pill, search (Orders and Inventory only) and the notifications bell. The gradient runs under the
-// status bar. The web's "New Table Request" dining popup is not ported: the backend never emits
+// Port of components/restaurant/RestaurantNavbar.jsx at phone width: the cream-to-gold header
+// (bg-[linear-gradient(180deg,#FFFDF7,#FBF4E2)], rounded-b-[24px]) with the gold hamburger, logo,
+// restaurant name, address and company, the display-only Online/Offline pill, search (Orders and
+// Inventory only) and the notifications bell. The gradient runs under the (dark) status bar. The web's "New Table Request" dining popup is not ported: the backend never emits
 // new_dining_booking and the data layer exposes no reservation state.
 import { router } from "expo-router";
 import { Image } from "expo-image";
@@ -90,7 +90,7 @@ export default function RestaurantNavbar({
   onMobileMenuOpen,
 }) {
   const insets = useSafeAreaInsets();
-  const { headerGradient } = useTheme();
+  const { headerGradient, colors } = useTheme();
   const { restaurant } = useAuth();
   const { companyName, logoUrl } = useBusinessSettings();
   const unreadCount = useInboxUnreadCount();
@@ -150,11 +150,11 @@ export default function RestaurantNavbar({
 
   return (
     <View style={styles.headerWrap}>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
       <LinearGradient
         colors={headerGradient}
         start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 0 }}
+        end={{ x: 0, y: 1 }}
         style={[styles.bar, { paddingTop: 16 + insets.top }]}
       >
         <View style={styles.left}>
@@ -164,7 +164,7 @@ export default function RestaurantNavbar({
               style={({ pressed }) => [styles.menuBtn, pressed && styles.menuBtnPressed]}
               accessibilityLabel="Open menu"
             >
-              <Menu size={20} color="#ffffff" />
+              <Menu size={20} color={colors.primary} />
             </Pressable>
           ) : null}
           {logo ? <Image source={{ uri: logo }} style={styles.logo} contentFit="contain" accessibilityLabel="Logo" /> : null}
@@ -174,7 +174,7 @@ export default function RestaurantNavbar({
             </Text>
             {!loading ? (
               <View style={styles.subRow}>
-                {location ? <MapPin size={12} color="rgba(255,255,255,0.8)" /> : null}
+                {location ? <MapPin size={12} color={colors.primary} style={styles.noShrink} /> : null}
                 <Text numberOfLines={1} style={styles.sub}>
                   {location || ""}
                   {location && companyName ? " • " : ""}
@@ -189,7 +189,9 @@ export default function RestaurantNavbar({
           {showOfflineOnlineTag ? (
             <View style={[styles.pill, isOnline ? styles.pillOnline : styles.pillOffline]}>
               <View style={[styles.statusDot, { backgroundColor: isOnline ? "#00e676" : tw.gray400 }]} />
-              <Text style={styles.pillText}>{isOnline ? "Online" : "Offline"}</Text>
+              <Text style={[styles.pillText, { color: isOnline ? tw.green700 : tw.gray600 }]}>
+                {isOnline ? "Online" : "Offline"}
+              </Text>
             </View>
           ) : null}
           {showSearch ? (
@@ -198,7 +200,7 @@ export default function RestaurantNavbar({
               style={({ pressed }) => [styles.iconBtn, pressed && styles.iconBtnPressed]}
               accessibilityLabel="Search"
             >
-              <Search size={20} color="#ffffff" />
+              <Search size={20} color={colors.primary} />
             </Pressable>
           ) : null}
           {showNotifications ? (
@@ -207,7 +209,7 @@ export default function RestaurantNavbar({
               style={({ pressed }) => [styles.iconBtn, pressed && styles.iconBtnPressed]}
               accessibilityLabel="Notifications"
             >
-              <Bell size={20} color="#ffffff" />
+              <Bell size={20} color={colors.primary} />
               {unreadCount > 0 ? <PulseDot /> : null}
             </Pressable>
           ) : null}
@@ -256,17 +258,20 @@ const styles = StyleSheet.create({
     paddingBottom: 16,
     borderBottomLeftRadius: 24,
     borderBottomRightRadius: 24,
-    boxShadow: "0px 10px 15px -3px rgba(0,0,0,0.1), 0px 4px 6px -4px rgba(0,0,0,0.1)",
+    borderBottomWidth: 1,
+    borderBottomColor: "#ECE5D3",
+    boxShadow: "0px 10px 28px -18px rgba(140,105,20,0.55)",
   },
   left: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 8, paddingRight: 4 },
-  menuBtn: { borderRadius: 14, backgroundColor: "rgba(255,255,255,0.15)", padding: 8 },
-  menuBtnPressed: { backgroundColor: "rgba(255,255,255,0.25)" },
+  menuBtn: { borderRadius: 14, backgroundColor: "#F6EDCF", padding: 8 },
+  menuBtnPressed: { backgroundColor: "#EEDBA0" },
   logo: { width: 36, height: 36, borderRadius: 10 },
   titleCol: { flex: 1, minWidth: 0 },
-  name: { fontSize: 15, lineHeight: 19, fontWeight: "900", color: "#ffffff" },
+  name: { fontSize: 15, lineHeight: 19, fontWeight: "900", color: "#17130B" },
+  noShrink: { flexShrink: 0 },
   subRow: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2, opacity: 0.9, minWidth: 0 },
-  sub: { flexShrink: 1, fontSize: 11, color: "rgba(255,255,255,0.8)", fontWeight: "500" },
-  company: { fontSize: 11, color: "rgba(255,255,255,0.8)", fontWeight: "700", letterSpacing: 0.55 },
+  sub: { flexShrink: 1, fontSize: 11, color: "#6B6152", fontWeight: "500" },
+  company: { fontSize: 11, color: "#6B6152", fontWeight: "700", letterSpacing: 0.55 },
   right: { flexDirection: "row", alignItems: "center", flexShrink: 0 },
   pill: {
     flexDirection: "row",
@@ -278,12 +283,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     boxShadow: "0px 1px 2px rgba(0,0,0,0.05)",
   },
-  pillOnline: { backgroundColor: "rgba(255,255,255,0.2)", borderColor: "rgba(255,255,255,0.2)" },
-  pillOffline: { backgroundColor: "rgba(255,255,255,0.1)", borderColor: "rgba(255,255,255,0.1)" },
+  pillOnline: { backgroundColor: tw.green50, borderColor: tw.green200 },
+  pillOffline: { backgroundColor: "#ffffff", borderColor: "#E6DEC8" },
   statusDot: { width: 8, height: 8, borderRadius: 4 },
-  pillText: { fontSize: 11, fontWeight: "700", color: "#ffffff", letterSpacing: 0.275 },
+  pillText: { fontSize: 11, fontWeight: "700", letterSpacing: 0.275 },
   iconBtn: { padding: 8, marginLeft: 4, borderRadius: 9999 },
-  iconBtnPressed: { backgroundColor: "rgba(255,255,255,0.1)" },
+  iconBtnPressed: { backgroundColor: "#F6EDCF" },
   bellDot: {
     position: "absolute",
     top: 8,

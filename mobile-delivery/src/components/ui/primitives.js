@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Animated, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { useTheme } from "../../theme/ThemeContext";
 import { fontFamilyByWeight, radius, shadow } from "../../theme/tokens";
-import Text from "./Text";
+import Text, { useScopedFont } from "./Text";
 
 // card.tsx: rounded-xl border py-6 shadow-sm.
 export function Card({ style, children, ...props }) {
@@ -45,12 +45,14 @@ export function Badge({ variant = "default", style, textStyle, children }) {
 // input.tsx: h-9 rounded-md border px-3 text-base.
 export function Input({ style, ...props }) {
   const { colors } = useTheme();
+  const font = useScopedFont("400");
   return (
     <TextInput
       placeholderTextColor={colors.textMuted}
       selectionColor={colors.primary}
       style={[
         styles.input,
+        font,
         {
           borderColor: colors.input,
           color: colors.text,

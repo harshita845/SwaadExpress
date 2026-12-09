@@ -27,10 +27,11 @@ import { useTheme } from "../../theme/ThemeContext";
 import { fontFamilyByWeight, tw } from "../../theme/tokens";
 
 const LOGO = require("../../../assets/images/logo.png");
-const HERO = require("../../../assets/images/delivery-hero-clean.png");
-const HERO_RATIO = 576 / 206;
+// DeliveryRiderScene: /delivery-rider-swaadexpress.png at w-[64%] max-w-[260px], h-auto (824 x 919).
+const HERO = require("../../../assets/images/delivery-rider-swaadexpress.png");
+const HERO_RATIO = 824 / 919;
 const SLATE = "#1e293b";
-const TEAL = "#0f766e";
+const GOLD = "#8C6914";
 const GUTTER = 17.6; // px-6, shrunk to 1.1rem under 640px by deliveryTheme.css
 
 const validatePhone = (num) => {
@@ -159,7 +160,7 @@ export default function LoginScreen() {
               <Text heading style={[styles.h1, { color: SLATE }]}>
                 Deliver smiles.
               </Text>
-              <Text heading style={[styles.h1, { color: TEAL }]}>
+              <Text heading style={[styles.h1, { color: GOLD }]}>
                 Earn on your schedule.
               </Text>
               <Text heading style={styles.h2}>
@@ -182,7 +183,11 @@ export default function LoginScreen() {
               },
             ]}
           >
-            <Image source={HERO} style={{ width, height: width / HERO_RATIO }} resizeMode="cover" />
+            <Image
+              source={HERO}
+              style={{ width: Math.min(width * 0.64, 260), height: Math.min(width * 0.64, 260) / HERO_RATIO }}
+              resizeMode="contain"
+            />
           </Animated.View>
 
           <View style={styles.bottom}>
@@ -378,5 +383,5 @@ const styles = StyleSheet.create({
   supportText: { fontSize: 14, lineHeight: 20, fontWeight: "700", color: "#0f172a" },
   footer: { alignItems: "center", paddingTop: 8 },
   footerText: { fontSize: 11, lineHeight: 18, fontWeight: "500", color: tw.gray500, textAlign: "center" },
-  footerLink: { fontSize: 11, fontWeight: "700", color: TEAL, fontFamily: fontFamilyByWeight["700"] },
+  footerLink: { fontSize: 11, fontWeight: "700", color: GOLD, fontFamily: fontFamilyByWeight["700"] },
 });

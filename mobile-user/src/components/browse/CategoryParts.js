@@ -22,7 +22,7 @@ import {
   RestaurantImageCarousel,
   RestaurantOfferBanner,
 } from "../restaurant-cards";
-import { AppImage, BottomSheet, ScalePressable, Skeleton, Text, inputFont } from "../ui";
+import { AppImage, BottomSheet, GrayscaleLayer, ScalePressable, Skeleton, Text, grayscaleFilter, inputFont } from "../ui";
 import { useTheme } from "../../theme/ThemeContext";
 import { shadow, tw } from "../../theme/tokens";
 
@@ -214,6 +214,7 @@ export const MatchedDishCard = memo(function MatchedDishCard({ row, isClosed, gr
       style={[
         styles.dishCard,
         { backgroundColor: isDark ? "#1a1a1a" : "#ffffff", borderColor: isDark ? tw.gray800 : tw.gray100, opacity: greyed ? 0.75 : 1 },
+        greyed && grayscaleFilter(),
       ]}
     >
       <View style={[styles.dishImage, { backgroundColor: isDark ? tw.gray800 : tw.gray50, borderColor: isDark ? tw.gray700 : tw.gray100 }]}>
@@ -243,8 +244,8 @@ export const MatchedDishCard = memo(function MatchedDishCard({ row, isClosed, gr
       </View>
       <View style={{ flex: 1, paddingVertical: 4, minWidth: 0 }}>
         <View style={{ flexDirection: "row", marginBottom: 6 }}>
-          <View style={[styles.pill, { backgroundColor: isDark ? "rgba(80,7,36,0.3)" : "#fdf2f8" }]}>
-            <Text numberOfLines={1} style={{ fontSize: 9, fontWeight: "700", letterSpacing: 0.9, color: isDark ? "#fb64b6" : "#c6005c" }}>
+          <View style={[styles.pill, { backgroundColor: isDark ? "rgba(80,7,36,0.3)" : "#F7F3EC" }]}>
+            <Text numberOfLines={1} style={{ fontSize: 9, fontWeight: "700", letterSpacing: 0.9, color: isDark ? "#A8834A" : "#5A421F" }}>
               {String(row.name || "").toUpperCase()}
             </Text>
           </View>
@@ -271,6 +272,8 @@ export const MatchedDishCard = memo(function MatchedDishCard({ row, isClosed, gr
           <Text style={{ fontSize: 14, fontWeight: "700", color: isDark ? "#ffffff" : tw.gray900 }}>₹{price.toFixed(2)}</Text>
         </View>
       </View>
+      {/* Out of service / closed: the web's "grayscale opacity-75". */}
+      {greyed ? <GrayscaleLayer color={isDark ? "#1a1a1a" : "#ffffff"} radius={16} /> : null}
     </ScalePressable>
   );
 });
@@ -292,6 +295,7 @@ export const CategoryRestaurantCard = memo(function CategoryRestaurantCard({ res
             styles.restCard,
             shadow.md,
             { backgroundColor: isDark ? "#1a1a1a" : "#ffffff", borderColor: isDark ? tw.gray800 : tw.gray100, opacity: greyed ? 0.75 : 1 },
+            greyed && grayscaleFilter(),
           ]}
         >
           <View style={styles.restImage}>
@@ -362,6 +366,8 @@ export const CategoryRestaurantCard = memo(function CategoryRestaurantCard({ res
             ) : null}
             <RestaurantOfferBanner restaurant={restaurant} />
           </View>
+          {/* Out of service / closed: the web's "grayscale opacity-75". */}
+          {greyed ? <GrayscaleLayer color={isDark ? "#1a1a1a" : "#ffffff"} /> : null}
         </View>
       </RestaurantCarouselStateProvider>
     </ScalePressable>

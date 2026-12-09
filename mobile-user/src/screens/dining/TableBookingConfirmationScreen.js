@@ -229,7 +229,7 @@ export default function TableBookingConfirmationScreen() {
                 {
                   backgroundColor: specialRequest
                     ? isDark
-                      ? "rgba(59,7,100,0.3)"
+                      ? "rgba(30,22,11,0.3)"
                       : pal.purple50
                     : isDark
                       ? pal.slate800

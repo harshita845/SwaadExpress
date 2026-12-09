@@ -103,11 +103,11 @@ export function FilterSheet({ visible, onClose, filters, setFilters, vegMode, ve
         style={[
           styles.option,
           active
-            ? { borderColor: p.isDark ? "#51a2ff" : "#2b7fff", backgroundColor: p.isDark ? "rgba(30,58,138,0.3)" : tw.blue50 }
+            ? { borderColor: p.isDark ? "#D4AF37" : "#A67C1A", backgroundColor: p.isDark ? "rgba(30,58,138,0.3)" : tw.blue50 }
             : { borderColor: p.optionBorder, backgroundColor: p.optionBg },
         ]}
       >
-        <Text style={{ color: active ? (p.isDark ? "#51a2ff" : "#1447e6") : p.isDark ? tw.gray300 : tw.gray700 }}>{label}</Text>
+        <Text style={{ color: active ? (p.isDark ? "#D4AF37" : "#7A5C12") : p.isDark ? tw.gray300 : tw.gray700 }}>{label}</Text>
       </Pressable>
     );
   };
@@ -418,7 +418,7 @@ export function OffersSheet({ visible, onClose, restaurant }) {
                       }
                       style={styles.couponRow}
                     >
-                      <Percent size={20} color={p.isDark ? "#51a2ff" : tw.blue600} />
+                      <Percent size={20} color={p.isDark ? "#D4AF37" : tw.blue600} />
                       <View style={{ flex: 1 }}>
                         <Text style={{ fontSize: 14, fontWeight: "500", marginBottom: 4, color: p.title }}>{coupon?.title || "Restaurant coupon"}</Text>
                         <Text style={{ fontSize: 12, color: p.muted }}>Use code {coupon?.code || "N/A"}</Text>

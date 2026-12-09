@@ -24,9 +24,10 @@ export const twx = {
   green200: "#b9f8cf",
   blue100: "#F6EDCF",
   red200: "#ffc9c9",
-  purple50: "#faf5ff",
-  purple100: "#f3e8ff",
-  purple600: "#9810fa",
+  // purple is re-skinned to the bronze scale on the web (global.css)
+  purple50: "#F7F3EC",
+  purple100: "#EDE3D1",
+  purple600: "#6F5128",
   yellow500: "#f0b100",
 };
 

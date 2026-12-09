@@ -18,8 +18,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Text } from "../ui";
 import { pal } from "./palette";
 
-// components/ui/switch.tsx: h-[1.15rem] w-8 track, size-4 thumb; unchecked bg-input.
-export function MenuSwitch({ value, onValueChange, checkedColor = pal.green500, uncheckedColor = pal.gray300, scale = 1, disabled }) {
+// components/ui/switch.tsx: h-6 w-11 track (border-2 transparent), h-5 w-5 bg-background thumb;
+// unchecked bg-input (#E6DEC8).
+export function MenuSwitch({ value, onValueChange, checkedColor = pal.green500, uncheckedColor = "#E6DEC8", scale = 1, disabled }) {
   const [x] = useState(() => new Animated.Value(value ? 1 : 0));
   useEffect(() => {
     Animated.timing(x, { toValue: value ? 1 : 0, duration: 150, useNativeDriver: true }).start();
@@ -37,7 +38,7 @@ export function MenuSwitch({ value, onValueChange, checkedColor = pal.green500, 
       ]}
     >
       <Animated.View
-        style={[styles.thumb, { transform: [{ translateX: x.interpolate({ inputRange: [0, 1], outputRange: [0, 14] }) }] }]}
+        style={[styles.thumb, { transform: [{ translateX: x.interpolate({ inputRange: [0, 1], outputRange: [0, 20] }) }] }]}
       />
     </Pressable>
   );
@@ -180,8 +181,14 @@ export function peekItemHandoff(id) {
 }
 
 const styles = StyleSheet.create({
-  track: { width: 32, height: 18, borderRadius: 9999, padding: 1, justifyContent: "center" },
-  thumb: { width: 16, height: 16, borderRadius: 9999, backgroundColor: "#ffffff" },
+  track: { width: 44, height: 24, borderRadius: 9999, borderWidth: 2, borderColor: "transparent", justifyContent: "center" },
+  thumb: {
+    width: 20,
+    height: 20,
+    borderRadius: 9999,
+    backgroundColor: "#FAF8F3",
+    boxShadow: "0px 10px 15px -3px rgba(0,0,0,0.1), 0px 4px 6px -4px rgba(0,0,0,0.1)",
+  },
   fill: { flex: 1 },
   root: { flex: 1, paddingHorizontal: 16, alignItems: "center", justifyContent: "center" },
   backdrop: { ...StyleSheet.absoluteFill },

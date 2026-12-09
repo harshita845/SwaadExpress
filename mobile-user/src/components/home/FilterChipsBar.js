@@ -1,5 +1,6 @@
 // Home.jsx filter chip row (web L2357-2420): FILTERS opens the sheet; the quick chips
 // toggle a filter and refetch straight away.
+import { LinearGradient } from "expo-linear-gradient";
 import { MapPin, SlidersHorizontal } from "lucide-react-native";
 import { memo } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
@@ -15,14 +16,14 @@ export const QUICK_FILTERS = [
 ];
 
 function FilterChipsBar({ activeFilters, onOpenFilters, onToggleQuickFilter }) {
-  const { colors, isDark } = useTheme();
+  const { isDark } = useTheme();
   return (
     <View
       style={[
         styles.bar,
         {
-          backgroundColor: isDark ? "rgba(10,10,10,0.95)" : "rgba(255,255,255,0.95)",
-          borderBottomColor: isDark ? "rgba(255,255,255,0.05)" : tw.gray100,
+          backgroundColor: isDark ? "rgba(10,10,10,0.95)" : "rgba(250,248,243,0.95)",
+          borderBottomColor: isDark ? "rgba(255,255,255,0.05)" : "#ECE5D3",
         },
       ]}
     >
@@ -32,13 +33,19 @@ function FilterChipsBar({ activeFilters, onOpenFilters, onToggleQuickFilter }) {
           onPress={onOpenFilters}
           style={[styles.chip, styles.filtersChip, { backgroundColor: isDark ? "#1a1a1a" : "#ffffff" }]}
         >
-          <SlidersHorizontal size={16} color="#000000" />
-          <Text style={[styles.filtersText, { color: isDark ? "#ffffff" : "#000000" }]}>FILTERS</Text>
+          <SlidersHorizontal size={16} color="#8C6914" />
+          <Text style={styles.filtersText}>FILTERS</Text>
         </ScalePressable>
         {QUICK_FILTERS.map((filter) => {
           const Icon = filter.icon;
           const isActive = activeFilters.has(filter.id);
-          const fg = isActive ? "#ffffff" : isDark ? tw.gray300 : tw.gray700;
+          const fg = isActive ? "#0B0B0B" : isDark ? tw.gray300 : "#17130B";
+          const content = (
+            <>
+              {Icon ? <Icon size={14} color={fg} fill={isActive ? "#0B0B0B" : "none"} /> : null}
+              <Text style={[styles.chipText, { color: fg }]}>{filter.label}</Text>
+            </>
+          );
           return (
             <ScalePressable
               key={filter.id}
@@ -46,14 +53,27 @@ function FilterChipsBar({ activeFilters, onOpenFilters, onToggleQuickFilter }) {
               onPress={() => onToggleQuickFilter(filter.id)}
               style={[
                 styles.chip,
-                styles.quickChip,
                 isActive
-                  ? { backgroundColor: colors.primary, borderColor: colors.primary }
-                  : { backgroundColor: isDark ? "#1a1a1a" : "#ffffff", borderColor: isDark ? tw.gray800 : tw.gray100 },
+                  ? styles.activeChip
+                  : {
+                      backgroundColor: isDark ? "#1a1a1a" : "#ffffff",
+                      borderColor: isDark ? tw.gray800 : "#E6DEC8",
+                      borderWidth: 1.5,
+                    },
               ]}
             >
-              {Icon ? <Icon size={14} color={fg} fill={isActive ? "#ffffff" : "none"} /> : null}
-              <Text style={[styles.chipText, { color: fg }]}>{filter.label}</Text>
+              {isActive ? (
+                <LinearGradient
+                  colors={["#F3D27A", "#B8902A"]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.activeFill}
+                >
+                  {content}
+                </LinearGradient>
+              ) : (
+                content
+              )}
             </ScalePressable>
           );
         })}
@@ -65,20 +85,31 @@ function FilterChipsBar({ activeFilters, onOpenFilters, onToggleQuickFilter }) {
 export default memo(FilterChipsBar);
 
 const styles = StyleSheet.create({
-  bar: { borderBottomWidth: 1, boxShadow: "0px 1px 2px rgba(0,0,0,0.05)" },
+  bar: { borderBottomWidth: 1 },
   // Web: px-4 inside a -mx-4 strip, so the chips start at the screen edge.
   row: { paddingVertical: 10, gap: 8, alignItems: "center" },
   chip: {
-    height: 36,
+    height: 40,
     paddingHorizontal: 16,
-    borderRadius: 999,
+    borderRadius: 14,
     flexDirection: "row",
     alignItems: "center",
-    borderWidth: 1,
-    boxShadow: "0px 1px 2px rgba(0,0,0,0.05)",
+    gap: 8,
+    overflow: "hidden",
   },
-  filtersChip: { gap: 6, borderColor: tw.gray200 },
-  quickChip: { gap: 8 },
-  filtersText: { fontSize: 12, fontWeight: "700", letterSpacing: -0.3 },
+  filtersChip: {
+    gap: 6,
+    borderWidth: 1.5,
+    borderColor: "#D4AF37",
+    boxShadow: "0px 8px 18px -14px rgba(140,105,20,0.6)",
+  },
+  activeChip: {
+    paddingHorizontal: 0,
+    borderWidth: 1,
+    borderColor: "#B8902A",
+    boxShadow: "0px 10px 20px -12px rgba(140,105,20,0.9)",
+  },
+  activeFill: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, alignSelf: "stretch" },
+  filtersText: { fontSize: 12, fontWeight: "700", letterSpacing: -0.3, color: "#8C6914" },
   chipText: { fontSize: 12, fontWeight: "700", letterSpacing: -0.3 },
 });

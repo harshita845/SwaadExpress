@@ -7,7 +7,7 @@ import { useTheme } from "../../theme/ThemeContext";
 import { tw } from "../../theme/tokens";
 import { calculateBestDiscount, getFoodPriceLabel, isRecommendedItem, RUPEE } from "../../screens/restaurant/lib";
 
-const ORANGE = "#ff6900";
+const ORANGE = "#A67C1A";
 
 // DishImage: "No image" box, pulse placeholder while loading.
 export function DishImage({ src, width, style, emptyLabel = "No image" }) {
@@ -141,8 +141,8 @@ function DishCard({
         { borderBottomColor: isDark ? tw.gray800 : tw.gray100 },
         highlighted && {
           borderWidth: 2,
-          borderColor: "#f54900",
-          backgroundColor: isDark ? "rgba(67,20,7,0.2)" : "rgba(255,247,237,0.4)",
+          borderColor: "#8C6914",
+          backgroundColor: isDark ? "rgba(67,20,7,0.2)" : "rgba(251,247,235,0.4)",
           marginHorizontal: 4,
           marginVertical: 6,
           boxShadow: "0px 0px 0px 4px rgba(234,88,12,0.2), 0px 8px 24px rgba(234,88,12,0.15)",
@@ -222,7 +222,7 @@ function DishCard({
               <Pressable disabled={disabled} hitSlop={8} onPress={onDecrement}>
                 <Minus size={16} strokeWidth={3} color={disabled ? tw.gray500 : ORANGE} />
               </Pressable>
-              <Text style={{ fontSize: 13, fontWeight: "900", color: isDark ? "#ff8904" : "#f54900" }}>{quantity}</Text>
+              <Text style={{ fontSize: 13, fontWeight: "900", color: isDark ? "#D4AF37" : "#8C6914" }}>{quantity}</Text>
               <Pressable disabled={disabled} hitSlop={8} onPress={onIncrement}>
                 <Plus size={16} strokeWidth={3} color={disabled ? tw.gray500 : ORANGE} />
               </Pressable>

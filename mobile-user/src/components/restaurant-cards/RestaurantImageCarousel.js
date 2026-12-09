@@ -125,9 +125,10 @@ export function RestaurantOfferBanner({ restaurant }) {
   );
 }
 
-function buildSlides(restaurant) {
+function buildSlides(restaurant, showRecommended) {
   const result = [];
-  const recItems = Array.isArray(restaurant?.recommendedItems) ? restaurant.recommendedItems : [];
+  // showRecommended={false}: show only the restaurant's own photos (no dish slides)
+  const recItems = showRecommended && Array.isArray(restaurant?.recommendedItems) ? restaurant.recommendedItems : [];
   recItems.forEach((item) => {
     const rawImg = item?.image || item?.imageUrl || item?.photoUrl;
     if (typeof rawImg === "string" && rawImg.trim()) {
@@ -192,15 +193,26 @@ function Shimmer() {
  * restaurant: restaurant object from the list API. height: dp (web className h-*, default 208).
  * radiusStyle: corner radii (web roundedClass, e.g. {borderTopLeftRadius: 20, borderTopRightRadius: 20}).
  * autoPlay: advance every 7 s. priority: load the first image at high priority.
+ * showRecommended: false shows only the restaurant's own photos (web Home's Top Restaurants and
+ * Gourmet rows); by default recommended dish photos come first.
  * onSlideClick(slide): tap on the strip; slide = {url, id?, name?, price?, foodType?, isRecommended}.
  */
-function RestaurantImageCarousel({ restaurant, priority = false, autoPlay = false, height = 208, radiusStyle, onSlideClick, style }) {
+function RestaurantImageCarousel({
+  restaurant,
+  priority = false,
+  autoPlay = false,
+  height = 208,
+  radiusStyle,
+  onSlideClick,
+  style,
+  showRecommended = true,
+}) {
   const carouselState = useContext(RestaurantCarouselStateContext);
   const setSyncedActiveSlide = carouselState?.setActiveSlide;
   const slides = useMemo(
-    () => buildSlides(restaurant),
+    () => buildSlides(restaurant, showRecommended),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [restaurant?.recommendedItems, restaurant?.images, restaurant?.coverImages, restaurant?.image, restaurant?.profileImage, restaurant?.id, restaurant?.mongoId, restaurant?.name],
+    [showRecommended, restaurant?.recommendedItems, restaurant?.images, restaurant?.coverImages, restaurant?.image, restaurant?.profileImage, restaurant?.id, restaurant?.mongoId, restaurant?.name],
   );
   const scrollRef = useRef(null);
   const [width, setWidth] = useState(0);

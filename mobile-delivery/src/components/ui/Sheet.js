@@ -14,6 +14,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "../../theme/ThemeContext";
 import { radius, shadow } from "../../theme/tokens";
+import { FontScope, useFontScope } from "./Text";
 
 function useModalAnimation(visible) {
   const [mounted, setMounted] = useState(visible);
@@ -69,6 +70,8 @@ export function BottomSheet({ visible, onClose, children, style, dismissable = t
   const keyboardHeight = useKeyboardHeight(mounted);
   const height = Dimensions.get("window").height;
   const key = useId();
+  // SheetHost draws in-window sheets outside this screen's tree: carry the screen's font with them.
+  const fontScope = useFontScope();
   const close = () => dismissable && onClose?.();
 
   // The sheet sits on top of the keyboard and gives up the space it takes, so its own content can
@@ -100,7 +103,7 @@ export function BottomSheet({ visible, onClose, children, style, dismissable = t
   ) : null;
 
   useEffect(() => {
-    if (inWindow) setHostSheet(key, content);
+    if (inWindow) setHostSheet(key, content ? <FontScope family={fontScope}>{content}</FontScope> : null);
   });
   useEffect(() => (inWindow ? () => setHostSheet(key, null) : undefined), [inWindow, key]);
 

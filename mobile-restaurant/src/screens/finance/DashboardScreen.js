@@ -38,11 +38,11 @@ const STRONG = "#5E4710";
 const formatCurrency = (value) => `${INR}${formatINR(Number(value || 0), { maximumFractionDigits: 3 })}`;
 
 const ACCENTS = {
-  primary: { from: "rgba(184,11,61,0.1)", to: "rgba(102,0,29,0.05)", fg: PRIMARY },
+  primary: { from: "rgba(140,105,20,0.1)", to: "rgba(94,71,16,0.05)", fg: PRIMARY }, // from-[#8C6914]/10 to-[#5E4710]/5
   green: { from: "#ecfdf5", to: "rgba(208,250,229,0.5)", fg: "#007a55" },
   amber: { from: "#fffbeb", to: "rgba(254,243,198,0.5)", fg: "#bb4d00" },
-  blue: { from: "#FBF7EB", to: "rgba(219,234,254,0.5)", fg: "#1447e6" },
-  violet: { from: "#f5f3ff", to: "rgba(237,233,254,0.5)", fg: "#7008e7" },
+  blue: { from: "#FBF7EB", to: "rgba(246,237,207,0.5)", fg: "#7A5C12" },
+  violet: { from: "#F7F3EC", to: "rgba(237,227,209,0.5)", fg: "#5A421F" },
 };
 
 const PERIOD_OPTIONS = [

@@ -1,6 +1,6 @@
 // Small shadcn-style primitives from Frontend/src/modules/Food/components/ui.
 import { useEffect, useState } from "react";
-import { Animated, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Animated, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { useTheme } from "../../theme/ThemeContext";
 import { fontFamilyByWeight, radius, shadow } from "../../theme/tokens";
 import Text from "./Text";
@@ -172,6 +172,55 @@ export function useDelayedLoading(loading, delay = 300) {
 }
 
 export const inputFont = { fontFamily: fontFamilyByWeight["400"] };
+
+// The web's `grayscale` class (closed restaurants, out-of-service pages, disabled options).
+// Android draws it with the grayscale filter. iOS ignores that filter (React Native runs it only
+// behind the enableSwiftUIBasedFilters flag, which is off), so there a neutral layer in
+// "saturation" blend mode drains the colour from everything under it, as CSS grayscale does.
+// The blend only sees the container's children, not the container's own background: where
+// nothing else is under the layer, its own colour shows. So it takes the container's background
+// colour (any neutral colour greys equally well).
+const IOS = Platform.OS === "ios";
+
+/** Style for the greyed container on Android (null on iOS, which uses GrayscaleLayer). */
+export const grayscaleFilter = (amount = 1) => (IOS ? null : { filter: [{ grayscale: amount }] });
+
+/**
+ * The iOS greying layer: render it as the container's last child (nothing on Android).
+ * color: the container's background colour (white by default).
+ * radius: corner radius, for containers that don't clip their children.
+ */
+export function GrayscaleLayer({ amount = 1, color = "#ffffff", radius: cornerRadius }) {
+  if (!IOS) return null;
+  return (
+    <View
+      pointerEvents="none"
+      style={[grayscaleStyles.layer, { backgroundColor: color, opacity: amount, borderRadius: cornerRadius }]}
+    />
+  );
+}
+
+/**
+ * A View whose content turns grey when `enabled`. amount: 0..1, like grayscale-[0.8] (default 1).
+ * color: the background behind the content (the page colour). style: the container's style (put
+ * the opacity of `grayscale opacity-75` here).
+ */
+export function Grayscale({ enabled = true, amount = 1, color, radius: cornerRadius, style, children, ...props }) {
+  return (
+    <View style={[style, enabled ? grayscaleFilter(amount) : null]} {...props}>
+      {children}
+      {enabled ? <GrayscaleLayer amount={amount} color={color} radius={cornerRadius} /> : null}
+    </View>
+  );
+}
+
+const grayscaleStyles = StyleSheet.create({
+  layer: {
+    ...StyleSheet.absoluteFill,
+    zIndex: 1000,
+    mixBlendMode: "saturation",
+  },
+});
 
 const styles = StyleSheet.create({
   card: {

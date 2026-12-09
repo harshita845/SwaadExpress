@@ -1,14 +1,14 @@
 // Current location, delivery-address mode and service zone in one provider. Merges the web's
 // LocationProvider.jsx, hooks/useLocation.jsx (useLocationEngine), hooks/useZone.jsx and
 // utils/locationPersistence.js. expo-location replaces navigator.geolocation; reverse geocoding
-// is the backend first, then Google (if EXPO_PUBLIC_GOOGLE_MAPS_API_KEY is set) or
+// is the backend first, then Google (with the Maps key from the backend's public config) or
 // BigDataCloud + Nominatim, exactly as on web. Window events become direct calls.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import useLatest from "../hooks/useLatest";
 import * as Location from "expo-location";
 import { setZoneContext } from "../api/client";
 import * as locationApi from "../api/location";
-import { GOOGLE_MAPS_API_KEY } from "../config";
+import { getGoogleMapsApiKey } from "../lib/publicConfig";
 import { readCached, writeCached } from "../storage/cached";
 import { KEYS, store } from "../storage";
 import { useAuth } from "./AuthContext";
@@ -123,10 +123,10 @@ async function reverseGeocodeDirect(latitude, longitude) {
       let country = "India";
       let formattedAddress = "";
 
-      if (GOOGLE_MAPS_API_KEY) {
+      if (getGoogleMapsApiKey()) {
         try {
           const data = await fetchJson(
-            `https://maps.googleapis.com/maps/api/geocode/json?latlng=${latitude},${longitude}&key=${GOOGLE_MAPS_API_KEY}`,
+            `https://maps.googleapis.com/maps/api/geocode/json?latlng=${latitude},${longitude}&key=${getGoogleMapsApiKey()}`,
             4000,
           );
           if (data.status === "OK" && data.results?.length > 0) {

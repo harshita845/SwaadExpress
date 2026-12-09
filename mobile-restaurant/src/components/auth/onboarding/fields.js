@@ -12,9 +12,10 @@ import { useTheme } from "../../../theme/ThemeContext";
 import { fontFamilyByWeight, radius, shadow, tw } from "../../../theme/tokens";
 import { normalizeTimeValue, parseLocalYMDDate, previewUri, timeToString } from "./helpers";
 
-// placeholder:text-muted-foreground and border-input after the restaurant theme's plum remap.
-const PLACEHOLDER = "#b48aa2";
-const INPUT_BORDER = "#e8dde3";
+// placeholder:text-muted-foreground, border-input and text-foreground (global.css, SwaadExpress).
+const PLACEHOLDER = "#6B6152";
+const INPUT_BORDER = "#E6DEC8";
+const FOREGROUND = "#17130B";
 
 // gap = the web's space-y-N on the section (the title then has no mb-4 of its own).
 export function Section({ title, gap, children, style }) {
@@ -72,7 +73,7 @@ export function UploadButton({ onPress, style }) {
         style,
       ]}
     >
-      <Upload size={16} color="#3d1a2e" />
+      <Upload size={16} color={FOREGROUND} />
       <Text style={styles.uploadText}>Upload</Text>
     </Pressable>
   );
@@ -216,7 +217,7 @@ const styles = StyleSheet.create({
     gap: 6,
     ...shadow.sm,
   },
-  uploadText: { fontSize: 12, fontWeight: "500", color: "#3d1a2e" },
+  uploadText: { fontSize: 12, fontWeight: "500", color: FOREGROUND },
   remove: { backgroundColor: tw.red500, borderRadius: 9999, padding: 4, ...shadow.md },
   preview: {
     marginTop: 12,

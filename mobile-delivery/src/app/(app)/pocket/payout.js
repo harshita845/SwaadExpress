@@ -1,3 +1,5 @@
 import PayoutScreen from "../../../screens/pocket/PayoutScreen";
+import { withFontScope } from "../../../components/ui/Text";
 
-export default PayoutScreen;
+// pocket/PayoutV2: the page root carries font-poppins, which deliveryTheme.css remaps to Nunito Sans.
+export default withFontScope(PayoutScreen, "nunito");

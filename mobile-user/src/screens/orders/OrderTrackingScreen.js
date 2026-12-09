@@ -17,7 +17,7 @@ import {
   User,
   X,
 } from "lucide-react-native";
-import { Component, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Component, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, AppState, Linking, Pressable, ScrollView, Share, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Path } from "react-native-svg";
@@ -186,7 +186,8 @@ function resolveRestaurantPoint(order) {
 }
 
 // The web's DeliveryMap wrapper: resolves coordinates and renders the map or a grey block.
-function DeliveryMap({ orderId, order, fallbackCustomerCoords, userLiveCoords, onEtaUpdate, isDark }) {
+// Memoized: the screen re-renders every second while the cancel countdown runs; the map need not.
+const DeliveryMap = memo(function DeliveryMap({ orderId, order, fallbackCustomerCoords, userLiveCoords, onEtaUpdate, isDark }) {
   const rp = resolveRestaurantPoint(order);
   const cp = toPoint(order?.address?.coordinates || order?.address?.location?.coordinates);
   const restaurantCoords = useMemo(() => (rp ? { lat: rp.lat, lng: rp.lng } : null), [rp?.lat, rp?.lng]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -220,7 +221,7 @@ function DeliveryMap({ orderId, order, fallbackCustomerCoords, userLiveCoords, o
       />
     </View>
   );
-}
+});
 
 function isTerminal(o) {
   const ui = mapOrderToTrackingUiStatus(o);
@@ -823,7 +824,7 @@ function OrderTrackingScreen() {
     rider: isDark ? "rgba(30,58,138,0.2)" : "#FBF7EB",
     cancelled: isDark ? "rgba(127,29,29,0.2)" : "#fef2f2",
     delivered: isDark ? "rgba(20,83,45,0.2)" : "#f0fdf4",
-    food: isDark ? "rgba(124,45,18,0.2)" : "#fff7ed",
+    food: isDark ? "rgba(124,45,18,0.2)" : "#FBF7EB",
   }[currentStatus.iconType];
 
   const deliverySubtitle = (() => {
@@ -886,7 +887,7 @@ function OrderTrackingScreen() {
               {orderStatus === "preparing" ? (
                 <>
                   <View style={[styles.dotSmall, { backgroundColor: "#ffffff" }]} />
-                  <Text style={{ fontSize: 14, color: "#ffd6a7" }}>On time</Text>
+                  <Text style={{ fontSize: 14, color: "#EEDBA0" }}>On time</Text>
                 </>
               ) : null}
               <RefreshButton refreshing={isRefreshing} onPress={handleRefresh} />
@@ -918,11 +919,11 @@ function OrderTrackingScreen() {
                 { backgroundColor: isDark ? "rgba(30,58,138,0.1)" : "#FBF7EB", borderColor: isDark ? "rgba(30,58,138,0.3)" : "#F6EDCF" },
               ]}
             >
-              <Text style={{ fontSize: 12, fontWeight: "600", letterSpacing: 0.6, color: isDark ? "#51a2ff" : "#1447e6" }}>DELIVERY OTP</Text>
-              <Text style={{ fontSize: 24, fontWeight: "800", letterSpacing: 2.4, marginTop: 4, color: isDark ? "#bedbff" : "#1c398e" }}>
+              <Text style={{ fontSize: 12, fontWeight: "600", letterSpacing: 0.6, color: isDark ? "#D4AF37" : "#7A5C12" }}>DELIVERY OTP</Text>
+              <Text style={{ fontSize: 24, fontWeight: "800", letterSpacing: 2.4, marginTop: 4, color: isDark ? "#EEDBA0" : "#43330D" }}>
                 {String(customerDeliveryOtp)}
               </Text>
-              <Text style={{ fontSize: 12, marginTop: 4, color: isDark ? "#51a2ff" : "#1447e6" }}>
+              <Text style={{ fontSize: 12, marginTop: 4, color: isDark ? "#D4AF37" : "#7A5C12" }}>
                 Share this 4-digit OTP with your delivery partner at drop-off.
               </Text>
             </FadeIn>
@@ -937,7 +938,7 @@ function OrderTrackingScreen() {
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontSize: 16, fontWeight: "600", color: textMain }}>Order Scheduled</Text>
                   <Text style={{ fontSize: 14, marginTop: 4, color: textSub }}>{scheduledDateFormatted}</Text>
-                  <Text style={{ fontSize: 12, marginTop: 4, color: isDark ? "#51a2ff" : "#8C6914" }}>
+                  <Text style={{ fontSize: 12, marginTop: 4, color: isDark ? "#D4AF37" : "#8C6914" }}>
                     We&apos;ll notify you when the restaurant starts preparing
                   </Text>
                 </View>
@@ -952,7 +953,7 @@ function OrderTrackingScreen() {
                   ) : currentStatus.iconType === "delivered" ? (
                     <Check size={40} color="#00c950" />
                   ) : (
-                    <Receipt size={40} color="#ff6900" />
+                    <Receipt size={40} color="#A67C1A" />
                   )}
                 </View>
                 <View style={{ flex: 1 }}>
@@ -1006,7 +1007,7 @@ function OrderTrackingScreen() {
                   <Text style={{ fontSize: 14, fontWeight: "700", color: textMain }}>Your Feedback</Text>
                 </View>
                 <Pressable onPress={handleOpenRating} hitSlop={8}>
-                  <Text style={{ fontSize: 10, fontWeight: "700", letterSpacing: 1, color: isDark ? "#ff8904" : colors.primary }}>EDIT RATING</Text>
+                  <Text style={{ fontSize: 10, fontWeight: "700", letterSpacing: 1, color: isDark ? "#D4AF37" : colors.primary }}>EDIT RATING</Text>
                 </Pressable>
               </View>
               <View style={{ gap: 16 }}>
@@ -1071,12 +1072,12 @@ function OrderTrackingScreen() {
                 <View
                   style={[
                     styles.riderNote,
-                    { backgroundColor: isDark ? "rgba(30,58,138,0.1)" : "rgba(239,246,255,0.5)", borderColor: isDark ? "rgba(30,58,138,0.2)" : "#F6EDCF" },
+                    { backgroundColor: isDark ? "rgba(30,58,138,0.1)" : "rgba(251,247,235,0.5)", borderColor: isDark ? "rgba(30,58,138,0.2)" : "#F6EDCF" },
                   ]}
                 >
-                  <MessageSquare size={16} color="#2b7fff" style={{ marginTop: 2 }} />
+                  <MessageSquare size={16} color="#A67C1A" style={{ marginTop: 2 }} />
                   <View style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 10, fontWeight: "700", letterSpacing: 0.5, marginBottom: 2, color: isDark ? "#51a2ff" : "#8C6914" }}>
+                    <Text style={{ fontSize: 10, fontWeight: "700", letterSpacing: 0.5, marginBottom: 2, color: isDark ? "#D4AF37" : "#8C6914" }}>
                       INSTRUCTION FOR RIDER
                     </Text>
                     <Text style={{ fontSize: 12, fontWeight: "500", color: isDark ? "#d1d5dc" : "#364153" }}>&quot;{order.note}&quot;</Text>
@@ -1130,14 +1131,14 @@ function OrderTrackingScreen() {
 
           <FadeIn delay={0.75} style={[styles.card, { backgroundColor: cardBg, overflow: "hidden" }]}>
             <View style={styles.partnerRow}>
-              <View style={[styles.restaurantIcon, { backgroundColor: "#ffedd4" }]}>
+              <View style={[styles.restaurantIcon, { backgroundColor: "#F6EDCF" }]}>
                 <RestaurantPinIcon size={28} withDoors />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: 16, fontWeight: "600", color: textMain }}>{order.restaurant}</Text>
                 <Text style={{ fontSize: 14, color: textSub }}>{order.restaurantAddress || "Restaurant location"}</Text>
               </View>
-              <ScalePressable scaleTo={0.9} onPress={handleCallRestaurant} style={[styles.callBtn, { backgroundColor: "#fff7ed" }]}>
+              <ScalePressable scaleTo={0.9} onPress={handleCallRestaurant} style={[styles.callBtn, { backgroundColor: "#FBF7EB" }]}>
                 <Phone size={20} color={colors.primary} />
               </ScalePressable>
             </View>

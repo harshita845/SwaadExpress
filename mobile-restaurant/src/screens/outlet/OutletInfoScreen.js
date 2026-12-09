@@ -19,7 +19,7 @@ import { brand, tw } from "../../theme/tokens";
 
 const DEFAULT_MAIN = "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=800&h=400&fit=crop";
 const DEFAULT_THUMB = "https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=200&h=200&fit=crop";
-const PINK = brand.outletPink; // #E91E63
+const PINK = brand.outletPink; // #8C6914 (was #E91E63 before the SwaadExpress re-skin)
 const PINK_SOFT = "#FFEAF0";
 
 const EDIT_TITLES = {
@@ -554,7 +554,7 @@ const styles = StyleSheet.create({
   logoRight: { alignItems: "flex-end", gap: 6 },
   logoLabel: { fontSize: 12, fontWeight: "600", color: tw.gray500 },
   logoBtn: {
-    backgroundColor: "#111827",
+    backgroundColor: PINK, // bg-[#8C6914]
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 12,
@@ -667,7 +667,7 @@ const styles = StyleSheet.create({
     color: tw.gray900,
     paddingHorizontal: 16,
   },
-  inputFocused: { backgroundColor: "#ffffff", borderColor: PINK, boxShadow: "0px 0px 0px 2px rgba(233,30,99,0.2)" },
+  inputFocused: { backgroundColor: "#ffffff", borderColor: PINK, boxShadow: "0px 0px 0px 2px rgba(140,105,20,0.2)" },
   dateInput: { justifyContent: "center" },
   dateText: { fontSize: 15, color: tw.gray900 },
   checkRow: {

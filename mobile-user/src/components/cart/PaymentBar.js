@@ -1,5 +1,6 @@
-// Sticky bottom bar: "PAYING WITH x / CHANGE" and the orange Place Order button (Cart.jsx).
-import { Banknote, ChevronRight, Wallet, Zap } from "lucide-react-native";
+// Sticky bottom bar: the zone / pricing notice, "PAYING WITH x / CHANGE" and the Place Order
+// button (Cart.jsx).
+import { AlertCircle, Banknote, ChevronRight, Wallet, Zap } from "lucide-react-native";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScalePressable, Text } from "../ui";
@@ -16,6 +17,10 @@ export default function PaymentBar({
   hasSavedAddress,
   onChange,
   onPlaceOrder,
+  zoneBlockedMessage,
+  pricingError,
+  onChangeAddress,
+  onClearCart,
 }) {
   const p = useCartPalette();
   const insets = useSafeAreaInsets();
@@ -28,6 +33,39 @@ export default function PaymentBar({
         { backgroundColor: p.card, borderColor: p.isDark ? tw.gray800 : tw.gray200, paddingBottom: 12 + insets.bottom },
       ]}
     >
+      {zoneBlockedMessage ? (
+        <View accessibilityRole="alert" style={[styles.alert, { paddingVertical: 10 }, alertColors(p.isDark)]}>
+          <View style={styles.alertRow}>
+            <AlertCircle size={16} color={p.isDark ? RED[300] : RED[700]} style={styles.alertIcon} />
+            <Text style={[styles.alertText, { color: p.isDark ? RED[300] : RED[700] }]}>{zoneBlockedMessage}</Text>
+          </View>
+          <View style={styles.alertActions}>
+            <ScalePressable
+              scaleTo={0.98}
+              onPress={onChangeAddress}
+              style={[
+                styles.alertButton,
+                {
+                  backgroundColor: p.isDark ? "transparent" : "#ffffff",
+                  borderWidth: 1,
+                  borderColor: p.isDark ? RED[800] : RED[200],
+                },
+              ]}
+            >
+              <Text style={[styles.alertButtonText, { color: p.isDark ? RED[300] : RED[700] }]}>Change address</Text>
+            </ScalePressable>
+            <ScalePressable scaleTo={0.98} onPress={onClearCart} style={[styles.alertButton, { backgroundColor: RED[600] }]}>
+              <Text style={[styles.alertButtonText, { color: "#ffffff" }]}>Clear cart</Text>
+            </ScalePressable>
+          </View>
+        </View>
+      ) : pricingError ? (
+        <View accessibilityRole="alert" style={[styles.alert, styles.alertRow, { paddingVertical: 8 }, alertColors(p.isDark)]}>
+          <AlertCircle size={16} color={p.isDark ? RED[300] : RED[700]} style={styles.alertIcon} />
+          <Text style={[styles.alertText, { color: p.isDark ? RED[300] : RED[700] }]}>{pricingError}</Text>
+        </View>
+      ) : null}
+
       <ScalePressable
         scaleTo={0.98}
         onPress={onChange}
@@ -87,7 +125,23 @@ export default function PaymentBar({
   );
 }
 
+// Tailwind v4 red (not remapped by the web's gold palette).
+const RED = { 200: "#ffc9c9", 300: "#ffa2a2", 600: "#e7000b", 700: "#c10007", 800: "#9f0712" };
+
+// border-red-200 bg-red-50, dark:border-red-900/50 dark:bg-red-900/20
+const alertColors = (isDark) => ({
+  borderColor: isDark ? "rgba(130,24,26,0.5)" : RED[200],
+  backgroundColor: isDark ? "rgba(130,24,26,0.2)" : tw.red50,
+});
+
 const styles = StyleSheet.create({
+  alert: { borderRadius: radius.xl, borderWidth: 1, paddingHorizontal: 12 },
+  alertRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+  alertIcon: { marginTop: 2, flexShrink: 0 },
+  alertText: { flex: 1, fontSize: 12, lineHeight: 16.5, fontWeight: "600" },
+  alertActions: { marginTop: 8, flexDirection: "row", gap: 8 },
+  alertButton: { flex: 1, borderRadius: radius.lg, paddingHorizontal: 12, paddingVertical: 6, alignItems: "center" },
+  alertButtonText: { fontSize: 12, lineHeight: 16, fontWeight: "700" },
   bar: {
     position: "absolute",
     left: 0,
@@ -124,7 +178,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     flexDirection: "row",
     alignItems: "center",
-    boxShadow: "0px 10px 15px -3px rgba(249,115,22,0.3)",
+    boxShadow: "0px 10px 15px -3px rgba(166,124,26,0.3), 0px 4px 6px -4px rgba(166,124,26,0.3)",
   },
   totalBox: { borderRightWidth: 1.5, borderColor: "rgba(255,255,255,0.2)", paddingRight: 16, justifyContent: "center" },
   totalAmount: { fontSize: 12, fontWeight: "600", color: "rgba(255,255,255,0.9)" },

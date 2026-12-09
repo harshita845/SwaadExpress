@@ -114,7 +114,7 @@ const styles = StyleSheet.create({
   list: { maxHeight: 480 },
   listContent: { paddingHorizontal: 16, paddingVertical: 16, gap: 8 },
   row: { flexDirection: "row", alignItems: "flex-start", gap: 12, padding: 12, borderRadius: 8 },
-  iconBox: { width: 48, height: 48, borderRadius: 8, backgroundColor: "#fce7f3", alignItems: "center", justifyContent: "center" },
+  iconBox: { width: 48, height: 48, borderRadius: 8, backgroundColor: "#EDE3D1", alignItems: "center", justifyContent: "center" },
   rowBody: { flex: 1 },
   rowTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   rowTitle: { fontSize: 16, fontWeight: "500", color: tw.gray900 },

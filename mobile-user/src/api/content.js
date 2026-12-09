@@ -18,6 +18,12 @@ export function publicGetOnce(url, config = {}) {
 
 const zoneParams = (zoneId) => (zoneId ? { zoneId } : {});
 
+// GET /public-config (web services/publicConfig.js). Resolves to
+// {googleMapsApiKey, fbPixelId, firebase, defaultTestPhone}.
+export function getPublicConfig() {
+  return publicGetOnce("/public-config").then((res) => res?.data ?? res ?? {});
+}
+
 // Resolves to the settings doc: showHeroBanners, showUnder250, showDining, showExploreIcons, showTop10,
 // showGourmet, under250PriceLimit, mealsUnder, festBannerImages, stats, appLinks, socialLinks, ...
 export function getPublicLandingSettings(zoneId = null) {

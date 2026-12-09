@@ -13,7 +13,7 @@ import {
 } from "../../components/browse/CategoryParts";
 import { FOOD_IMAGES, getRestaurantAvailabilityStatus } from "../../components/restaurant-cards";
 import { RestaurantGridSkeleton } from "../../components/restaurant/Skeletons";
-import { Button, Screen, Text, useDelayedLoading } from "../../components/ui";
+import { Button, Grayscale, Screen, Text, useDelayedLoading } from "../../components/ui";
 import { useAppLocation } from "../../context/LocationContext";
 import { useProfile } from "../../context/ProfileContext";
 import { goTo } from "../../navigation/back";
@@ -528,7 +528,12 @@ export default function CategoryScreen() {
 
   return (
     <Screen background={isDark ? "#0a0a0a" : "#ffffff"}>
-      <View style={{ flex: 1, opacity: greyedAll ? 0.75 : 1 }}>
+      {/* Out of service: the web's "grayscale opacity-75" on the page. */}
+      <Grayscale
+        enabled={greyedAll}
+        color={isDark ? "#0a0a0a" : "#ffffff"}
+        style={{ flex: 1, opacity: greyedAll ? 0.75 : 1 }}
+      >
         <View style={[{ backgroundColor: isDark ? "rgba(26,26,26,0.95)" : "rgba(255,255,255,0.95)", zIndex: 20 }, shadow.sm]}>
           <CategorySearchRow onBack={() => goTo("/")} value={searchQuery} onChangeText={setSearchQuery} />
           <CategoryRail
@@ -550,7 +555,7 @@ export default function CategoryScreen() {
           initialNumToRender={6}
           windowSize={7}
         />
-      </View>
+      </Grayscale>
 
       <CategoryFilterSheet
         visible={isFilterOpen}

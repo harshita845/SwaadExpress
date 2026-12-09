@@ -32,13 +32,44 @@ export const tw = {
   red500: "#fb2c36",
   red600: "#e7000b",
   red700: "#c10007",
-  orange50: "#fff7ed",
-  orange100: "#ffedd4",
-  orange500: "#ff6900",
+  // Frontend shared/styles/global.css re-skins rose/orange/blue/indigo/sky to the SwaadExpress gold
+  // scale (and purple/violet/pink/fuchsia to bronze); red, green, yellow, amber and cyan keep theirs.
+  orange50: "#FBF7EB",
+  orange100: "#F6EDCF",
+  orange500: "#A67C1A",
   amber500: "#fe9a00",
   yellow400: "#fdc700",
   blue50: "#FBF7EB",
   blue600: "#8C6914",
+};
+
+// The re-skinned scales themselves (global.css @theme): gold for rose/orange/blue/indigo/sky,
+// bronze for purple/violet/pink/fuchsia.
+export const gold = {
+  50: "#FBF7EB",
+  100: "#F6EDCF",
+  200: "#EEDBA0",
+  300: "#E6C35C",
+  400: "#D4AF37",
+  500: "#A67C1A",
+  600: "#8C6914",
+  700: "#7A5C12",
+  800: "#5E4710",
+  900: "#43330D",
+  950: "#261C06",
+};
+export const bronze = {
+  50: "#F7F3EC",
+  100: "#EDE3D1",
+  200: "#DCC8A6",
+  300: "#C4A574",
+  400: "#A8834A",
+  500: "#8A6634",
+  600: "#6F5128",
+  700: "#5A421F",
+  800: "#45331A",
+  900: "#332614",
+  950: "#1E160B",
 };
 
 // DeliveryV2/deliveryTheme.css (audit routes §5.1). --dv-primary / --dv-primary-strong can be
@@ -298,6 +329,26 @@ export const headingFontByWeight = {
 // Body text that must stay Nunito at 800 (rare; web .font-extrabold is Sora).
 export const nunitoExtraBold = "NunitoSans_800ExtraBold";
 
+// Poppins body text. On the live web app `.delivery-v2-theme, .delivery-v2-theme * {font-family: inherit}`
+// comes after the theme's Nunito Sans declaration, so the theme root inherits :root's Poppins. Only
+// pages whose root carries font-['Poppins'] / .font-poppins (remapped to Nunito Sans) render Nunito;
+// the rest (feed + its order sheets, orders, bottom nav, notifications, ID card, signup, legal pages,
+// support) render body text in Poppins (index.html loads 300-800). Headings and font-black /
+// font-extrabold stay Sora everywhere. Use <FontScope family="poppins"> on those screens.
+export const poppinsByWeight = {
+  "100": "Poppins_300Light",
+  "200": "Poppins_300Light",
+  "300": "Poppins_300Light",
+  "400": "Poppins_400Regular",
+  normal: "Poppins_400Regular",
+  "500": "Poppins_500Medium",
+  "600": "Poppins_600SemiBold",
+  "700": "Poppins_700Bold",
+  bold: "Poppins_700Bold",
+  "800": "Sora_700Bold",
+  "900": "Sora_700Bold",
+};
+
 export const FONT_NAMES = [
   "NunitoSans_500Medium",
   "NunitoSans_600SemiBold",
@@ -305,4 +356,9 @@ export const FONT_NAMES = [
   "NunitoSans_800ExtraBold",
   "Sora_600SemiBold",
   "Sora_700Bold",
+  "Poppins_300Light",
+  "Poppins_400Regular",
+  "Poppins_500Medium",
+  "Poppins_600SemiBold",
+  "Poppins_700Bold",
 ];

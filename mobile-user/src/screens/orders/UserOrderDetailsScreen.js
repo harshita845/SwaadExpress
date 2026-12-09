@@ -333,22 +333,22 @@ function UserOrderDetailsScreen() {
                   styles.chip,
                   sendsCutlery
                     ? { backgroundColor: isDark ? "rgba(6,78,59,0.2)" : "#ecfdf5", borderColor: isDark ? "#006045" : "#a4f4cf" }
-                    : { backgroundColor: isDark ? "rgba(124,45,18,0.2)" : "#fff7ed", borderColor: isDark ? "#9f2d00" : "#ffd6a7" },
+                    : { backgroundColor: isDark ? "rgba(124,45,18,0.2)" : "#FBF7EB", borderColor: isDark ? "#5E4710" : "#EEDBA0" },
                 ]}
               >
                 <Text
                   style={{
                     fontSize: 12,
                     fontWeight: "600",
-                    color: sendsCutlery ? (isDark ? "#00d492" : "#007a55") : isDark ? "#ff8904" : "#ca3500",
+                    color: sendsCutlery ? (isDark ? "#00d492" : "#007a55") : isDark ? "#D4AF37" : "#7A5C12",
                   }}
                 >
                   {sendsCutlery ? "Send cutlery" : "Don't send cutlery"}
                 </Text>
               </View>
               {order.note ? (
-                <View style={[styles.chip, { backgroundColor: isDark ? "rgba(30,58,138,0.2)" : "#FBF7EB", borderColor: isDark ? "#193cb8" : "#bedbff" }]}>
-                  <Text style={{ fontSize: 12, fontWeight: "600", color: isDark ? "#51a2ff" : "#1447e6" }}>Note: {order.note}</Text>
+                <View style={[styles.chip, { backgroundColor: isDark ? "rgba(30,58,138,0.2)" : "#FBF7EB", borderColor: isDark ? "#5E4710" : "#EEDBA0" }]}>
+                  <Text style={{ fontSize: 12, fontWeight: "600", color: isDark ? "#D4AF37" : "#7A5C12" }}>Note: {order.note}</Text>
                 </View>
               ) : null}
             </View>

@@ -129,11 +129,19 @@ export function transformRestaurant(restaurant, userLat, userLng) {
   }
 
   const cuisine = restaurant.cuisines && restaurant.cuisines.length > 0 ? restaurant.cuisines[0] : "Multi-cuisine";
-  // Cards use menu gallery images only; uploads are oldest-first, so show the newest first.
+  // Cards use menu gallery images; uploads are oldest-first, so show the newest first.
   const menuImages = extractImages(
     (Array.isArray(restaurant.menuImages) ? restaurant.menuImages : [restaurant.menuImages]).filter(Boolean),
   );
-  const carouselImages = Array.from(new Set(menuImages)).reverse();
+  let carouselImages = Array.from(new Set(menuImages)).reverse();
+  // No menu gallery? Use the restaurant's own cover/profile photos, so a restaurant shows the same
+  // picture everywhere (never a random stock photo), as on the web.
+  if (carouselImages.length === 0) {
+    const own = extractImages(
+      [...(Array.isArray(restaurant.coverImages) ? restaurant.coverImages : []), restaurant.profileImage].filter(Boolean),
+    );
+    carouselImages = Array.from(new Set(own));
+  }
 
   return {
     id: restaurant.restaurantId || restaurant._id,

@@ -25,9 +25,9 @@ import {
   VegModePopup,
 } from "../../components/home/VegModeDialogs";
 import { RestaurantGrid } from "../../components/restaurant-cards";
-import { useFloatingBottom } from "../../components/shell/floating";
+import { useBottomNavSpace, useFloatingBottom } from "../../components/shell/floating";
 import { HOME_SEARCH_PLACEHOLDERS, HomeHeaderLocationRow, HomeHeaderSearchRow } from "../../components/shell/HomeHeader";
-import HomeHeroBackground from "../../components/shell/HomeHeroBackground";
+import HomeHeroBackground, { withDefaultHeroImage } from "../../components/shell/HomeHeroBackground";
 import { OutOfZoneScreen } from "../../components/shell/LocationGuard";
 import OrderTrackingCard from "../../components/shell/OrderTrackingCard";
 import StickyCartCard from "../../components/shell/StickyCartCard";
@@ -289,13 +289,21 @@ export default function HomeScreen() {
   );
 
   // ---- Sticky search row / category bar ----
-  const festVideoActive = Array.isArray(landing.festBannerImages) && landing.festBannerImages.length > 0;
+  // The web always adds the default hero photo when there is no admin image, so the media
+  // hero (and the search row pushed below it) is the normal case.
+  const heroMedia = useMemo(() => withDefaultHeroImage(landing.festBannerImages), [landing.festBannerImages]);
+  const festVideoActive = heroMedia.length > 0;
   const [headerBgHeight, setHeaderBgHeight] = useState(0);
   const layoutRef = useRef({ searchRowY: null, anchorY: null });
   const [phase, setPhase] = useState(0);
   const phaseRef = useRef(0);
   const categoryOffsetRef = useRef(0);
 
+  // Stable so the memoized hero doesn't re-render on scroll.
+  const heroStyle = useMemo(
+    () => ({ height: festVideoActive ? 360 + insets.top : headerBgHeight || 300 + insets.top }),
+    [festVideoActive, insets.top, headerBgHeight],
+  );
   const searchMargin = festVideoActive ? 252 : 8;
   const computePhase = useCallback(
     (scrollY) => {
@@ -344,6 +352,7 @@ export default function HomeScreen() {
   );
 
   const toastBottom = useFloatingBottom(80, true);
+  const navSpace = useBottomNavSpace();
 
   if (!zoneLoading && isOutOfZone) {
     return (
@@ -353,8 +362,8 @@ export default function HomeScreen() {
     );
   }
 
-  const stuckBg = isDark ? "rgba(10,10,10,0.95)" : "rgba(255,255,255,0.95)";
-  const pageBg = isDark ? "#0a0a0a" : "#ffffff";
+  const stuckBg = isDark ? "rgba(10,10,10,0.95)" : "rgba(250,248,243,0.95)";
+  const pageBg = isDark ? "#0a0a0a" : "#FAF8F3";
   const hasItems = !shouldShowOutOfRadiusHome && filteredRestaurants.length > 0;
 
   const searchRowProps = { vegMode, handleVegModeChange };
@@ -367,10 +376,7 @@ export default function HomeScreen() {
 
   const header = (
     <View style={styles.header}>
-      <HomeHeroBackground
-        images={landing.festBannerImages}
-        style={{ height: festVideoActive ? 360 + insets.top : headerBgHeight || 300 + insets.top }}
-      />
+      <HomeHeroBackground images={landing.festBannerImages} paused={!isFocused} style={heroStyle} />
       <View
         style={{ paddingTop: insets.top }}
         onLayout={(e) => setHeaderBgHeight(e.nativeEvent.layout.height)}
@@ -428,7 +434,7 @@ export default function HomeScreen() {
         isFavorite={isFavorite}
         onToggleFavorite={handleFavoriteToggle}
         ListHeaderComponent={header}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[styles.listContent, { paddingBottom: navSpace }]}
         onScroll={onScroll}
         scrollEventThrottle={16}
         removeClippedSubviews={false}
@@ -440,8 +446,17 @@ export default function HomeScreen() {
           style={[styles.sticky, { paddingTop: insets.top, backgroundColor: phase === 2 ? stuckBg : "transparent" }]}
           pointerEvents="box-none"
         >
-          <SearchRow {...searchRowProps} isCategoryStuck={phase === 2} style={{ marginTop: phase === 2 ? 0 : 8 }} />
-          {phase === 2 ? <CategoriesSection {...categoryProps} stuck /> : null}
+          <SearchRow
+            {...searchRowProps}
+            isCategoryStuck={phase === 2}
+            style={[styles.stickySearch, { marginTop: phase === 2 ? 0 : 8 }]}
+          />
+          {/* Web: the category bar sticks at top-[60px], under the search row's 8px bottom padding. */}
+          {phase === 2 ? (
+            <View style={styles.stuckCategories}>
+              <CategoriesSection {...categoryProps} stuck />
+            </View>
+          ) : null}
         </View>
       ) : null}
 
@@ -511,4 +526,6 @@ const styles = StyleSheet.create({
   gridTop: { height: 4 },
   listContent: { paddingTop: 0 },
   sticky: { position: "absolute", top: 0, left: 0, right: 0, zIndex: 20 },
+  stickySearch: { zIndex: 2 },
+  stuckCategories: { marginTop: -8, zIndex: 1 },
 });

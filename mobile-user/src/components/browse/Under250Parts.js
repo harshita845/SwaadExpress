@@ -15,7 +15,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { AppImage, ScalePressable, Text, inputFont } from "../ui";
+import { AppImage, GrayscaleLayer, ScalePressable, Text, grayscaleFilter, inputFont } from "../ui";
 import { useTheme } from "../../theme/ThemeContext";
 import { shadow, tw } from "../../theme/tokens";
 import { RUPEE, getUnder250DiscountPercent } from "../../screens/browse/lib";
@@ -293,7 +293,8 @@ export function Under250FilterRow({ sortLabel, onOpenSort, under30, onToggleUnde
       <Pressable onPress={onOpenSort} style={({ pressed }) => [styles.filterBtn, idle, { gap: 8, opacity: pressed ? 0.85 : 1 }]}>
         <ArrowDownUp size={16} color={idleText} style={{ transform: [{ rotate: "90deg" }] }} />
         <Text style={{ fontSize: 14, fontWeight: "500", color: idleText }}>{sortLabel}</Text>
-        <ChevronDown size={12} color={idleText} />
+        {/* shadcn Button sizes every svg to 16 (size-4), overriding the classes' h-3 w-3 */}
+        <ChevronDown size={16} color={idleText} />
       </Pressable>
       <Pressable
         onPress={onToggleUnder30}
@@ -303,7 +304,7 @@ export function Under250FilterRow({ sortLabel, onOpenSort, under30, onToggleUnde
           { gap: 6, opacity: pressed ? 0.85 : 1 },
         ]}
       >
-        <Timer size={12} color={under30 ? "#ffffff" : isDark ? tw.gray300 : tw.gray600} />
+        <Timer size={16} color={under30 ? "#ffffff" : isDark ? tw.gray300 : tw.gray600} />
         <Text style={{ fontSize: 12, fontWeight: "500", color: under30 ? "#ffffff" : isDark ? tw.gray300 : tw.gray600 }}>Under 30 mins</Text>
       </Pressable>
     </View>
@@ -365,7 +366,7 @@ const DishCard = memo(function DishCard({ item, restaurant, quantity, isClosed, 
         <View style={[styles.vegBox, { borderColor: vegColor }]}>
           <View style={{ height: 8, width: 8, borderRadius: 999, backgroundColor: vegColor }} />
         </View>
-        <Text numberOfLines={1} style={{ flex: 1, fontSize: 14, fontWeight: "600", color: isDark ? "#ffffff" : tw.gray900 }}>
+        <Text numberOfLines={1} style={{ flex: 1, fontSize: 14, lineHeight: 20, fontWeight: "600", color: isDark ? "#ffffff" : tw.gray900 }}>
           {item.name}
         </Text>
       </View>
@@ -444,22 +445,29 @@ export const Under250RestaurantSection = memo(function Under250RestaurantSection
   onViewItems,
 }) {
   const { colors, isDark } = useTheme();
-  const meta = { fontSize: 14, fontWeight: "600", color: isDark ? tw.gray300 : tw.gray700 };
-  const dot = <Text style={{ fontSize: 14, color: isDark ? tw.gray400 : tw.gray500 }}>•</Text>;
+  const meta = { fontSize: 14, lineHeight: 20, fontWeight: "600", color: isDark ? tw.gray300 : tw.gray700 };
+  const dot = <Text style={{ fontSize: 14, lineHeight: 20, color: isDark ? tw.gray400 : tw.gray500 }}>•</Text>;
   const ratings = restaurant.totalRatings > 0
     ? `(${restaurant.totalRatings >= 1000 ? `${(restaurant.totalRatings / 1000).toFixed(1)}K+` : restaurant.totalRatings}+)`
     : "";
   return (
-    <View style={[styles.section, { backgroundColor: isDark ? "#1a1a1a" : "#f8fafc", opacity: isClosed ? 0.7 : 1 }]}>
+    // Closed restaurant: the web's "opacity-70 grayscale".
+    <View
+      style={[
+        styles.section,
+        { backgroundColor: isDark ? "#1a1a1a" : "#f8fafc", opacity: isClosed ? 0.7 : 1 },
+        isClosed && grayscaleFilter(),
+      ]}
+    >
       <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 16 }}>
         <View style={{ flex: 1 }}>
-          <Text style={{ fontSize: 20, fontWeight: "700", color: isDark ? "#ffffff" : tw.gray900, marginBottom: 6 }}>{restaurant.name}</Text>
+          <Text style={{ fontSize: 20, lineHeight: 28, fontWeight: "700", color: isDark ? "#ffffff" : tw.gray900, marginBottom: 6 }}>{restaurant.name}</Text>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
               <View style={[styles.center, { width: 20, height: 20, borderRadius: 999, backgroundColor: tw.green600 }]}>
                 <Star size={12} color="#ffffff" fill="#ffffff" />
               </View>
-              <Text style={{ fontSize: 14, fontWeight: "700", color: isDark ? tw.gray300 : tw.gray700 }}>
+              <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: "700", color: isDark ? tw.gray300 : tw.gray700 }}>
                 {`${restaurant.rating} ${ratings}`.trim()}
               </Text>
             </View>
@@ -484,8 +492,9 @@ export const Under250RestaurantSection = memo(function Under250RestaurantSection
           <ArrowRight size={16} color={isClosed ? tw.gray500 : colors.primary} style={{ marginLeft: 2 }} />
         </Pressable>
       </View>
+      {/* Web: the header's mb-4 and this mt-4 collapse into one 16px gap. */}
       {restaurant.menuItems?.length > 0 ? (
-        <View style={{ marginTop: 16 }}>
+        <View>
           <HorizontalMenuScroller
             restaurant={restaurant}
             quantities={quantities}
@@ -495,6 +504,7 @@ export const Under250RestaurantSection = memo(function Under250RestaurantSection
           />
         </View>
       ) : null}
+      {isClosed ? <GrayscaleLayer color={isDark ? "#1a1a1a" : "#f8fafc"} radius={16} /> : null}
     </View>
   );
 });
@@ -540,7 +550,7 @@ export function Under250Skeleton() {
                   <View style={{ height: 20, width: "25%", borderRadius: 4, backgroundColor: tint }} />
                   <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 4 }}>
                     <View style={{ height: 24, width: "33%", borderRadius: 4, backgroundColor: tint }} />
-                    <View style={{ height: 32, width: 80, borderRadius: 999, backgroundColor: isDark ? "rgba(154,52,18,0.4)" : "#ffd6a7" }} />
+                    <View style={{ height: 32, width: 80, borderRadius: 999, backgroundColor: isDark ? "rgba(154,52,18,0.4)" : "#EEDBA0" }} />
                   </View>
                 </View>
               </View>
@@ -589,7 +599,7 @@ const styles = StyleSheet.create({
   chip: { width: 68, alignItems: "center", gap: 6 },
   chipCircle: { width: 62, height: 62, borderRadius: 999, borderWidth: 2, overflow: "hidden" },
   chipImage: { width: "100%", height: "100%" },
-  chipLabel: { fontSize: 11, textAlign: "center", width: "100%", paddingHorizontal: 2 },
+  chipLabel: { fontSize: 11, lineHeight: 13.75, textAlign: "center", width: "100%", paddingHorizontal: 2 },
   filterRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, paddingTop: 4 + 8, paddingBottom: 8 },
   filterBtn: { height: 32, paddingHorizontal: 12, borderRadius: 6, borderWidth: 1, flexDirection: "row", alignItems: "center" },
   section: { padding: 16, marginBottom: 24, borderRadius: 16 },

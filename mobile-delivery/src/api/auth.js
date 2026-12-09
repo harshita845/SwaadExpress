@@ -38,9 +38,10 @@ export function sendOTP(phone) {
  */
 export function verifyOTP(phone, otp, fcmToken = null, platform = "mobile") {
   const normalized = normalizePhone(phone);
+  // The backend's delivery verify DTO takes exactly 4 digits (web verifyDeliveryOtp: slice 6, min 4).
   const otpStr = String(otp ?? "").replace(/\D/g, "").slice(0, 6);
-  if (!normalized || otpStr.length < 6) {
-    return Promise.reject(new Error("Phone and 6-digit OTP are required"));
+  if (!normalized || otpStr.length < 4) {
+    return Promise.reject(new Error("Phone and OTP are required"));
   }
   return api.post(
     "/food/auth/delivery/verify-otp",

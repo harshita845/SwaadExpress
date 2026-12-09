@@ -240,7 +240,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: 12,
   },
-  rowUnread: { borderColor: "#bedbff", backgroundColor: "rgba(239,246,255,0.4)" },
+  rowUnread: { borderColor: "#EEDBA0", backgroundColor: "rgba(251,247,235,0.4)" },
   rowBody: { flex: 1, minWidth: 0 },
   rowTitle: { flexDirection: "row", alignItems: "center", gap: 8 },
   message: { flexShrink: 1, fontSize: 14, fontWeight: "500", color: tw.gray900 },

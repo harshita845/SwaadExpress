@@ -298,7 +298,7 @@ export function OrderSuccess({ visible, onTrack, ...rest }) {
       <View style={[styles.center, { backgroundColor: p.isDark ? "#0a0a0a" : "#ffffff" }]}>
         <FallingConfetti
           count={50}
-          colors={["#8C6914", "#2b7fff", "#fe9a00", "#fb2c36", "#5E4710", "#f6339a"]}
+          colors={["#8C6914", "#A67C1A", "#fe9a00", "#fb2c36", "#5E4710", "#8A6634"]}
           size={12}
           minDur={2}
           spread={2}

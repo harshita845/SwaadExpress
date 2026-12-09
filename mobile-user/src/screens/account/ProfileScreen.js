@@ -29,6 +29,7 @@ import ChoiceOption from "../../components/account/ChoiceOption";
 import ProfileRow, { Chevron, IconChip, ProfileCard, rowLabelColor } from "../../components/account/ProfileRow";
 import { buildReferralLink, referralShareText, shareReferral } from "../../components/account/referral";
 import UserAvatar from "../../components/account/UserAvatar";
+import { useBottomNavSpace } from "../../components/shell/floating";
 import { Button, Screen, Text, toast } from "../../components/ui";
 import { useAuth } from "../../context/AuthContext";
 import { useCompanyName } from "../../context/AppSettingsContext";
@@ -112,6 +113,7 @@ export default function ProfileScreen() {
   const { logout } = useAuth();
   const { colors, isDark, mode: appearance, setMode: setAppearance } = useTheme();
   const companyName = useCompanyName();
+  const navSpace = useBottomNavSpace();
   const defaultAddress = getDefaultAddress?.();
   const savedAddressSummary = defaultAddress
     ? [defaultAddress.street, defaultAddress.additionalDetails, defaultAddress.city, defaultAddress.state, defaultAddress.zipCode]
@@ -251,7 +253,7 @@ export default function ProfileScreen() {
   const darkSelected = appearance === "dark";
   const appearanceOption = (selected) => ({
     borderColor: selected ? (isDark ? brand.accent : colors.primary) : isDark ? tw.gray700 : tw.gray200,
-    background: selected ? (isDark ? "rgba(60,15,61,0.2)" : brand.plumTint) : isDark ? tw.gray800 : "#ffffff",
+    background: selected ? (isDark ? "rgba(23,19,11,0.2)" : brand.plumTint) : isDark ? tw.gray800 : "#ffffff",
     markerBorder: selected ? (isDark ? brand.accent : colors.primary) : isDark ? tw.gray600 : tw.gray300,
     markerFill: isDark ? brand.accent : colors.primary,
     titleColor: isDark ? "#ffffff" : tw.gray900,
@@ -260,7 +262,7 @@ export default function ProfileScreen() {
 
   return (
     <Screen background={isDark ? "#0a0a0a" : "#f5f5f5"}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: navSpace }]} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
           <Pressable onPress={() => goTo("/")} style={styles.backBtn} hitSlop={8}>
             <ArrowLeft size={20} color={isDark ? "#ffffff" : "#000000"} />
@@ -419,7 +421,7 @@ export default function ProfileScreen() {
                 <View style={styles.rowGap12}>
                   <View style={[styles.chip, { backgroundColor: isDark ? "rgba(30,58,138,0.2)" : tw.blue50 }]}>
                     <Pulse active={isTestingNotification}>
-                      <Bell size={20} color="#2b7fff" />
+                      <Bell size={20} color="#A67C1A" />
                     </Pulse>
                   </View>
                   <Text style={[styles.rowLabel, { color: labelColor }]}>
@@ -493,7 +495,7 @@ export default function ProfileScreen() {
               setVegModeOpen(false);
             }}
             borderColor={!vegMode ? colors.secondary : isDark ? tw.gray800 : tw.gray200}
-            background={!vegMode ? (isDark ? "rgba(60,15,61,0.1)" : brand.plumTint) : "#ffffff"}
+            background={!vegMode ? (isDark ? "rgba(23,19,11,0.1)" : brand.plumTint) : "#ffffff"}
             markerBorder={!vegMode ? colors.secondary : tw.gray300}
             markerFill={colors.secondary}
             title="Veg Mode OFF"

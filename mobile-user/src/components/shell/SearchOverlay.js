@@ -24,6 +24,7 @@ import { useTheme } from "../../theme/ThemeContext";
 import { inputFont } from "../ui/primitives";
 import AppImage from "../ui/AppImage";
 import Text from "../ui/Text";
+import { toast } from "../ui/Toast";
 import { useVoiceSearch } from "./useVoiceSearch";
 
 const SEARCH_HISTORY_KEY = "user_recent_searches_v1";
@@ -103,9 +104,18 @@ export default function SearchOverlay({ isOpen, onClose, searchValue, onSearchCh
   const [recentSuggestions, setRecentSuggestions] = useState([]);
   const [loadingFoods, setLoadingFoods] = useState(false);
 
-  const { isListening, startListening, stopListening } = useVoiceSearch((transcript) => {
-    onSearchChange(transcript);
-  });
+  const { isListening, startListening, stopListening } = useVoiceSearch(
+    (transcript) => {
+      onSearchChange(transcript);
+    },
+    {
+      // No speech recognizer in this build (Expo Go): open the keyboard, which has its own mic.
+      onUnavailable: () => {
+        inputRef.current?.focus();
+        toast("Tap the mic on your keyboard to search by voice", { id: "voice-search-fallback" });
+      },
+    },
+  );
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -209,8 +219,8 @@ export default function SearchOverlay({ isOpen, onClose, searchValue, onSearchCh
                 style={({ pressed }) => [
                   styles.chip,
                   {
-                    backgroundColor: isDark ? "rgba(124,45,18,0.2)" : pressed ? "#ffedd4" : "#fff7ed",
-                    borderColor: isDark ? "#9f2d00" : "#ffd6a7",
+                    backgroundColor: isDark ? "rgba(124,45,18,0.2)" : pressed ? "#F6EDCF" : "#FBF7EB",
+                    borderColor: isDark ? "#5E4710" : "#EEDBA0",
                   },
                 ]}
               >

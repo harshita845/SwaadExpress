@@ -95,67 +95,72 @@ function ShareFeedbackScreen() {
 
   return (
     <View style={styles.page}>
-      <ScrollView contentContainerStyle={styles.scroll}>
-        <View style={styles.header}>
-          <Text style={styles.title}>Share your feedback</Text>
-          <Pressable
-            onPress={goBack}
-            style={({ pressed }) => [styles.closeBtn, pressed && { backgroundColor: tw.gray100 }]}
-            accessibilityLabel="Close"
-          >
-            <X size={20} color={tw.gray900} />
-          </Pressable>
-        </View>
-
-        <View style={styles.body}>
-          <View style={styles.question}>
-            <Text style={styles.questionSmall}>Tell us about your</Text>
-            <Text style={styles.questionBig}>Overall experience with {companyName.toLowerCase()}</Text>
+      {/* Web root: min-h-full bg-white flex flex-col. min-h-full does not resolve inside the
+          layout's scroll area, so the white card is only as tall as its content (Continue sits
+          right under the illustration) and the layout's gray shows below it. */}
+      <ScrollView contentContainerStyle={{ paddingBottom: Math.max(bottomInset, insets.bottom) }}>
+        <View style={styles.card}>
+          <View style={styles.header}>
+            <Text style={styles.title}>Share your feedback</Text>
+            <Pressable
+              onPress={goBack}
+              style={({ pressed }) => [styles.closeBtn, pressed && { backgroundColor: tw.gray100 }]}
+              accessibilityLabel="Close"
+            >
+              <X size={20} color={tw.gray900} />
+            </Pressable>
           </View>
 
-          <View style={{ marginBottom: 12 }}>
-            <View style={styles.scale}>
-              {numbers.map((num) => (
-                <ScoreButton key={num} num={num} rating={rating} onPress={setRating} activeColor={colors.primary} />
-              ))}
+          <View style={styles.body}>
+            <View style={styles.question}>
+              <Text style={styles.questionSmall}>Tell us about your</Text>
+              <Text style={styles.questionBig}>Overall experience with {companyName.toLowerCase()}</Text>
             </View>
-            <View style={styles.scaleLabels}>
-              <Text style={[styles.scaleLabel, { color: tw.red500 }]}>Very Bad</Text>
-              <Text style={[styles.scaleLabel, { color: tw.green600 }]}>Very Good</Text>
-            </View>
-            {rating !== null ? <RatedLine rating={rating} /> : null}
-          </View>
 
-          <View style={styles.illustrationWrap}>
-            <View style={styles.illustration}>
-              <LinearGradient
-                colors={["#e0e7ff", "#fce7f3", "#fef9c2"]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={StyleSheet.absoluteFill}
-              />
-              <View style={styles.bars}>
-                <View style={[styles.bar, { height: 80, backgroundColor: "#a3b3ff" }]} />
-                <View style={[styles.bar, { height: 128, backgroundColor: "#fda5d5" }]} />
-                <View style={[styles.bar, { height: 96, backgroundColor: "#dab2ff" }]} />
-                <View style={[styles.bar, { height: 112, backgroundColor: "#7bf1a8" }]} />
-                <View style={[styles.bar, { height: 88, backgroundColor: "#ffdf20" }]} />
+            <View style={{ marginBottom: 12 }}>
+              <View style={styles.scale}>
+                {numbers.map((num) => (
+                  <ScoreButton key={num} num={num} rating={rating} onPress={setRating} activeColor={colors.primary} />
+                ))}
+              </View>
+              <View style={styles.scaleLabels}>
+                <Text style={[styles.scaleLabel, { color: tw.red500 }]}>Very Bad</Text>
+                <Text style={[styles.scaleLabel, { color: tw.green600 }]}>Very Good</Text>
+              </View>
+              {rating !== null ? <RatedLine rating={rating} /> : null}
+            </View>
+
+            <View style={styles.illustrationWrap}>
+              <View style={styles.illustration}>
+                <LinearGradient
+                  colors={["#F6EDCF", "#EDE3D1", "#fef9c2"]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={StyleSheet.absoluteFill}
+                />
+                <View style={styles.bars}>
+                  <View style={[styles.bar, { height: 80, backgroundColor: "#E6C35C" }]} />
+                  <View style={[styles.bar, { height: 128, backgroundColor: "#C4A574" }]} />
+                  <View style={[styles.bar, { height: 96, backgroundColor: "#C4A574" }]} />
+                  <View style={[styles.bar, { height: 112, backgroundColor: "#7bf1a8" }]} />
+                  <View style={[styles.bar, { height: 88, backgroundColor: "#ffdf20" }]} />
+                </View>
               </View>
             </View>
           </View>
+
+          <View style={styles.footer}>
+            <ScalePressable
+              scaleTo={rating !== null ? 0.98 : 1}
+              disabled={rating === null}
+              onPress={handleContinue}
+              style={[styles.continueBtn, { backgroundColor: rating === null ? tw.gray200 : colors.primary }]}
+            >
+              <Text style={[styles.continueText, { color: rating === null ? tw.gray500 : "#ffffff" }]}>Continue</Text>
+            </ScalePressable>
+          </View>
         </View>
       </ScrollView>
-
-      <View style={[styles.footer, { paddingBottom: 24 + Math.max(bottomInset, insets.bottom) }]}>
-        <ScalePressable
-          scaleTo={rating !== null ? 0.98 : 1}
-          disabled={rating === null}
-          onPress={handleContinue}
-          style={[styles.continueBtn, { backgroundColor: rating === null ? tw.gray200 : colors.primary }]}
-        >
-          <Text style={[styles.continueText, { color: rating === null ? tw.gray500 : "#ffffff" }]}>Continue</Text>
-        </ScalePressable>
-      </View>
 
       <RestaurantModal open={showThanks} onClose={closeThanks} size="sm" showClose={false}>
         <View style={styles.thanks}>
@@ -176,8 +181,8 @@ function ShareFeedbackScreen() {
 export default withProtected(ShareFeedbackScreen);
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: "#ffffff" },
-  scroll: { flexGrow: 1 },
+  page: { flex: 1, backgroundColor: tw.gray100 },
+  card: { backgroundColor: "#ffffff" },
   header: {
     flexDirection: "row",
     alignItems: "center",
@@ -188,7 +193,7 @@ const styles = StyleSheet.create({
   },
   title: { fontSize: 20, fontWeight: "600", color: tw.gray900 },
   closeBtn: { padding: 8, borderRadius: 9999 },
-  body: { flex: 1, paddingHorizontal: 16 },
+  body: { paddingHorizontal: 16 },
   question: { marginTop: 24, marginBottom: 24 },
   questionSmall: { fontSize: 14, color: tw.gray700, marginBottom: 4 },
   questionBig: { fontSize: 18, fontWeight: "600", color: tw.gray900 },
@@ -209,19 +214,22 @@ const styles = StyleSheet.create({
   scaleLabel: { fontSize: 12 },
   ratedText: { marginTop: 12, fontSize: 12, color: tw.gray600 },
   ratedValue: { fontSize: 12, fontWeight: "600", color: tw.gray900 },
-  illustrationWrap: { marginTop: 40, alignItems: "center", justifyContent: "center" },
+  // mt-10 after the scale's mb-3: block margins collapse on the web (max 40), RN adds them.
+  illustrationWrap: { marginTop: 40 - 12, alignItems: "center", justifyContent: "center" },
+  // restaurant-modal-inline makes the box inline-block (beating `flex items-end`), so the bars sit
+  // at the top of the h-48 box.
   illustration: {
     maxWidth: 320,
     height: 192,
     borderRadius: 24,
     overflow: "hidden",
-    justifyContent: "flex-end",
+    justifyContent: "flex-start",
     paddingHorizontal: 24,
     paddingBottom: 24,
   },
   bars: { flexDirection: "row", alignItems: "flex-end", gap: 8, justifyContent: "space-between" },
   bar: { width: 40, borderRadius: 9999 },
-  footer: { paddingHorizontal: 16, paddingTop: 8, backgroundColor: "#ffffff" },
+  footer: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 24 },
   continueBtn: { width: "100%", paddingVertical: 12, borderRadius: 9999, alignItems: "center" },
   continueText: { fontSize: 14, fontWeight: "500" },
   thanks: { alignItems: "center", marginTop: -8 },

@@ -1,16 +1,15 @@
 // Third-party address search the web Onboarding calls straight from the browser: Google Places
 // autocomplete + details (the web loads the Maps JS "places" library; here the same Places API over
-// REST with the app key), falling back to Nominatim when no key is configured.
-import { GOOGLE_MAPS_API_KEY } from "../../../config";
+// REST with the key from lib/publicConfig), falling back to Nominatim when no key is configured.
+import { getGoogleMapsApiKey } from "../../../lib/publicConfig";
 
 const NOMINATIM_HEADERS = { Accept: "application/json", "User-Agent": "SwaadExpress-Restaurant-App" };
 
-export const hasGooglePlaces = Boolean(GOOGLE_MAPS_API_KEY);
-
 // -> [{id, display, isGoogle:true}] or [{id, display, lat, lng, addr, isGoogle:false}]
 export async function searchLocations(q) {
-  if (hasGooglePlaces) {
-    const url = `https://maps.googleapis.com/maps/api/place/autocomplete/json?input=${encodeURIComponent(q)}&components=country:in&key=${GOOGLE_MAPS_API_KEY}`;
+  const key = await getGoogleMapsApiKey();
+  if (key) {
+    const url = `https://maps.googleapis.com/maps/api/place/autocomplete/json?input=${encodeURIComponent(q)}&components=country:in&key=${key}`;
     const res = await fetch(url);
     const json = await res.json();
     if (json?.status === "OK" && Array.isArray(json.predictions)) {
@@ -35,7 +34,9 @@ export async function searchLocations(q) {
 // Google place -> parsed address fields (PlacesService.getDetails on web). Null on failure.
 export async function getPlaceDetails(placeId, fallbackDisplay) {
   try {
-    const url = `https://maps.googleapis.com/maps/api/place/details/json?place_id=${encodeURIComponent(placeId)}&fields=formatted_address,address_components,geometry&key=${GOOGLE_MAPS_API_KEY}`;
+    const key = await getGoogleMapsApiKey();
+    if (!key) return null;
+    const url = `https://maps.googleapis.com/maps/api/place/details/json?place_id=${encodeURIComponent(placeId)}&fields=formatted_address,address_components,geometry&key=${key}`;
     const res = await fetch(url);
     const json = await res.json();
     const place = json?.result;

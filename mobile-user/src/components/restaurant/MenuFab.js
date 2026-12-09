@@ -6,7 +6,7 @@ import { Animated, Pressable, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Text } from "../ui";
 
-const ORANGE = "#ff6900";
+const ORANGE = "#A67C1A";
 
 function useSpring(target) {
   const [value] = useState(() => new Animated.Value(target));

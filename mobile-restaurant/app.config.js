@@ -1,24 +1,37 @@
 const fs = require("fs");
 const path = require("path");
 
-// Push needs Firebase's google-services.json for com.cityfood.user. Until it is
-// added (see CONVERSION_CHECKLIST.md), the app builds without FCM.
-const googleServicesFile = fs.existsSync(path.join(__dirname, "google-services.json"))
-  ? "./google-services.json"
-  : undefined;
+const ANDROID_PACKAGE = "in.swaadexpres.restaurant";
+
+// Push (FCM) needs a google-services.json that registers ANDROID_PACKAGE. The file is used only when
+// it does: a file for other packages would fail the Gradle build, so without it the app builds
+// with in-app (socket) order alerts only.
+function findGoogleServicesFile() {
+  const file = path.join(__dirname, "google-services.json");
+  if (!fs.existsSync(file)) return undefined;
+  try {
+    const json = JSON.parse(fs.readFileSync(file, "utf8"));
+    const ok = (json.client || []).some((c) => c?.client_info?.android_client_info?.package_name === ANDROID_PACKAGE);
+    return ok ? "./google-services.json" : undefined;
+  } catch {
+    return undefined;
+  }
+}
+const googleServicesFile = findGoogleServicesFile();
 
 module.exports = {
   expo: {
     name: "SwaadExpress Restaurant",
-    slug: "cityfood-restaurant",
-    scheme: "cityfood-restaurant",
+    owner: "harshita412",
+    slug: "swaadexpress-restaurant",
+    scheme: "swaadexpress-restaurant",
     version: "1.0.0",
     orientation: "portrait",
     icon: "./assets/icon.png",
     userInterfaceStyle: "automatic",
     android: {
-      package: "com.cityfood.restaurant",
-      versionCode: 1,
+      package: ANDROID_PACKAGE,
+      versionCode: 3,
       adaptiveIcon: {
         foregroundImage: "./assets/android-icon-foreground.png",
         backgroundImage: "./assets/android-icon-background.png",
@@ -90,6 +103,9 @@ module.exports = {
       ["expo-audio", { microphonePermission: false }],
       "expo-video",
     ],
+    extra: {
+      eas: { projectId: "508e3641-8fd9-4656-8633-2647331bd16d" },
+    },
     experiments: {
       typedRoutes: false,
     },

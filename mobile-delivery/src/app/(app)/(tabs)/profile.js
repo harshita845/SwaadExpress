@@ -1,3 +1,5 @@
 import ProfileScreen from "../../../screens/profile/ProfileScreen";
+import { withFontScope } from "../../../components/ui/Text";
 
-export default ProfileScreen;
+// ProfileV2: the page root carries font-poppins, which deliveryTheme.css remaps to Nunito Sans.
+export default withFontScope(ProfileScreen, "nunito");

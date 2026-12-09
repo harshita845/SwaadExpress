@@ -1,7 +1,8 @@
-// Port of components/user/home/HomeHeader.jsx: Home's location row with the notifications
-// bell popover, and the search pill + VEG MODE toggle row (sticky on web).
+// Port of components/user/home/HomeHeader.jsx: Home's location row (gold pin and the
+// notifications bell popover), and the glossy search pill + VEG MODE toggle row (sticky on web).
 // The two rows are also exported separately so Home can make the search row a sticky
 // header (stickyHeaderIndices) the way the web uses `position: sticky`.
+import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import {
   AlertCircle,
@@ -16,10 +17,11 @@ import {
   Tag,
 } from "lucide-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useUserNotifications } from "../../context/UserNotificationContext";
 import { useTheme } from "../../theme/ThemeContext";
 import { ScalePressable } from "../ui/primitives";
+import SxPulse from "../ui/SxPulse";
 import Text from "../ui/Text";
 
 const ICON_MAP = { CheckCircle2, Tag, Gift, AlertCircle };
@@ -85,7 +87,7 @@ function formatInboxTime(createdAt) {
   return d.toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: true });
 }
 
-function PulseDot({ borderColor }) {
+function PulseDot() {
   const [opacity] = useState(() => new Animated.Value(1));
   useEffect(() => {
     const loop = Animated.loop(
@@ -97,10 +99,21 @@ function PulseDot({ borderColor }) {
     loop.start();
     return () => loop.stop();
   }, [opacity]);
-  return <Animated.View style={[styles.unreadDot, { borderColor, opacity }]} pointerEvents="none" />;
+  return <Animated.View style={[styles.unreadDot, { opacity }]} pointerEvents="none" />;
 }
 
-function NotificationsBell({ vegMode }) {
+// The web's gold location pin with its `sx-pulse` ring.
+function PulsePin() {
+  return (
+    <SxPulse radius={20} style={styles.pinWrap}>
+      <LinearGradient colors={["#F3D27A", "#B8902A"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.pin}>
+        <MapPin size={20} color="#0B0B0B" strokeWidth={2.4} />
+      </LinearGradient>
+    </SxPulse>
+  );
+}
+
+function NotificationsBell() {
   const { colors, isDark } = useTheme();
   const { width: windowWidth } = useWindowDimensions();
   const { items, localNotifications, totalUnreadCount } = useUserNotifications();
@@ -136,8 +149,8 @@ function NotificationsBell({ vegMode }) {
     <>
       <ScalePressable scaleTo={0.9} onPress={open} accessibilityLabel="Notifications">
         <View ref={bellRef} collapsable={false} style={styles.bell}>
-          <Bell size={16} color="#ffffff" />
-          {totalUnreadCount > 0 ? <PulseDot borderColor={vegMode ? "#00b09b" : colors.primary} /> : null}
+          <Bell size={18} color="#F3D27A" />
+          {totalUnreadCount > 0 ? <PulseDot /> : null}
         </View>
       </ScalePressable>
       <Modal visible={Boolean(anchor)} transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
@@ -201,27 +214,27 @@ function NotificationsBell({ vegMode }) {
 }
 
 /** Row 1: location (opens the address selector) and the notifications bell. White text, for the dark hero. */
-export function HomeHeaderLocationRow({ location, handleLocationClick, vegMode = false, style }) {
+export function HomeHeaderLocationRow({ location, handleLocationClick, style }) {
   const onLocation = handleLocationClick || (() => router.push("/address-selector"));
   return (
     <View style={[styles.locRow, style]}>
       <View style={styles.locInner}>
-        <Pressable onPress={onLocation} style={styles.locPress}>
-          <MapPin size={26} color="#ec003f" strokeWidth={2.5} />
+        <ScalePressable scaleTo={0.95} onPress={onLocation} style={styles.locPress}>
+          <PulsePin />
           <View style={styles.locText}>
             <View style={styles.areaRow}>
               <Text numberOfLines={1} style={styles.area}>
                 {areaLabel(location)}
               </Text>
-              <ChevronDown size={16} color="#ffffff" strokeWidth={2.5} />
+              <ChevronDown size={16} color="#F3D27A" strokeWidth={2.5} />
             </View>
             <Text numberOfLines={1} style={styles.address}>
               {addressLabel(location).toUpperCase()}
             </Text>
           </View>
-        </Pressable>
+        </ScalePressable>
         <View style={styles.rightActions}>
-          <NotificationsBell vegMode={vegMode} />
+          <NotificationsBell />
         </View>
       </View>
     </View>
@@ -270,12 +283,17 @@ export function HomeHeaderSearchRow({
   pushSearchDown = false,
   style,
 }) {
-  const { colors, isDark } = useTheme();
+  const { isDark } = useTheme();
   const onSearch = handleSearchFocus || (() => router.push("/search"));
   const onVoice = handleVoiceSearchClick || (() => router.push({ pathname: "/search", params: { voice: "true" } }));
-  const [knob] = useState(() => new Animated.Value(vegMode ? 15 : 1));
+  const [knob] = useState(() => new Animated.Value(vegMode ? 20 : 0));
   useEffect(() => {
-    Animated.timing(knob, { toValue: vegMode ? 15 : 1, duration: 300, useNativeDriver: true }).start();
+    Animated.timing(knob, {
+      toValue: vegMode ? 20 : 0,
+      duration: 300,
+      easing: Easing.bezier(0.2, 0.8, 0.2, 1),
+      useNativeDriver: true,
+    }).start();
   }, [vegMode, knob]);
 
   return (
@@ -283,34 +301,67 @@ export function HomeHeaderSearchRow({
       style={[
         styles.searchRow,
         { marginTop: pushSearchDown ? 252 : 8 },
-        isCategoryStuck && { backgroundColor: isDark ? "rgba(10,10,10,0.95)" : "rgba(255,255,255,0.95)" },
+        isCategoryStuck && { backgroundColor: isDark ? "rgba(10,10,10,0.95)" : "rgba(250,248,243,0.95)" },
         style,
       ]}
     >
       <View style={styles.searchInner}>
         <View style={styles.flex1}>
-          <ScalePressable scaleTo={0.98} onPress={onSearch} style={styles.searchPill}>
-          <Search size={18} color={colors.primary} strokeWidth={2.5} style={styles.searchIcon} />
-          <View style={styles.placeholderBox}>
-            <AnimatedPlaceholder text={placeholders?.[placeholderIndex] || "Search"} />
-          </View>
-          <View style={styles.micArea}>
-            <View style={styles.micDivider} />
-            <Pressable onPress={onVoice} hitSlop={8} accessibilityLabel="Voice search">
-              <Mic size={20} color={colors.primary} />
-            </Pressable>
-          </View>
+          <ScalePressable scaleTo={0.98} onPress={onSearch} style={[styles.glass, styles.searchPill]}>
+            <Gloss />
+            <View style={styles.searchIcon}>
+              <Search size={20} color="#8C6914" strokeWidth={2.4} />
+            </View>
+            <View style={styles.placeholderBox}>
+              <AnimatedPlaceholder text={placeholders?.[placeholderIndex] || "Search"} />
+            </View>
+            <View style={styles.micArea}>
+              <View style={styles.micDivider} />
+              <Pressable onPress={onVoice} hitSlop={8} accessibilityLabel="Voice search">
+                <Mic size={20} color="#8C6914" />
+              </Pressable>
+            </View>
           </ScalePressable>
         </View>
 
-        <ScalePressable scaleTo={0.95} onPress={() => handleVegModeChange?.(!vegMode)} style={styles.vegToggle}>
-          <Text style={styles.vegText}>{"VEG\nMODE"}</Text>
-          <View style={[styles.vegTrack, { backgroundColor: vegMode ? "#00a63e" : "rgba(188,192,197,0.5)" }]}>
-            <Animated.View style={[styles.vegKnob, { transform: [{ translateX: knob }] }]} />
-          </View>
+        <ScalePressable
+          scaleTo={0.95}
+          onPress={() => handleVegModeChange?.(!vegMode)}
+          style={[styles.glass, styles.vegToggle, { borderColor: vegMode ? "rgba(6,118,71,0.9)" : "rgba(255,255,255,0.8)" }]}
+        >
+          <Gloss />
+          <Text style={[styles.vegText, { color: vegMode ? "#067647" : "#364153" }]}>VEG MODE</Text>
+          <LinearGradient
+            colors={vegMode ? ["#0B9A5E", "#067647"] : ["#E4DDCE", "#CFC6B4"]}
+            style={styles.vegTrack}
+          >
+            <View style={styles.vegTrackShine} pointerEvents="none" />
+            <Animated.View style={[styles.vegKnobWrap, { transform: [{ translateX: knob }] }]}>
+              <LinearGradient colors={["#ffffff", "#ECECEC"]} style={styles.vegKnob} />
+            </Animated.View>
+          </LinearGradient>
         </ScalePressable>
       </View>
     </View>
+  );
+}
+
+// The frosted white fill (white/95 to white/80) and the soft sheen over its top half, shared
+// by the search pill and the veg toggle.
+function Gloss() {
+  return (
+    <>
+      <LinearGradient
+        colors={["rgba(255,255,255,0.95)", "rgba(255,255,255,0.8)"]}
+        style={StyleSheet.absoluteFill}
+        pointerEvents="none"
+      />
+      <LinearGradient
+        colors={["rgba(255,255,255,0.9)", "rgba(255,255,255,0.4)", "rgba(255,255,255,0)"]}
+        style={styles.gloss}
+        pointerEvents="none"
+      />
+    </>
   );
 }
 
@@ -347,37 +398,39 @@ export default function HomeHeader({
   );
 }
 
-const cardShadow = { boxShadow: "0px 8px 24px rgba(0,0,0,0.12)" };
 
 const styles = StyleSheet.create({
   flex1: { flex: 1, minWidth: 0 },
   locRow: { paddingTop: 8, paddingHorizontal: 16, overflow: "hidden" },
   locInner: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
   locPress: { flexDirection: "row", alignItems: "center", gap: 8, flex: 1, minWidth: 0 },
+  pinWrap: { width: 40, height: 40, flexShrink: 0 },
+  pin: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
   locText: { flexShrink: 1, minWidth: 0 },
   areaRow: { flexDirection: "row", alignItems: "center", gap: 4 },
   area: { fontSize: 15, fontWeight: "700", color: "#ffffff", letterSpacing: -0.375, flexShrink: 1 },
-  address: { fontSize: 11, fontWeight: "500", color: "rgba(255,255,255,0.8)", lineHeight: 14, marginTop: 2 },
+  address: { fontSize: 11, fontWeight: "500", color: "rgba(255,255,255,0.8)", lineHeight: 13.75, marginTop: 2 },
   rightActions: { flexDirection: "row", alignItems: "center", gap: 10 },
   bell: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: "rgba(255,255,255,0.2)",
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "rgba(0,0,0,0.45)",
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.2)",
+    borderColor: "rgba(243,210,122,0.5)",
     alignItems: "center",
     justifyContent: "center",
   },
   unreadDot: {
     position: "absolute",
-    top: 6,
-    right: 6,
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    borderWidth: 1,
-    backgroundColor: "#ff8904",
+    top: 8,
+    right: 8,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    borderWidth: 2,
+    borderColor: "#0B0B0B",
+    backgroundColor: "#D4AF37",
   },
   popover: {
     position: "absolute",
@@ -387,7 +440,7 @@ const styles = StyleSheet.create({
   },
   popHeader: { padding: 16, borderBottomWidth: 1, flexDirection: "row", alignItems: "center", gap: 8 },
   popTitle: { fontWeight: "700", fontSize: 16 },
-  newBadge: { backgroundColor: "#ffedd4", borderRadius: 6, height: 16, paddingHorizontal: 8, justifyContent: "center" },
+  newBadge: { backgroundColor: "#F6EDCF", borderRadius: 6, height: 16, paddingHorizontal: 8, justifyContent: "center" },
   newBadgeText: { fontSize: 10, fontWeight: "500", lineHeight: 14 },
   popList: { maxHeight: 384 },
   popItem: { padding: 16, flexDirection: "row", alignItems: "flex-start", gap: 12, borderBottomWidth: 1 },
@@ -400,42 +453,56 @@ const styles = StyleSheet.create({
   viewAll: { fontSize: 12, fontWeight: "700", color: "#99a1af" },
   searchRow: { paddingHorizontal: 4, paddingBottom: 8, paddingTop: 8 },
   searchInner: { flexDirection: "row", alignItems: "center", gap: 10, width: "96%", alignSelf: "center" },
+  glass: { overflow: "hidden", borderRadius: 18, borderWidth: 1.5, height: 52 },
+  gloss: { position: "absolute", left: 0, right: 0, top: 0, height: "50%" },
   searchPill: {
-    height: 44,
-    backgroundColor: "#ffffff",
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "#ffffff",
+    borderColor: "rgba(212,175,55,0.9)",
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 12,
-    ...cardShadow,
+    paddingLeft: 16,
+    paddingRight: 12,
+    boxShadow:
+      "inset 0px 1px 0px rgba(255,255,255,0.95), inset 0px -1px 0px rgba(140,105,20,0.12), 0px 14px 30px -16px rgba(140,105,20,0.7)",
   },
-  searchIcon: { marginRight: 8 },
+  searchIcon: { marginRight: 10 },
   placeholderBox: { flex: 1, height: 20, overflow: "hidden", justifyContent: "center" },
-  placeholder: { fontSize: 13, fontWeight: "700", color: "#6a7282", lineHeight: 20 },
+  placeholder: { fontSize: 13, fontWeight: "700", color: "#4a5565", lineHeight: 20 },
   micArea: { flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 8 },
-  micDivider: { width: 1, height: 20, backgroundColor: "#e5e7eb" },
+  micDivider: { width: 1, height: 24, backgroundColor: "rgba(212,175,55,0.35)" },
   vegToggle: {
+    width: 72,
+    flexShrink: 0,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    backgroundColor: "#ffffff",
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "#ffffff",
-    ...cardShadow,
+    gap: 4,
+    boxShadow:
+      "inset 0px 1px 0px rgba(255,255,255,0.95), inset 0px -1px 0px rgba(11,11,11,0.06), 0px 14px 30px -16px rgba(11,11,11,0.45)",
   },
-  vegText: { fontSize: 9, fontWeight: "900", lineHeight: 11, color: "#364153", letterSpacing: 0.45, textAlign: "center" },
-  vegTrack: { marginTop: 2, width: 30, height: 16, borderRadius: 8, borderWidth: 1, borderColor: "#f3f4f6" },
-  vegKnob: {
+  vegText: { fontSize: 9, fontWeight: "900", lineHeight: 9, letterSpacing: 0.45, textAlign: "center" },
+  vegTrack: {
+    width: 40,
+    height: 20,
+    borderRadius: 10,
+    overflow: "hidden",
+    boxShadow: "inset 0px 1px 2px rgba(0,0,0,0.18)",
+  },
+  vegTrackShine: {
     position: "absolute",
+    left: 4,
+    right: 4,
     top: 1,
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    backgroundColor: "#ffffff",
-    boxShadow: "0px 1px 2px rgba(0,0,0,0.05)",
+    height: 7,
+    borderRadius: 9999,
+    backgroundColor: "rgba(255,255,255,0.35)",
   },
+  vegKnobWrap: {
+    position: "absolute",
+    top: 2,
+    left: 2,
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    boxShadow: "0px 1px 3px rgba(0,0,0,0.3)",
+  },
+  vegKnob: { width: 16, height: 16, borderRadius: 8, boxShadow: "inset 0px 1px 0px rgba(255,255,255,1)" },
 });

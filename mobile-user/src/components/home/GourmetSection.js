@@ -21,7 +21,7 @@ const GourmetCard = memo(function GourmetCard({ restaurant }) {
       style={[styles.card, { backgroundColor: isDark ? "#1a1a1a" : "#ffffff", borderColor: isDark ? tw.gray800 : tw.gray100 }]}
     >
       <View style={[styles.media, { backgroundColor: isDark ? tw.gray900 : tw.gray50 }]}>
-        <RestaurantImageCarousel restaurant={restaurant} height={128} radiusStyle={styles.topRadius} />
+        <RestaurantImageCarousel restaurant={restaurant} showRecommended={false} height={128} radiusStyle={styles.topRadius} />
         <View style={styles.rating} pointerEvents="none">
           <Star size={12} color={colors.primary} fill={colors.primary} />
           <Text style={styles.ratingText}>{Number(restaurant.rating || 0).toFixed(1)}</Text>
@@ -74,8 +74,8 @@ export default memo(GourmetSection);
 const styles = StyleSheet.create({
   section: { marginBottom: 24 },
   header: { paddingHorizontal: 16, marginBottom: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  title: { fontSize: 18, fontWeight: "900", letterSpacing: -0.45 },
-  subtitle: { fontSize: 12, fontWeight: "500" },
+  title: { fontSize: 18, lineHeight: 28, fontWeight: "900", letterSpacing: -0.45 },
+  subtitle: { fontSize: 12, lineHeight: 16, fontWeight: "500" },
   seeAll: { fontSize: 12, fontWeight: "600" },
   list: { paddingHorizontal: 16, paddingBottom: 16, gap: GAP },
   card: { width: CARD, borderRadius: 16, overflow: "hidden", borderWidth: 1, boxShadow: "0px 1px 2px rgba(0,0,0,0.05)" },

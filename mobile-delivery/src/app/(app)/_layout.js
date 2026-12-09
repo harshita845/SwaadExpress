@@ -7,6 +7,9 @@ import { useTheme } from "../../theme/ThemeContext";
 import { useAuth } from "../../context/AuthContext";
 
 // A deep link straight into a stack screen still gets the shell underneath it.
+// Web DeliveryErrorBoundary: a render error shows a retry card instead of a blank screen.
+export { default as ErrorBoundary } from "../../components/shell/DeliveryErrorBoundary";
+
 export const unstable_settings = { initialRouteName: "(tabs)" };
 
 export default function ProtectedLayout() {

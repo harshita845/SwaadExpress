@@ -6,7 +6,7 @@
 // onUpload(base64, address, coords) does the go-online call.
 import { AlertTriangle, Camera, MapPin, X } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Image, Pressable, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Image, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useDelivery } from "../../context/DeliveryContext";
 import { useTheme } from "../../theme/ThemeContext";
 import { tw } from "../../theme/tokens";
@@ -16,6 +16,9 @@ import { p } from "./palette";
 
 export default function PhotoUploadModal({ isOpen, onClose, onUpload }) {
   const { colors } = useTheme();
+  const { width } = useWindowDimensions();
+  // w-40 h-40 min-[400px]:w-48 min-[400px]:h-48
+  const previewSize = width >= 400 ? 192 : 160;
   const { captureShiftSelfie, prepareGoOnline, resolveShiftAddress } = useDelivery();
   const [photo, setPhoto] = useState(null); // {uri, base64}
   const [locationState, setLocationState] = useState({ loading: false, address: null, coords: null, error: null });
@@ -131,7 +134,7 @@ export default function PhotoUploadModal({ isOpen, onClose, onUpload }) {
           </View>
         ) : (
           <View style={styles.previewCol}>
-            <View style={[styles.preview, { borderColor: p.green500 }]}>
+            <View style={[styles.preview, { borderColor: p.green500, width: previewSize, height: previewSize, borderRadius: previewSize / 2 }]}>
               <Image source={{ uri: photo.uri }} style={styles.previewImg} resizeMode="cover" />
               <Pressable onPress={capturePhoto} style={styles.retake}>
                 <Text style={styles.retakeText}>Retake Photo</Text>

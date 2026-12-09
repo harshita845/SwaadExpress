@@ -327,7 +327,7 @@ const styles = StyleSheet.create({
     borderColor: tw.gray100,
   },
   vegLeft: { flexDirection: "row", alignItems: "center", gap: 12 },
-  vegBox: { width: 16, height: 16, borderWidth: 2, borderRadius: 2, alignItems: "center", justifyContent: "center" },
+  vegBox: { width: 16, height: 16, borderWidth: 2, borderRadius: 6, alignItems: "center", justifyContent: "center" },
   vegDot: { width: 8, height: 8, borderRadius: 9999 },
   vegLabel: { fontSize: 14, fontWeight: "600", color: tw.gray700 },
   vegToggle: { width: 48, height: 24, borderRadius: 9999 },

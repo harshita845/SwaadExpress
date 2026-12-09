@@ -35,6 +35,13 @@ const DISCOUNT_TYPES = [
 ];
 
 // The peer-checked toggle: w-11 h-6 track, h-5 w-5 thumb.
+// Pairs for a two-column grid.
+function chunkPairs(list) {
+  const rows = [];
+  for (let i = 0; i < list.length; i += 2) rows.push(list.slice(i, i + 2));
+  return rows;
+}
+
 function Toggle({ value, onPress, color }) {
   const [x] = useState(() => new Animated.Value(value ? 1 : 0));
   useEffect(() => {
@@ -213,27 +220,29 @@ function PromocodesScreen() {
           </View>
         </View>
 
+        {/* grid grid-cols-2 gap-3: equal halves, a lone last cell stays half width */}
         <View style={styles.infoGrid}>
-          <View style={styles.infoCell}>
-            <Text style={styles.infoLabel}>Min Order</Text>
-            <Text style={styles.infoValue}>₹{promo.minOrderAmount}</Text>
-          </View>
-          {promo.discountType === "PERCENTAGE" && promo.maxDiscountAmount ? (
-            <View style={styles.infoCell}>
-              <Text style={styles.infoLabel}>Max Discount</Text>
-              <Text style={styles.infoValue}>₹{promo.maxDiscountAmount}</Text>
+          {chunkPairs(
+            [
+              // JSX renders null/undefined as nothing: "₹{x}" and "{usageCount} / {limit}".
+              ["Min Order", `₹${promo.minOrderAmount ?? ""}`],
+              promo.discountType === "PERCENTAGE" && promo.maxDiscountAmount
+                ? ["Max Discount", `₹${promo.maxDiscountAmount}`]
+                : null,
+              ["Expires", new Date(promo.expiryDate).toLocaleDateString()],
+              ["Usage", `${promo.usageCount ?? ""} ${promo.usageLimit ? `/ ${promo.usageLimit}` : "used"}`],
+            ].filter(Boolean),
+          ).map((row) => (
+            <View key={row[0][0]} style={styles.infoRow}>
+              {row.map(([label, value]) => (
+                <View key={label} style={styles.infoCell}>
+                  <Text style={styles.infoLabel}>{label}</Text>
+                  <Text style={styles.infoValue}>{value}</Text>
+                </View>
+              ))}
+              {row.length === 1 ? <View style={styles.infoSpacer} /> : null}
             </View>
-          ) : null}
-          <View style={styles.infoCell}>
-            <Text style={styles.infoLabel}>Expires</Text>
-            <Text style={styles.infoValue}>{dayjs(promo.expiryDate).format("M/D/YYYY")}</Text>
-          </View>
-          <View style={styles.infoCell}>
-            <Text style={styles.infoLabel}>Usage</Text>
-            <Text style={styles.infoValue}>
-              {promo.usageCount} {promo.usageLimit ? `/ ${promo.usageLimit}` : "used"}
-            </Text>
-          </View>
+          ))}
         </View>
 
         <View style={styles.cardFooter}>
@@ -453,10 +462,13 @@ const styles = StyleSheet.create({
   emptyText: { color: tw.gray500, marginBottom: 24, paddingHorizontal: 16, textAlign: "center", fontSize: 16 },
   emptyBtn: { paddingVertical: 12, paddingHorizontal: 24, borderRadius: 9999 },
   emptyBtnText: { color: "#ffffff", fontWeight: "700", fontSize: 16 },
+  // shadcn Card base: flex flex-col gap-6 py-6 rounded-xl (+ border-0 ring-1 ring-gray-100 shadow-sm)
   card: {
     backgroundColor: "#ffffff",
     borderRadius: 14,
     overflow: "hidden",
+    paddingVertical: 24,
+    gap: 24,
     borderWidth: 1,
     borderColor: tw.gray100,
     boxShadow: "0px 1px 2px rgba(0,0,0,0.05)",
@@ -471,8 +483,11 @@ const styles = StyleSheet.create({
   description: { fontWeight: "600", color: tw.gray900, fontSize: 14 },
   discount: { fontWeight: "900", fontSize: 18 },
   deleteBtn: { padding: 6, borderRadius: 8 },
-  infoGrid: { flexDirection: "row", flexWrap: "wrap", gap: 12, marginTop: 16, marginBottom: 16 },
-  infoCell: { flexBasis: "45%", flexGrow: 1, backgroundColor: tw.gray50, padding: 8, borderRadius: 8 },
+  // mt-4 after the top row's mb-3: the web collapses the two margins to 16.
+  infoGrid: { gap: 12, marginTop: 16 - 12, marginBottom: 16 },
+  infoRow: { flexDirection: "row", gap: 12 },
+  infoCell: { flex: 1, backgroundColor: tw.gray50, padding: 8, borderRadius: 10 },
+  infoSpacer: { flex: 1 },
   infoLabel: { fontSize: 12, color: tw.gray500, marginBottom: 2 },
   infoValue: { fontSize: 12, fontWeight: "500", color: tw.gray900 },
   cardFooter: {
@@ -529,7 +544,7 @@ const styles = StyleSheet.create({
   dateInput: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   dateText: { fontSize: 16, color: tw.gray900 },
   infoBox: { backgroundColor: tw.blue50, padding: 12, borderRadius: 8, flexDirection: "row", gap: 12, marginTop: 8 },
-  infoBoxText: { flex: 1, color: "#193cb8", fontSize: 14 },
+  infoBoxText: { flex: 1, color: "#5E4710", fontSize: 14 },
   formFooter: {
     borderTopWidth: 1,
     borderTopColor: tw.gray100,

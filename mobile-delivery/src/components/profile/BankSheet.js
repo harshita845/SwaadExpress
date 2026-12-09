@@ -21,7 +21,7 @@ const FIELDS = [
   { label: "UPI ID", key: "upiId", icon: Smartphone, maxLength: 60 },
 ];
 
-const FOCUS_WITHIN = "rgba(255,105,0,0.5)"; // focus-within:border-orange-500/50 (not remapped)
+const FOCUS_WITHIN = "rgba(166,124,26,0.5)"; // focus-within:border-orange-500/50: orange-500 is gold #A67C1A (global.css)
 
 function BankField({ field, value, onChange }) {
   const [focused, setFocused] = useState(false);

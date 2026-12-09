@@ -1,9 +1,10 @@
 // Home.jsx "What's on your mind today?" (web L2282-2344): heading with View All, and the
-// round category slider ("All" first). Once stuck under the search row the web hides the
-// heading and gives the bar a frosted white background; Home renders that compact copy
-// in its sticky overlay (`stuck`).
+// round category slider ("All" first, as a gold grid tile; the active item gets a gold ring
+// and underline). Once stuck under the search row the web hides the heading and gives the
+// bar a frosted white background; Home renders that compact copy in its sticky overlay (`stuck`).
 import { router } from "expo-router";
-import { ArrowDownUp } from "lucide-react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import { ArrowDownUp, LayoutGrid } from "lucide-react-native";
 import { memo, useCallback, useEffect, useRef } from "react";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { useTheme } from "../../theme/ThemeContext";
@@ -11,7 +12,6 @@ import { tw } from "../../theme/tokens";
 import { AppImage, Text } from "../ui";
 import { Shine } from "./anim";
 
-const ALL_IMAGE = "https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=400&h=300&fit=crop";
 const ITEM_WIDTH = 76;
 const CIRCLE = 68;
 
@@ -21,7 +21,27 @@ const categoryPath = (category) =>
     : `/category/${category.slug || category.name.toLowerCase().replace(/\s+/g, "-")}`;
 
 const CategoryItem = memo(function CategoryItem({ category, index, active, onSelectCategory }) {
-  const { colors, isDark } = useTheme();
+  const { isDark } = useTheme();
+  const isAll = category.slug === "all";
+  const inner = (
+    <View
+      style={[
+        styles.circle,
+        { backgroundColor: isDark ? "#1a1a1a" : "#ffffff", borderColor: isDark ? "#0a0a0a" : "#FAF8F3" },
+      ]}
+    >
+      {isAll ? (
+        <View style={[styles.allTile, { backgroundColor: isDark ? "#2A2418" : "#F6EDCF" }]}>
+          <LayoutGrid size={24} color={isDark ? "#F3D27A" : "#8C6914"} strokeWidth={2.2} />
+        </View>
+      ) : (
+        <AppImage src={category.image} width={CIRCLE} style={StyleSheet.absoluteFill} />
+      )}
+      <View style={styles.glint} pointerEvents="none">
+        <Shine width={CIRCLE} duration={2000} repeatDelay={3000 + index * 500} alpha={0.4} skew={-20} />
+      </View>
+    </View>
+  );
   return (
     <Pressable
       onPress={() => {
@@ -30,27 +50,23 @@ const CategoryItem = memo(function CategoryItem({ category, index, active, onSel
       }}
       style={({ pressed }) => [styles.item, { transform: [{ scale: active ? 1.05 : pressed ? 0.95 : 1 }] }]}
     >
-      <View
-        style={[
-          styles.circle,
-          {
-            backgroundColor: isDark ? "#1a1a1a" : "#ffffff",
-            borderColor: active ? colors.primary : isDark ? tw.gray800 : tw.gray100,
-          },
-          active && { outlineColor: `${colors.primary}4D`, outlineWidth: 2, outlineStyle: "solid" },
-        ]}
-      >
-        <AppImage src={category.image} width={CIRCLE} style={StyleSheet.absoluteFill} />
-        <View style={styles.glint} pointerEvents="none">
-          <Shine width={CIRCLE} duration={2000} repeatDelay={3000 + index * 500} alpha={0.4} skew={-20} />
-        </View>
-      </View>
+      {active ? (
+        <LinearGradient colors={["#F3D27A", "#8C6914"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.ring, styles.ringActive]}>
+          {inner}
+        </LinearGradient>
+      ) : (
+        <View style={[styles.ring, styles.ringIdle]}>{inner}</View>
+      )}
       <Text
         numberOfLines={1}
-        style={[styles.label, { color: active ? colors.primary : isDark ? tw.gray100 : tw.gray900 }]}
+        style={[
+          styles.label,
+          { color: active ? (isDark ? "#E6C35C" : "#8C6914") : isDark ? tw.gray100 : tw.gray900 },
+        ]}
       >
         {category.name}
       </Text>
+      <View style={[styles.underline, { backgroundColor: active ? "#8C6914" : "transparent" }]} />
     </Pressable>
   );
 });
@@ -62,7 +78,7 @@ const CategoryItem = memo(function CategoryItem({ category, index, active, onSel
  */
 export function CategorySlider({ categories, selectedCategory, onSelectCategory, offsetRef, syncKey }) {
   const listRef = useRef(null);
-  const data = [{ id: "all", name: "All", slug: "all", image: ALL_IMAGE }, ...(categories || [])];
+  const data = [{ id: "all", name: "All", slug: "all" }, ...(categories || [])];
   const renderItem = useCallback(
     ({ item, index }) => (
       <CategoryItem
@@ -118,10 +134,15 @@ function CategoriesSection({ stuck = false, ...sliderProps }) {
     <View style={styles.section}>
       <View style={styles.headingRow}>
         <Text style={[styles.heading, { color: isDark ? "#ffffff" : tw.gray900 }]}>What&apos;s on your mind today?</Text>
-        <View style={[styles.line, { backgroundColor: isDark ? tw.gray800 : tw.gray100 }]} />
+        <LinearGradient
+          colors={["rgba(212,175,55,0.5)", "rgba(212,175,55,0)"]}
+          start={{ x: 0, y: 0.5 }}
+          end={{ x: 1, y: 0.5 }}
+          style={styles.line}
+        />
         <Pressable onPress={() => router.push("/under-250")} style={styles.viewAll} hitSlop={6}>
-          <Text style={[styles.viewAllText, { color: isDark ? tw.gray200 : tw.gray800 }]}>View All</Text>
-          <ArrowDownUp size={12} color={isDark ? tw.gray200 : tw.gray800} style={styles.rot90} />
+          <Text style={[styles.viewAllText, { color: isDark ? "#E6C35C" : "#8C6914" }]}>View All</Text>
+          <ArrowDownUp size={12} color={isDark ? "#E6C35C" : "#8C6914"} style={styles.rot90} />
         </Pressable>
       </View>
       <CategorySlider {...sliderProps} />
@@ -146,16 +167,14 @@ const styles = StyleSheet.create({
   viewAllText: { fontSize: 14, fontWeight: "700" },
   rot90: { transform: [{ rotate: "90deg" }] },
   slider: { flexGrow: 0 },
-  sliderContent: { paddingHorizontal: 16, paddingBottom: 8, paddingTop: 4, gap: 6 },
+  sliderContent: { paddingHorizontal: 16, paddingBottom: 8, gap: 6 },
   item: { width: ITEM_WIDTH, alignItems: "center", gap: 6 },
-  circle: {
-    width: CIRCLE,
-    height: CIRCLE,
-    borderRadius: CIRCLE / 2,
-    overflow: "hidden",
-    borderWidth: 2,
-    boxShadow: "0px 4px 6px -1px rgba(0,0,0,0.1), 0px 2px 4px -2px rgba(0,0,0,0.1)",
-  },
+  ring: { width: CIRCLE, height: CIRCLE, borderRadius: CIRCLE / 2, padding: 3 },
+  ringActive: { boxShadow: "0px 10px 22px -10px rgba(140,105,20,0.8)" },
+  ringIdle: { boxShadow: "0px 6px 16px -8px rgba(23,19,11,0.45)" },
+  circle: { flex: 1, borderRadius: CIRCLE / 2, overflow: "hidden", borderWidth: 2 },
+  allTile: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center" },
+  underline: { height: 3, width: 24, borderRadius: 9999 },
   glint: { ...StyleSheet.absoluteFill, overflow: "hidden", zIndex: 10 },
   label: { fontSize: 11, fontWeight: "800", textAlign: "center", lineHeight: 14, width: "100%", paddingHorizontal: 2 },
 });

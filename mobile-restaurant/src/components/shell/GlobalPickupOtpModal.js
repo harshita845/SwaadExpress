@@ -49,7 +49,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   emoji: { fontSize: 24, lineHeight: 32 },
-  kicker: { fontSize: 12, fontWeight: "900", color: "#f54900", letterSpacing: 1.2, marginBottom: 4, textAlign: "center" },
+  kicker: { fontSize: 12, fontWeight: "900", color: "#8C6914", letterSpacing: 1.2, marginBottom: 4, textAlign: "center" },
   lead: { fontSize: 13, color: tw.gray500, fontWeight: "500", marginBottom: 20, textAlign: "center" },
   otpBox: {
     width: "100%",

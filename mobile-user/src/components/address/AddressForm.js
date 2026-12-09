@@ -11,9 +11,10 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import MapView, { PROVIDER_GOOGLE } from "react-native-maps";
+import MapView from "react-native-maps";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { GOOGLE_MAPS_API_KEY } from "../../config";
+import { MAP_PROVIDER } from "../../lib/maps";
+import { useGoogleMapsApiKey } from "../../lib/publicConfig";
 import { useTheme } from "../../theme/ThemeContext";
 import { radius, shadow, tw } from "../../theme/tokens";
 import { Button, Input, Screen, Text } from "../ui";
@@ -45,6 +46,8 @@ export default function AddressForm({
   saving,
   onCancel,
 }) {
+  // Loaded from the backend's public config, as on the web.
+  const mapsKey = useGoogleMapsApiKey();
   const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -78,10 +81,10 @@ export default function AddressForm({
               opacity: scrollY.interpolate({ inputRange: [0, 300], outputRange: [1, 0.4], extrapolate: "clamp" }),
             }}
           >
-            {GOOGLE_MAPS_API_KEY ? (
+            {mapsKey ? (
               <MapView
                 ref={mapRef}
-                provider={PROVIDER_GOOGLE}
+                provider={MAP_PROVIDER}
                 style={StyleSheet.absoluteFill}
                 initialCamera={{
                   center: { latitude: initialPosition[0], longitude: initialPosition[1] },

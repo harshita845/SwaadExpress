@@ -191,7 +191,7 @@ function Spinner() {
   const outer = useLoop(1500, { linear: true });
   const inner = useLoop(1000, { linear: true });
   const { isDark } = useTheme();
-  const pink = isDark ? "#fb64b6" : "#f6339a";
+  const pink = isDark ? "#A8834A" : "#8A6634";
   return (
     <View style={styles.spinner}>
       <Animated.View
@@ -261,7 +261,7 @@ const styles = StyleSheet.create({
     boxShadow: "0px 25px 50px -12px rgba(0,0,0,0.25)",
   },
   iconRow: { alignItems: "center", marginBottom: 16 },
-  iconRing: { width: 80, height: 80, borderRadius: 40, backgroundColor: "#fce7f3", alignItems: "center", justifyContent: "center" },
+  iconRing: { width: 80, height: 80, borderRadius: 40, backgroundColor: "#EDE3D1", alignItems: "center", justifyContent: "center" },
   iconCircle: {
     width: 80,
     height: 80,

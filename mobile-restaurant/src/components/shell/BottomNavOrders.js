@@ -1,5 +1,5 @@
-// Port of components/restaurant/BottomNavOrders.jsx: the floating primary pill with Orders,
-// Inventory, Feedback and Explore. Used two ways:
+// Port of components/restaurant/BottomNavOrders.jsx: the floating white pill (border #ECE5D3,
+// gold-tinted active tab) with Orders, Inventory, Feedback and Explore. Used two ways:
 //   - OrdersTabBar: the custom tabBar of src/app/(app)/(tabs)/_layout.js (the four tab screens);
 //   - StackBottomNav: rendered by the shell over the other protected screens where the web shows
 //     the bar (every path except /orders/*, /hub-menu/item/*, /outlet-timings/*, /create-offers).
@@ -10,6 +10,7 @@ import { Animated, Easing, Keyboard, Pressable, StyleSheet, View } from "react-n
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRestaurantNotifications } from "../../context/RestaurantNotificationsContext";
 import { useTheme } from "../../theme/ThemeContext";
+import { tw } from "../../theme/tokens";
 import Text from "../ui/Text";
 import { activeTabFor, BOTTOM_NAV_SPACE, ORDERS_TABS, showBottomNavFor, TAB_ROUTES } from "./layoutConfig";
 import { openShellRoute } from "./navigate";
@@ -64,7 +65,7 @@ function PingDot() {
   );
 }
 
-function TabButton({ tab, active, showDot, onPress }) {
+function TabButton({ tab, active, showDot, onPress, activeColor }) {
   const Icon = tab.icon;
   const [press] = useState(() => new Animated.Value(1));
   const [wiggle] = useState(() => new Animated.Value(active ? 1 : 0));
@@ -81,7 +82,8 @@ function TabButton({ tab, active, showDot, onPress }) {
   }, [active, wiggle]);
   const scale = wiggle.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 1.2, 1] });
   const rotate = wiggle.interpolate({ inputRange: [0, 0.33, 0.66, 1], outputRange: ["0deg", "-10deg", "10deg", "0deg"] });
-  const color = active ? "#ffffff" : "rgba(255,255,255,0.7)";
+  // text-[#8C6914] (-> --rt-primary) when active, text-slate-500 otherwise.
+  const color = active ? activeColor : tw.slate500;
   return (
     <Pressable
       onPress={onPress}
@@ -133,12 +135,7 @@ export function BottomNavOrdersBar({ activeId, onTabPress, bottomInset = 0 }) {
 
   return (
     <View pointerEvents="box-none" style={[styles.host, { paddingBottom: Math.max(6.4, bottomInset) }]}>
-      <View
-        style={[
-          styles.pill,
-          { backgroundColor: colors.primary, boxShadow: `0px 25px 50px -12px ${colors.primary}59` },
-        ]}
-      >
+      <View style={styles.pill}>
         <View style={styles.row} onLayout={(e) => setRowWidth(e.nativeEvent.layout.width)}>
           {tabWidth ? (
             <Animated.View
@@ -166,6 +163,7 @@ export function BottomNavOrdersBar({ activeId, onTabPress, bottomInset = 0 }) {
               active={tab.id === activeId}
               showDot={(tab.id === "orders" && Boolean(newOrder)) || (tab.id === "feedback" && unreadCount > 0)}
               onPress={() => onTabPress(tab)}
+              activeColor={colors.primary}
             />
           ))}
         </View>
@@ -213,6 +211,10 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingLeft: 12,
     paddingRight: 8,
+    backgroundColor: "#ffffff",
+    borderWidth: 1,
+    borderColor: "#ECE5D3",
+    boxShadow: "0px 14px 36px -16px rgba(23,19,11,0.35)",
   },
   row: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-around", gap: 4 },
   highlight: {
@@ -221,8 +223,7 @@ const styles = StyleSheet.create({
     top: 0,
     bottom: 0,
     borderRadius: 9999,
-    backgroundColor: "rgba(255,255,255,0.25)",
-    boxShadow: "0px 0px 15px rgba(255,255,255,0.2)",
+    backgroundColor: "#F6EDCF",
   },
   tabPressable: { flex: 1, minWidth: 0 },
   tab: {

@@ -23,7 +23,7 @@ import Screen from "../../components/ui/Screen";
 import Text from "../../components/ui/Text";
 import { toast } from "../../components/ui/Toast";
 import { useDelivery } from "../../context/DeliveryContext";
-import { tw } from "../../theme/tokens";
+import { brand, tw } from "../../theme/tokens";
 
 const EMPTY_NUMBERS = { medicalEmergency: "", accidentHelpline: "", contactPolice: "", insurance: "", teamLeader: "" };
 
@@ -131,7 +131,10 @@ export default function FeedScreen() {
       <View style={styles.body}>
         {isOnline ? (
           <>
-            <LiveMap mapRef={mapRef} onMapClick={handleMapClick} onPolylineReceived={setActivePolyline} zoom={zoom} />
+            {/* Web: the map sits in `absolute inset-0 top-[-120px]`, under the header. */}
+            <View style={styles.mapLayer}>
+              <LiveMap mapRef={mapRef} onMapClick={handleMapClick} onPolylineReceived={setActivePolyline} zoom={zoom} />
+            </View>
 
             {locationError ? (
               <View style={styles.locError}>
@@ -200,6 +203,7 @@ export default function FeedScreen() {
 
 const styles = StyleSheet.create({
   body: { ...StyleSheet.absoluteFill },
+  mapLayer: { position: "absolute", left: 0, right: 0, top: -120, bottom: 0 },
   locError: {
     position: "absolute",
     top: 180,
@@ -221,9 +225,9 @@ const styles = StyleSheet.create({
     backgroundColor: "#ffffff",
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: tw.gray200,
+    borderColor: brand.dvBorder, // rounded-2xl theme rule (over border-gray-200 + shadow-2xl)
     overflow: "hidden",
-    boxShadow: "0px 25px 50px -12px rgba(0,0,0,0.25)",
+    ...brand.cardShadow,
   },
   zoomBtn: { padding: 12 },
   zoomDivider: { borderBottomWidth: 1, borderBottomColor: tw.gray100 },

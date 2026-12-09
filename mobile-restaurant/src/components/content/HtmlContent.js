@@ -1,6 +1,8 @@
-// CMS HTML (dangerouslySetInnerHTML) rendered natively, styled like the restaurant legal pages'
-// Tailwind `prose prose-sm max-w-none text-sm text-gray-700 leading-relaxed` block. Light only.
-// Copied from mobile-user/src/components/support/HtmlContent.js.
+// CMS HTML (dangerouslySetInnerHTML) rendered natively, as the restaurant legal pages show it.
+// The web wraps it in `prose prose-sm max-w-none text-sm text-gray-700 leading-relaxed`, but the
+// Tailwind typography plugin is not installed there, so `prose` adds nothing and the HTML renders
+// with Tailwind's preflight reset: headings at the body size and weight, no margins on p/h*/ul,
+// lists without markers or indent, links like the surrounding text. Light only.
 import { memo, useMemo } from "react";
 import { Linking, Platform } from "react-native";
 import RenderHtml, { defaultSystemFonts } from "react-native-render-html";
@@ -39,43 +41,36 @@ function onLinkPress(href) {
   openLink(href);
 }
 
-const heading = (size, lineHeight, marginTop, marginBottom, weight) => ({
-  fontSize: size,
-  lineHeight,
-  marginTop,
-  marginBottom,
-  color: tw.gray900,
-  fontFamily: fontFamilyByWeight[weight],
-  fontWeight: "normal",
-});
-
-// prose-sm scale: 14px body / 1.714 line height.
-const BASE_STYLE = { fontSize: 14, lineHeight: 23, color: tw.gray700, fontFamily: fontFamilyByWeight["400"] };
+// text-sm (14px) with leading-relaxed (1.625).
+const BASE_STYLE = { fontSize: 14, lineHeight: 22.75, color: tw.gray700, fontFamily: fontFamilyByWeight["400"] };
+const RESET = { marginTop: 0, marginBottom: 0 };
+// h1-h6 { font-size: inherit; font-weight: inherit; margin: 0 }
+const HEADING = { ...RESET, fontSize: 14, lineHeight: 22.75, fontFamily: fontFamilyByWeight["400"], fontWeight: "normal" };
+// b, strong { font-weight: bolder }
+const BOLD = { fontFamily: fontFamilyByWeight["700"], fontWeight: "normal" };
+const LIST = { ...RESET, paddingLeft: 0, listStyleType: "none" };
 const TAGS_STYLES = {
-  p: { marginTop: 16, marginBottom: 16 },
-  h1: heading(30, 34, 0, 24, "800"),
-  h2: heading(20, 28, 32, 16, "700"),
-  h3: heading(18, 28, 28, 8, "600"),
-  h4: heading(14, 20, 20, 8, "600"),
-  h5: heading(14, 20, 20, 8, "600"),
-  h6: heading(14, 20, 20, 8, "600"),
-  strong: { color: tw.gray900, fontFamily: fontFamilyByWeight["600"], fontWeight: "normal" },
-  b: { color: tw.gray900, fontFamily: fontFamilyByWeight["600"], fontWeight: "normal" },
-  a: { color: tw.gray900, textDecorationLine: "underline", fontFamily: fontFamilyByWeight["500"] },
-  ul: { marginTop: 16, marginBottom: 16, paddingLeft: 22 },
-  ol: { marginTop: 16, marginBottom: 16, paddingLeft: 22 },
-  li: { marginTop: 4, marginBottom: 4 },
-  blockquote: {
-    borderLeftWidth: 4,
-    borderLeftColor: tw.gray200,
-    paddingLeft: 16,
-    marginTop: 22,
-    marginBottom: 22,
-    fontStyle: "italic",
-    color: tw.gray900,
-  },
-  hr: { marginTop: 40, marginBottom: 40, height: 1, backgroundColor: tw.gray200 },
-  img: { marginTop: 24, marginBottom: 24 },
+  p: RESET,
+  h1: HEADING,
+  h2: HEADING,
+  h3: HEADING,
+  h4: HEADING,
+  h5: HEADING,
+  h6: HEADING,
+  strong: BOLD,
+  b: BOLD,
+  // a { color: inherit; text-decoration: inherit }
+  a: { color: tw.gray700, textDecorationLine: "none" },
+  ul: LIST,
+  ol: LIST,
+  li: RESET,
+  blockquote: { ...RESET, marginLeft: 0, marginRight: 0 },
+  // hr { height: 0; border-top-width: 1px } with the global border colour (--border)
+  hr: { ...RESET, height: 1, backgroundColor: "#ECE5D3" },
+  img: RESET,
+  // No italic Poppins face on the web and font-synthesis: none, so emphasis stays upright.
+  em: { fontStyle: "normal" },
+  i: { fontStyle: "normal" },
 };
 
 function HtmlContent({ html, width }) {

@@ -128,7 +128,7 @@ export function OrderDetailsDialog({ visible, order, onClose }) {
             style={[
               styles.statusPill,
               cancelled
-                ? { backgroundColor: isDark ? "rgba(76,5,25,0.4)" : "#fff1f2", borderColor: isDark ? "rgba(159,18,57,0.4)" : "#ffccd3" }
+                ? { backgroundColor: isDark ? "rgba(76,5,25,0.4)" : "#FBF7EB", borderColor: isDark ? "rgba(159,18,57,0.4)" : "#EEDBA0" }
                 : { backgroundColor: isDark ? "rgba(2,44,34,0.4)" : "#ecfdf5", borderColor: isDark ? "rgba(6,95,70,0.4)" : "#a4f4cf" },
             ]}
           >
@@ -138,7 +138,7 @@ export function OrderDetailsDialog({ visible, order, onClose }) {
                 fontWeight: "700",
                 letterSpacing: 0.5,
                 textTransform: "uppercase",
-                color: cancelled ? (isDark ? "#ff637e" : "#c70036") : isDark ? "#00d492" : "#007a55",
+                color: cancelled ? (isDark ? "#D4AF37" : "#7A5C12") : isDark ? "#00d492" : "#007a55",
               }}
             >
               {order?.status?.replace(/_/g, " ") || "CREATED"}
@@ -164,7 +164,7 @@ export function OrderDetailsDialog({ visible, order, onClose }) {
           <Text style={styles.sectionLabel}>ORDER ITEMS ({totalQty})</Text>
           {order?.items?.map((item, index) => {
             const isVeg = item?.isVeg !== false && item?.foodType !== "non-veg" && item?.foodType !== "non_veg";
-            const vegColor = isVeg ? "#009966" : "#ec003f";
+            const vegColor = isVeg ? "#009966" : "#8C6914";
             return (
               <View
                 key={index}
@@ -335,8 +335,8 @@ export function TrackingRatingDialog({
           <View style={{ gap: 12 }}>
             <View style={styles.rateHead}>
               <Text style={q}>How was the food?</Text>
-              <View style={[styles.tag, { backgroundColor: isDark ? "rgba(67,20,7,0.3)" : "#fff7ed" }]}>
-                <Text style={{ fontSize: 12, fontWeight: "500", color: isDark ? "#ff8904" : "#f54900" }}>Restaurant</Text>
+              <View style={[styles.tag, { backgroundColor: isDark ? "rgba(67,20,7,0.3)" : "#FBF7EB" }]}>
+                <Text style={{ fontSize: 12, fontWeight: "500", color: isDark ? "#D4AF37" : "#8C6914" }}>Restaurant</Text>
               </View>
             </View>
             <StarPicker value={restaurantRating} onChange={onRestaurantRating} prefix="res" isDark={isDark} />
@@ -354,7 +354,7 @@ export function TrackingRatingDialog({
               <View style={styles.rateHead}>
                 <Text style={q}>How was the delivery?</Text>
                 <View style={[styles.tag, { backgroundColor: isDark ? "rgba(23,37,84,0.3)" : "#FBF7EB" }]}>
-                  <Text style={{ fontSize: 12, fontWeight: "500", color: isDark ? "#51a2ff" : "#8C6914" }}>Delivery</Text>
+                  <Text style={{ fontSize: 12, fontWeight: "500", color: isDark ? "#D4AF37" : "#8C6914" }}>Delivery</Text>
                 </View>
               </View>
               <StarPicker value={deliveryRating} onChange={onDeliveryRating} prefix="del" isDark={isDark} />

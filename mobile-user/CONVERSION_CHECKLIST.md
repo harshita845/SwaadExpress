@@ -22,14 +22,14 @@ Related documents:
 | Backend | `Backend/` (Express, MongoDB; `server.js` plus a separate `socket-server.js`) | Repo |
 | Flutter wrapper | **None exists** for CityFood, so app identity comes from the web app | Confirmed by the user. The wrappers in `~/Public/projects/dima-hasao/flutter/` belong to another product and were not used. |
 | App name | CityFood | Web title, `manifest.json`, branding |
-| Android package | `com.cityfood.user` | Chosen by the user (there is no wrapper `applicationId`) |
+| Android package | `in.swaadexpres.user` | Chosen by the user (there is no wrapper `applicationId`) |
 | Version | 1.0.0 (versionCode 1) | Fresh start; there is no `pubspec.yaml` |
 | Icon and splash | `Frontend/src/assets/logo.png` (640×640) on white | The web manifest uses the logo on `#ffffff` |
 | API base URL | `https://cityfood.co.in/api/v1` | Given by the user; `/health` returns UP. Set as `EXPO_PUBLIC_API_BASE_URL` in `mobile-user/.env`. |
 | Socket URL | `https://cityfood.co.in` (path `/socket.io`) | Web `socketOrigin.js` uses the API origin on HTTPS. The live handshake works. |
 | Google Maps key | Copied from `Frontend/.env` (`VITE_GOOGLE_MAPS_API_KEY`) into `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY` | `Frontend/.env` |
 | Razorpay | Key comes from the server with each order. Production returned a **test** key (`rzp_test_`). | Live wallet top-up order response |
-| Firebase / FCM | `mobile-user/google-services.json` (project `cityfood-69559`; includes `com.cityfood.user`, plus the restaurant and delivery apps) | Provided by the user on 2026-10-19. Same project as the backend's service account. |
+| Firebase / FCM | `mobile-user/google-services.json` from the SwaadExpress Firebase project (`swaadexpress-dd14d`) with an Android app for `in.swaadexpres.user` | The old `cityfood-69559` file was removed on 2026-12-08. Until the SwaadExpress file is added, the app builds without push (see `app.config.js`). |
 | Runtime theme | `GET /app-config/user_app`: primary `#B80B3D`, secondary `#66001D`, font Poppins | Live API, `themeSettings.js` |
 | Test login | Phone **9755633147**, OTP **123456** | `Backend/src/core/otp/otp.service.js:106`. Verified on the emulator. |
 | Expo account | **Not logged in** | `npx eas-cli whoami` |
@@ -283,7 +283,7 @@ Between 12:20 and 13:15 on 2026-10-19, all 3 orders of the test account (includi
 
 | Property | Value |
 |---|---|
-| Package / version | `com.cityfood.user`, 1.0.0 (versionCode 1) |
+| Package / version | `in.swaadexpres.user`, 1.0.0 (versionCode 1) |
 | CPU architecture | `arm64-v8a` (all phones from roughly the last 7 years) |
 | Size | 60 MB (R8 minification off, see below) |
 | JS bundle | Embedded, so no Metro server is needed |

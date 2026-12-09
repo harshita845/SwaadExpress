@@ -3,7 +3,8 @@ import { IndianRupee } from "lucide-react-native";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { createWalletTopupOrder } from "../../api";
-import { payForWalletTopup } from "../../lib/razorpay";
+import { RAZORPAY_UNAVAILABLE_MESSAGE, isRazorpayAvailable, payForWalletTopup } from "../../lib/razorpay";
+import { RazorpayWebCheckoutHost } from "../payment/RazorpayWebCheckout";
 import AccountDialog from "./AccountDialog";
 import { Button, Text, toast } from "../ui";
 import { useTheme } from "../../theme/ThemeContext";
@@ -33,6 +34,10 @@ export default function AddMoneyModal({ open, onOpenChange, onSuccess }) {
     }
     if (amountNum > 50000) {
       toast.error("Maximum amount is ₹50,000");
+      return;
+    }
+    if (!isRazorpayAvailable()) {
+      toast.error(RAZORPAY_UNAVAILABLE_MESSAGE);
       return;
     }
     try {
@@ -163,6 +168,9 @@ export default function AddMoneyModal({ open, onOpenChange, onSuccess }) {
           </Pressable>
         </View>
       </View>
+      {/* The WebView checkout (Expo Go) opens on top of this dialog: iOS can't present it from
+          the root while the dialog is up. */}
+      <RazorpayWebCheckoutHost />
     </AccountDialog>
   );
 }

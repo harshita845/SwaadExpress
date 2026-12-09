@@ -1,7 +1,7 @@
 // "Payment Method" bottom sheet: Online (Razorpay), Quick Wallet, Cash on Delivery (Cart.jsx).
 import { Banknote, Check, Wallet, X, Zap } from "lucide-react-native";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { BottomSheet, Text } from "../ui";
+import { BottomSheet, GrayscaleLayer, Text, grayscaleFilter } from "../ui";
 import { radius, shadow, tw } from "../../theme/tokens";
 import { RUPEE } from "../../screens/cart/cartUtils";
 import { useCartPalette } from "./palette";
@@ -24,7 +24,7 @@ export default function PaymentSheet({ visible, onClose, selected, onSelect, wal
       description: "Pay from your wallet",
       Icon: Wallet,
       bg: p.isDark ? "rgba(30,58,138,0.4)" : tw.blue50,
-      fg: p.isDark ? "#51a2ff" : tw.blue600,
+      fg: p.isDark ? "#D4AF37" : tw.blue600,
       subInfo: `Bal: ${RUPEE}${walletBalance.toFixed(0)}`,
       disabled: walletBalance < total,
       disabledText: "Low Balance",
@@ -35,7 +35,7 @@ export default function PaymentSheet({ visible, onClose, selected, onSelect, wal
       description: "Pay when order arrives",
       Icon: Banknote,
       bg: p.isDark ? "rgba(124,45,18,0.4)" : tw.orange50,
-      fg: p.isDark ? "#ff8904" : p.colors.foreground,
+      fg: p.isDark ? "#D4AF37" : p.colors.foreground,
       hidden: isCodHidden,
     },
   ].filter((o) => !o.hidden);
@@ -75,7 +75,9 @@ export default function PaymentSheet({ visible, onClose, selected, onSelect, wal
                         backgroundColor: p.isDark ? "#222222" : "#ffffff",
                         ...shadow.sm,
                       },
+                  // Web: opacity-40 grayscale-[0.8]
                   o.disabled && { opacity: 0.4 },
+                  o.disabled && grayscaleFilter(0.8),
                   pressed && !o.disabled && { transform: [{ scale: 0.98 }] },
                 ]}
               >
@@ -108,7 +110,7 @@ export default function PaymentSheet({ visible, onClose, selected, onSelect, wal
                           <View
                             style={[
                               styles.dot,
-                              { backgroundColor: active ? "rgba(255,255,255,0.4)" : p.isDark ? "#ca3500" : "#ffb86a" },
+                              { backgroundColor: active ? "rgba(255,255,255,0.4)" : p.isDark ? "#7A5C12" : "#E6C35C" },
                             ]}
                           />
                           <Text style={[styles.subInfo, { color: active ? "#ffffff" : p.isDark ? tw.green500 : tw.green600 }]}>
@@ -128,6 +130,7 @@ export default function PaymentSheet({ visible, onClose, selected, onSelect, wal
                 >
                   {active ? <Check size={14} strokeWidth={4} color={p.primary} /> : null}
                 </View>
+                {o.disabled ? <GrayscaleLayer amount={0.8} color={p.isDark ? "#222222" : "#ffffff"} radius={radius["2xl"]} /> : null}
               </Pressable>
             );
           })}

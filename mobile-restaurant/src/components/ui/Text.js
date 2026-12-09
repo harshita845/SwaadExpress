@@ -8,6 +8,18 @@ import { fontFamilyByWeight, fontSize } from "../../theme/tokens";
 // to the system font (Tailwind's ui-sans-serif = Roboto on Android) and public
 // support uses Inter.
 const FontScopeContext = createContext("poppins");
+// True inside a Text: nested spans inherit the paragraph's line height instead of getting their own.
+const InsideTextContext = createContext(false);
+
+// Tailwind v4 line heights of the standard text-* sizes (text-xs 16, text-sm 20, text-base 24,
+// text-lg/xl 28, text-2xl 32, text-3xl 36, text-4xl 40, text-5xl+ 1). Arbitrary sizes such as
+// text-[11px] inherit the page's line-height: 1.5. Used when a style gives no lineHeight, so text
+// takes the same vertical space as on the web (RN's natural Poppins line height is taller).
+const TW_LINE_HEIGHT = { 12: 16, 14: 20, 16: 24, 18: 28, 20: 28, 24: 32, 30: 36, 36: 40, 48: 48, 60: 60, 72: 72 };
+export function defaultLineHeight(size) {
+  const n = Number(size) || 14;
+  return TW_LINE_HEIGHT[n] ?? Math.round(n * 1.5);
+}
 
 const INTER_BY_WEIGHT = {
   "400": "Inter_400Regular",
@@ -36,6 +48,7 @@ export function useScopedFont(weight = "400") {
 export default function Text({ style, children, ...props }) {
   const { colors } = useTheme();
   const scope = useContext(FontScopeContext);
+  const nested = useContext(InsideTextContext);
   const flat = StyleSheet.flatten(style) || {};
   const weight = String(flat.fontWeight || "400");
   let font;
@@ -46,11 +59,16 @@ export default function Text({ style, children, ...props }) {
   } else if (scope === "inter") {
     font = { fontFamily: INTER_BY_WEIGHT[weight] || INTER_BY_WEIGHT["400"], fontWeight: undefined };
   } else {
-    font = { fontFamily: fontFamilyByWeight[weight] || fontFamilyByWeight["400"], fontWeight: undefined };
+    // Web Poppins has no italic face and global.css sets font-synthesis: none, so `italic` text
+    // renders upright there.
+    font = { fontFamily: fontFamilyByWeight[weight] || fontFamilyByWeight["400"], fontWeight: undefined, fontStyle: "normal" };
   }
+  const base = nested
+    ? { color: colors.text, fontSize: fontSize.sm }
+    : { color: colors.text, fontSize: fontSize.sm, lineHeight: defaultLineHeight(flat.fontSize ?? fontSize.sm) };
   return (
-    <RNText {...props} style={[{ color: colors.text, fontSize: fontSize.sm }, flat, font]}>
-      {children}
+    <RNText {...props} style={[base, flat, font]}>
+      {nested ? children : <InsideTextContext.Provider value>{children}</InsideTextContext.Provider>}
     </RNText>
   );
 }

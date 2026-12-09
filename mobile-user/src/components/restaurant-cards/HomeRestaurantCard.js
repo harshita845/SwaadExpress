@@ -12,6 +12,7 @@ import { useCart } from "../../context/CartContext";
 import { buildCartLineId, normalizeFoodVariants } from "../../screens/restaurant/lib";
 import { useTheme } from "../../theme/ThemeContext";
 import AppImage from "../ui/AppImage";
+import { GrayscaleLayer, grayscaleFilter } from "../ui/primitives";
 import { Dialog } from "../ui/Sheet";
 import Text from "../ui/Text";
 import { toast } from "../ui/Toast";
@@ -407,6 +408,7 @@ function HomeRestaurantCard({ restaurant, index = 0, isOutOfService = false, isF
               borderColor: isDark ? "#1e2939" : "rgba(229,231,235,0.8)",
             },
             grey && styles.grey,
+            grey && grayscaleFilter(),
           ]}
         >
           <View style={styles.info}>
@@ -512,6 +514,8 @@ function HomeRestaurantCard({ restaurant, index = 0, isOutOfService = false, isF
               />
             </View>
           )}
+          {/* Closed / out of service: the web's "grayscale opacity-75". */}
+          {grey ? <GrayscaleLayer color={isDark ? "#1a1a1a" : "#ffffff"} /> : null}
         </Pressable>
       </RestaurantCarouselStateProvider>
       <VariantPicker
@@ -532,7 +536,7 @@ export default memo(HomeRestaurantCard);
 
 const styles = StyleSheet.create({
   card: { borderRadius: 24, borderWidth: 1, overflow: "hidden", boxShadow: "0px 1px 2px rgba(0,0,0,0.05)" },
-  grey: { filter: [{ grayscale: 1 }], opacity: 0.75 },
+  grey: { opacity: 0.75 },
   info: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 12, paddingHorizontal: 16, paddingTop: 16 },
   infoText: { flex: 1, minWidth: 0 },
   headline: { marginBottom: 2, fontSize: 13, fontWeight: "800", letterSpacing: 0.325 },

@@ -1,19 +1,29 @@
-// Shared placement helpers for the floating shell pieces (cart pill, active-order card).
+// Shared placement helpers for the floating shell pieces (bottom nav, cart pill, active-order card).
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-// Height of the web bottom nav at phone width with no safe-area inset:
-// row 67px (py-1.5 + 55px tab) + 1px border + 10px min bottom padding.
-export const WEB_BOTTOM_NAV_HEIGHT = 78;
+// The web bottom nav floats over the page: a 68px pill with max(safe-area, 12px) below it.
+export const BOTTOM_NAV_PILL_HEIGHT = 68;
+export const WEB_BOTTOM_NAV_HEIGHT = BOTTOM_NAV_PILL_HEIGHT + 12;
+
+/**
+ * Distance from the screen bottom to the top of the floating bottom nav. Tab screens add it
+ * to the bottom padding of their scroll content so the last item can scroll above the nav.
+ */
+export function useBottomNavSpace() {
+  const insets = useSafeAreaInsets();
+  return BOTTOM_NAV_PILL_HEIGHT + Math.max(insets.bottom, 12);
+}
 
 /**
  * Converts a web `fixed bottom-[N px]` offset into a `bottom` for an absolutely positioned
- * view inside a screen. Tab screens end at the top of the native tab bar, so the bar
- * height is subtracted there (never below 0, so the view stays above the bar). Other
- * screens extend under the system navigation bar, so its inset is added.
+ * view inside a screen. Screens extend under the system navigation bar, so its inset is
+ * added. On tab screens the view keeps the web's offset relative to the nav and never
+ * goes below the nav's top edge.
  */
 export function useFloatingBottom(webBottom, hasBottomNav) {
   const insets = useSafeAreaInsets();
-  if (hasBottomNav) return Math.max(0, webBottom - WEB_BOTTOM_NAV_HEIGHT);
+  const navSpace = useBottomNavSpace();
+  if (hasBottomNav) return navSpace + Math.max(0, webBottom - WEB_BOTTOM_NAV_HEIGHT);
   return webBottom + insets.bottom;
 }
 

@@ -142,7 +142,8 @@ export default function WelcomeScreen() {
 const styles = StyleSheet.create({
   carousel: { flex: 1, overflow: "hidden", backgroundColor: "#000000" },
   textOverlay: { position: "absolute", left: 0, right: 0, bottom: 0, padding: 24, paddingBottom: 64 },
-  brandWrap: { marginBottom: 12 },
+  // mb-3 on the wrapper collapses with the rule's mb-3 on the web: one 12px gap, not 24.
+  brandWrap: { marginBottom: 0 },
   brand: {
     fontSize: 30,
     lineHeight: 36,

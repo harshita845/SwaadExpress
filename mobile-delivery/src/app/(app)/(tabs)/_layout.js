@@ -18,7 +18,10 @@ export default function HomeShellLayout() {
         <Tabs.Screen name="pocket" />
         <Tabs.Screen name="orders" />
         <Tabs.Screen name="profile" />
-        <Tabs.Screen name="history" options={{ href: null }} />
+        {/* History has no nav item, but it must stay a declared (not hidden) tab: Expo Router 58 turns
+            `href: null` into a hidden tab and redirects any visit to it back to the first tab.
+            DeliveryTabBar only draws NAV_ITEMS, so History still gets no button. */}
+        <Tabs.Screen name="history" />
       </Tabs>
       <ShellOverlays />
     </View>

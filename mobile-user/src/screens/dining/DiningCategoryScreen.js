@@ -127,21 +127,21 @@ function CategoryRestaurantCard({ restaurant, category, favorite, onToggleFavori
               styles.statusPill,
               open
                 ? { backgroundColor: isDark ? "rgba(2,44,34,0.4)" : "#ecfdf5" }
-                : { backgroundColor: isDark ? "rgba(76,5,25,0.4)" : "#fff1f2" },
+                : { backgroundColor: isDark ? "rgba(76,5,25,0.4)" : "#FBF7EB" },
             ]}
           >
-            <Clock size={14} color={open ? (isDark ? "#5ee9b5" : "#007a55") : isDark ? "#ffa1ad" : "#c70036"} />
+            <Clock size={14} color={open ? (isDark ? "#5ee9b5" : "#007a55") : isDark ? "#E6C35C" : "#7A5C12"} />
             <Text
               style={[
                 styles.pillText,
-                { color: open ? (isDark ? "#5ee9b5" : "#007a55") : isDark ? "#ffa1ad" : "#c70036" },
+                { color: open ? (isDark ? "#5ee9b5" : "#007a55") : isDark ? "#E6C35C" : "#7A5C12" },
               ]}
             >
               {open ? "Open now" : "Closed now"}
             </Text>
           </View>
           <View style={[styles.timingPill, { backgroundColor: isDark ? "#2a1d12" : "#fff4e7" }]}>
-            <Text style={[styles.pillText, { color: isDark ? "#ffb86a" : "#a25b1f" }]}>
+            <Text style={[styles.pillText, { color: isDark ? "#E6C35C" : "#a25b1f" }]}>
               {formatTimingLabel(restaurant.availability)}
             </Text>
           </View>
@@ -241,7 +241,7 @@ export default function DiningCategoryScreen() {
         end={{ x: 1, y: 1 }}
         style={StyleSheet.absoluteFill}
       />
-      <Text style={[styles.heroEyebrow, { color: isDark ? "#ffb86a" : "#c07a3a" }]}>DINING CATEGORY</Text>
+      <Text style={[styles.heroEyebrow, { color: isDark ? "#E6C35C" : "#c07a3a" }]}>DINING CATEGORY</Text>
       <Text style={[styles.heroTitle, { color: isDark ? "#ffffff" : "#23180f" }]}>{heading}</Text>
       <Text style={[styles.heroBody, { color: isDark ? tw.gray300 : "#6b5641" }]}>
         Explore all restaurants linked to this dining category, check their timings, preview the menu, and jump

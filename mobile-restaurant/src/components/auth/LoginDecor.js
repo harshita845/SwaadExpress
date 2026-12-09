@@ -23,14 +23,14 @@ export function BotanicalLeaf({ size = 32, rotate = 0, opacity = 0.9 }) {
   );
 }
 
-// w-16 h-16 rounded-full bg-radial from-[#FF3B30] to-[#5E4710], border-2 #FF6B6B/40, with seeds.
+// w-16 h-16 rounded-full bg-radial from-[#D4AF37] to-[#5E4710], border-2 #E6C35C/40, with seeds.
 export function TomatoBadge() {
   return (
     <View style={styles.tomato}>
       <Svg width={64} height={64} style={StyleSheet.absoluteFill}>
         <Defs>
           <RadialGradient id="tomatoGrad" cx="50%" cy="50%" r="50%">
-            <Stop offset="0%" stopColor="#FF3B30" />
+            <Stop offset="0%" stopColor="#D4AF37" />
             <Stop offset="100%" stopColor="#5E4710" />
           </RadialGradient>
         </Defs>
@@ -62,7 +62,7 @@ const styles = StyleSheet.create({
     borderRadius: 32,
     overflow: "hidden",
     borderWidth: 2,
-    borderColor: "rgba(255,107,107,0.4)",
+    borderColor: "rgba(230,195,92,0.4)",
     alignItems: "center",
     justifyContent: "center",
     opacity: 0.9,
@@ -76,5 +76,5 @@ const styles = StyleSheet.create({
     borderColor: "rgba(255,240,133,0.4)",
   },
   seed: { position: "absolute", width: 6, height: 6, borderRadius: 3, backgroundColor: "rgba(255,240,133,0.8)" },
-  seedCenter: { width: 8, height: 8, borderRadius: 4, top: 19, left: 19, backgroundColor: "rgba(254,252,232,0.6)" },
+  seedCenter: { width: 8, height: 8, borderRadius: 4, top: 19, left: 19, backgroundColor: "rgba(254,249,194,0.6)" },
 });

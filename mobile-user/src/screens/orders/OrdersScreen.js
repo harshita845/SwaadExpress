@@ -6,6 +6,7 @@ import { ActivityIndicator, AppState, FlatList, Pressable, StyleSheet, TextInput
 import { getOrders, submitOrderRatings } from "../../api";
 import OrderListCard from "../../components/orders/OrderListCard";
 import OrdersRatingModal from "../../components/orders/OrdersRatingModal";
+import { useBottomNavSpace } from "../../components/shell/floating";
 import ShareRestaurantModal, { systemShare } from "../../components/orders/ShareRestaurantModal";
 import { extractOrderList, isToday, transformListOrder } from "../../components/orders/orderUtils";
 import { inputFont, Screen, Text, toast } from "../../components/ui";
@@ -49,6 +50,7 @@ function isDeliveredForRating(order) {
 
 function OrdersScreen() {
   const { colors, isDark } = useTheme();
+  const navSpace = useBottomNavSpace();
   const { replaceCart } = useCart();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -427,7 +429,7 @@ Order again from this restaurant in the ${companyName} app.`;
         renderItem={renderItem}
         stickyHeaderIndices={[1]}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingBottom: 16 }}
+        contentContainerStyle={{ paddingBottom: 16 + navSpace }}
         ListFooterComponent={
           <View style={styles.brandWrap}>
             <Text style={[styles.brand, { color: isDark ? "#1e2939" : "#e5e7eb" }]}>SWAADEXPRESS</Text>

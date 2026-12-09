@@ -13,8 +13,9 @@ export const p = {
   amber800: "#973c08",
   amber900: "#7b3306",
   amber950: "#461901",
-  orange400: "#ff8904",
-  orange700: "#ca3500",
+  // orange/blue/purple follow the web global.css re-skin (gold / bronze scales).
+  orange400: "#D4AF37",
+  orange700: "#7A5C12",
   green50: "#f0fdf4",
   green100: "#dcfce7",
   green400: "#05df72",
@@ -29,15 +30,15 @@ export const p = {
   emerald800: "#006045",
   emerald900: "#004f3b",
   blue50: "#FBF7EB",
-  blue300: "#8ec5ff",
-  blue400: "#51a2ff",
-  blue500: "#2b7fff",
+  blue300: "#E6C35C",
+  blue400: "#D4AF37",
+  blue500: "#A67C1A",
   blue600: "#8C6914",
   red50: "#fef2f2",
   red200: "#ffc9c9",
   red500: "#fb2c36",
   red600: "#e7000b",
-  purple600: "#9810fa",
+  purple600: "#6F5128",
 };
 
 // rgba() from a #rrggbb colour (Tailwind "/NN" opacity modifiers).

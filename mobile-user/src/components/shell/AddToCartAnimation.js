@@ -235,7 +235,7 @@ const styles = StyleSheet.create({
   thumbLetter: { fontSize: 12, fontWeight: "600", color: "#a1a1a1" },
   pillWrap: { position: "absolute", left: 0, right: 0, alignItems: "center", paddingHorizontal: 16, zIndex: 9999 },
   pill: {
-    backgroundColor: "#ff6900",
+    backgroundColor: "#A67C1A",
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.2)",
     borderRadius: 9999,

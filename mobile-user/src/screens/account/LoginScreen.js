@@ -23,7 +23,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { updateProfile } from "../../api";
+import { getPublicConfig, updateProfile } from "../../api";
 import AccountDialog from "../../components/account/AccountDialog";
 import FadeInUp from "../../components/account/FadeInUp";
 import LoginDecor from "../../components/account/LoginDecor";
@@ -34,9 +34,12 @@ import { KEYS, store } from "../../storage";
 import { tw } from "../../theme/tokens";
 
 const RESEND_COOLDOWN_SECONDS = 60;
-const RED = "#E52E2E";
-const GREEN = "#0A4D27";
-const OTP_INDEXES = [0, 1, 2, 3, 4, 5];
+// SwaadExpress login: ink headings, gold accents and actions.
+const GOLD = "#8C6914";
+const INK = "#17130B";
+// Login.jsx and the backend use a 4-digit code.
+const OTP_LENGTH = 4;
+const OTP_INDEXES = [0, 1, 2, 3];
 const LOGO = require("../../../assets/images/logo.png");
 const BOTTOM_BANNER = require("../../../assets/images/public-food/login-bottom-banner.png");
 
@@ -66,6 +69,7 @@ function LoginScreenContent() {
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
   const [phoneNumber, setPhoneNumber] = useState(draftPhone);
+  const phoneTypedRef = useRef(false);
   const [otp, setOtp] = useState("");
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
@@ -149,9 +153,9 @@ function LoginScreenContent() {
   });
 
   const handleVerifyOTP = async () => {
-    const otpDigits = String(otp).replace(/\D/g, "").slice(0, 6);
-    if (otpDigits.length !== 6) {
-      toast.error("Please enter the 6-digit OTP");
+    const otpDigits = String(otp).replace(/\D/g, "").slice(0, OTP_LENGTH);
+    if (otpDigits.length !== OTP_LENGTH) {
+      toast.error("Please enter the 4-digit OTP");
       return;
     }
     if (submitting.current) return;
@@ -233,7 +237,7 @@ function LoginScreenContent() {
       goTo("/");
     } catch (err) {
       toast.error("Failed to update name. You can skip this for now or try again.");
-      console.error(err);
+      console.warn(err);
     } finally {
       setIsUpdatingName(false);
     }
@@ -245,6 +249,23 @@ function LoginScreenContent() {
     if (tempAuth) goTo("/");
   };
 
+  // Development builds start the phone field at the backend's test number when one is set
+  // (public-config defaultTestPhone); it never replaces what the user has typed. Release builds
+  // never prefill: customers type their own number.
+  useEffect(() => {
+    if (!__DEV__) return undefined;
+    let cancelled = false;
+    getPublicConfig()
+      .then((cfg) => {
+        const phone = String(cfg?.defaultTestPhone || "").replace(/\D/g, "").slice(0, 10);
+        if (!cancelled && phone && !phoneTypedRef.current) setPhoneNumber(phone);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   useEffect(() => {
     if (step !== 2 || resendTimer <= 0) return undefined;
     const intervalId = setInterval(() => {
@@ -253,7 +274,7 @@ function LoginScreenContent() {
     return () => clearInterval(intervalId);
   }, [step, resendTimer]);
 
-  const otpFilled = otp.replace(/\D/g, "").length === 6;
+  const otpFilled = otp.replace(/\D/g, "").length === OTP_LENGTH;
 
   return (
     <Screen background="#FAF7F2" edges={["top"]} statusBarStyle="dark">
@@ -269,7 +290,7 @@ function LoginScreenContent() {
 
             <View style={styles.topBar}>
               <ScalePressable scaleTo={0.95} onPress={() => router.push("/support")} style={styles.supportPill}>
-                <Headphones size={16} color="#FF6900" strokeWidth={2.5} />
+                <Headphones size={16} color="#A67C1A" strokeWidth={2.5} />
                 <Text style={styles.supportText}>SUPPORT</Text>
               </ScalePressable>
             </View>
@@ -280,9 +301,9 @@ function LoginScreenContent() {
               <FadeInUp from={15} duration={400} delay={100} style={styles.heading}>
                 {step === 1 ? (
                   <>
-                    <Text style={[styles.h1, { color: GREEN }]}>Delicious food</Text>
+                    <Text style={[styles.h1, { color: INK }]}>Delicious food</Text>
                     <View style={styles.h1Row}>
-                      <Text style={[styles.h1, { color: RED }]}>Delivered fast</Text>
+                      <Text style={[styles.h1, { color: GOLD }]}>Delivered fast</Text>
                       <Text style={styles.emoji}>🍕</Text>
                     </View>
                     <Text style={styles.subtitle}>Login with your mobile number</Text>
@@ -300,7 +321,7 @@ function LoginScreenContent() {
                         hitSlop={8}
                         style={styles.editBtn}
                       >
-                        <Pen size={14} color={RED} />
+                        <Pen size={14} color={GOLD} />
                       </Pressable>
                     </View>
                   </>
@@ -313,7 +334,7 @@ function LoginScreenContent() {
                     <View
                       style={[
                         styles.phonePill,
-                        phoneFocused && { borderColor: "#ffa2a2", boxShadow: "0px 8px 30px rgba(229,46,46,0.12)" },
+                        phoneFocused && { borderColor: "#E6C35C", boxShadow: "0px 8px 30px rgba(140,105,20,0.12)" },
                       ]}
                     >
                       <View style={styles.country}>
@@ -328,6 +349,7 @@ function LoginScreenContent() {
                           value={phoneNumber}
                           onChangeText={(text) => {
                             const val = text.replace(/\D/g, "").slice(0, 10);
+                            phoneTypedRef.current = true;
                             setPhoneNumber(val);
                             draftPhone = val;
                           }}
@@ -337,9 +359,9 @@ function LoginScreenContent() {
                           keyboardType="number-pad"
                           maxLength={10}
                           autoFocus
-                          placeholder="9755633314"
+                          placeholder="Enter mobile number"
                           placeholderTextColor={tw.gray400}
-                          selectionColor={RED}
+                          selectionColor={GOLD}
                           style={[
                             styles.phoneInput,
                             { fontWeight: phoneNumber ? "600" : "400" },
@@ -367,26 +389,30 @@ function LoginScreenContent() {
                     <Text style={styles.terms}>
                       By continuing, you agree to our{" "}
                       <Text style={styles.termsLink} onPress={() => router.push("/profile/terms")}>
-                        Terms & Privacy Policy
+                        Terms
+                      </Text>{" "}
+                      and{" "}
+                      <Text style={styles.termsLink} onPress={() => router.push("/profile/privacy")}>
+                        Privacy Policy
                       </Text>
                     </Text>
                   </FadeInUp>
                 ) : (
                   <FadeInUp key="step-2" style={styles.formInner}>
-                    {/* One hidden input holds the code and the six boxes display it. The web uses six
+                    {/* One hidden input holds the code and the four boxes display it. The web uses four
                         inputs that move focus between each other; on Android focus moves
                         asynchronously, so fast typing, paste and autofill lost digits. */}
                     <View style={styles.otpRow}>
                       {OTP_INDEXES.map((index) => {
-                        const active = focusedOtp >= 0 && index === Math.min(otp.length, 5);
+                        const active = focusedOtp >= 0 && index === Math.min(otp.length, OTP_LENGTH - 1);
                         return (
                           <View
                             key={index}
                             style={[
                               styles.otpBox,
                               active && {
-                                borderColor: RED,
-                                boxShadow: "0px 0px 0px 2px rgba(229,46,46,0.2)",
+                                borderColor: GOLD,
+                                boxShadow: "0px 0px 0px 2px rgba(140,105,20,0.2)",
                               },
                             ]}
                           >
@@ -397,11 +423,11 @@ function LoginScreenContent() {
                       <TextInput
                         ref={otpInputRef}
                         value={otp}
-                        onChangeText={(text) => setOtp(text.replace(/\D/g, "").slice(0, 6))}
+                        onChangeText={(text) => setOtp(text.replace(/\D/g, "").slice(0, OTP_LENGTH))}
                         onFocus={() => setFocusedOtp(0)}
                         onBlur={() => setFocusedOtp(-1)}
                         keyboardType="number-pad"
-                        maxLength={6}
+                        maxLength={OTP_LENGTH}
                         autoFocus
                         caretHidden
                         style={styles.otpHiddenInput}
@@ -415,7 +441,7 @@ function LoginScreenContent() {
                         </Text>
                       ) : (
                         <Pressable onPress={handleResendOTP} disabled={loading} style={styles.resendBtn} hitSlop={6}>
-                          <RotateCcw size={12} color={RED} />
+                          <RotateCcw size={12} color={GOLD} />
                           <Text style={styles.resendBtnText}>Resend OTP</Text>
                         </Pressable>
                       )}
@@ -470,7 +496,7 @@ function LoginScreenContent() {
               onChangeText={setNewName}
               placeholder="e.g. John Doe"
               placeholderTextColor={tw.gray400}
-              selectionColor={RED}
+              selectionColor={GOLD}
               autoFocus
               returnKeyType="done"
               onSubmitEditing={handleNameSubmit}
@@ -529,10 +555,10 @@ const styles = StyleSheet.create({
   h1: { fontSize: 34, fontWeight: "800", letterSpacing: -1.02, lineHeight: 38, textAlign: "center" },
   h1Row: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 2 },
   emoji: { fontSize: 32, lineHeight: 38 },
-  subtitle: { color: "#6A7282", fontWeight: "500", fontSize: 15, marginTop: 8, textAlign: "center" },
-  h1Otp: { fontSize: 30, fontWeight: "800", letterSpacing: -0.75, color: GREEN, textAlign: "center" },
+  subtitle: { color: "#6B7280", fontWeight: "500", fontSize: 15, marginTop: 8, textAlign: "center" },
+  h1Otp: { fontSize: 30, fontWeight: "800", letterSpacing: -0.75, color: INK, textAlign: "center" },
   sentRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 6 },
-  subtitleSmall: { color: "#6A7282", fontWeight: "500", fontSize: 15 },
+  subtitleSmall: { color: "#6B7280", fontWeight: "500", fontSize: 15 },
   strong: { fontWeight: "700" },
   editBtn: { padding: 4, borderRadius: 999 },
   form: { width: "100%", maxWidth: 360 },
@@ -560,19 +586,25 @@ const styles = StyleSheet.create({
     width: "100%",
     height: 56,
     borderRadius: 999,
-    backgroundColor: RED,
+    backgroundColor: GOLD,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    boxShadow: "0px 12px 28px rgba(229,46,46,0.36)",
+    boxShadow: "0px 12px 28px rgba(140,105,20,0.36)",
   },
   redButtonText: { color: "#ffffff", fontWeight: "700", fontSize: 17 },
   mt16: { marginTop: 16 },
   mt12: { marginTop: 12 },
   disabled: { opacity: 0.6 },
-  terms: { fontSize: 12, color: "#6A7282", textAlign: "center", marginTop: 16 },
-  termsLink: { fontSize: 12, color: GREEN, fontWeight: "700", textDecorationLine: "underline" },
+  terms: { fontSize: 12, color: "#6B7280", textAlign: "center", marginTop: 16 },
+  termsLink: {
+    fontSize: 12,
+    color: INK,
+    fontWeight: "700",
+    textDecorationLine: "underline",
+    textDecorationColor: "rgba(23,19,11,0.4)",
+  },
   otpRow: { flexDirection: "row", justifyContent: "space-between", gap: 10, width: "100%", marginBottom: 16 },
   otpBox: {
     width: 48,
@@ -585,7 +617,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     boxShadow: "0px 2px 10px rgba(0,0,0,0.04)",
   },
-  otpDigit: { fontSize: 24, fontWeight: "700", color: "#101828" },
+  otpDigit: { fontSize: 24, fontWeight: "700", color: "#111827" },
   // Covers the boxes so a tap anywhere on them focuses it; invisible but still focusable.
   otpHiddenInput: { ...StyleSheet.absoluteFill, opacity: 0, color: "transparent" },
   resendRow: {
@@ -599,12 +631,12 @@ const styles = StyleSheet.create({
   resendText: { fontSize: 12, color: tw.gray500, fontWeight: "500" },
   resendStrong: { color: tw.gray800, fontWeight: "700" },
   resendBtn: { flexDirection: "row", alignItems: "center", gap: 4 },
-  resendBtnText: { fontSize: 12, color: RED, fontWeight: "700" },
+  resendBtnText: { fontSize: 12, color: GOLD, fontWeight: "700" },
   changeNumber: { fontSize: 12, color: tw.gray600, fontWeight: "500" },
   bannerWrap: { width: "100%", zIndex: 10, marginTop: "auto" },
   banner: { width: "100%", aspectRatio: 576 / 236 },
   nameDialog: { backgroundColor: "#ffffff", borderRadius: 24, padding: 24, borderWidth: 0 },
-  nameTitle: { fontSize: 20, fontWeight: "800", color: GREEN, textAlign: "center", paddingHorizontal: 24 },
+  nameTitle: { fontSize: 20, fontWeight: "800", color: INK, textAlign: "center", paddingHorizontal: 24 },
   nameDesc: { textAlign: "center", color: tw.gray600, fontSize: 14, marginTop: 4 },
   nameForm: { marginTop: 16, gap: 16 },
   nameField: { gap: 6 },
@@ -624,10 +656,10 @@ const styles = StyleSheet.create({
     width: "100%",
     height: 48,
     borderRadius: 12,
-    backgroundColor: RED,
+    backgroundColor: GOLD,
     alignItems: "center",
     justifyContent: "center",
-    boxShadow: "0px 10px 15px -3px rgba(239,68,68,0.3), 0px 4px 6px -4px rgba(239,68,68,0.3)",
+    boxShadow: "0px 10px 15px -3px rgba(166,124,26,0.3), 0px 4px 6px -4px rgba(166,124,26,0.3)",
   },
   nameButtonDisabled: { opacity: 0.5 },
   nameButtonText: { color: "#ffffff", fontWeight: "700", fontSize: 16 },

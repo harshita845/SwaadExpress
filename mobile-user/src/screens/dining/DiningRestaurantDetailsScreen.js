@@ -111,7 +111,7 @@ function GuestSheet({ visible, onClose, maxCapacity, occupiedSeats, remainingSea
             if (selected) {
               look = {
                 borderColor: colors.primary,
-                backgroundColor: isDark ? "rgba(59,7,100,0.3)" : brand.plumTint,
+                backgroundColor: isDark ? "rgba(30,22,11,0.3)" : brand.plumTint,
                 color: colors.primary,
                 transform: [{ scale: 1.02 }],
                 boxShadow: "0px 1px 2px rgba(0,0,0,0.05)",
@@ -487,10 +487,10 @@ export default function DiningRestaurantDetailsScreen() {
             <View style={styles.menuHeader}>
               <View>
                 <Text style={sectionTitle}>Menu</Text>
-                <Text style={[styles.menuUpdated, { color: isDark ? "#ff8904" : "#e19135" }]}>Last updated a month ago</Text>
+                <Text style={[styles.menuUpdated, { color: isDark ? "#D4AF37" : "#e19135" }]}>Last updated a month ago</Text>
               </View>
               <View style={[styles.dishesPill, { backgroundColor: isDark ? "rgba(67,20,7,0.3)" : "#fff3e6" }]}>
-                <Text style={[styles.dishesPillText, { color: isDark ? "#ffb86a" : "#e58a2c" }]}>
+                <Text style={[styles.dishesPillText, { color: isDark ? "#E6C35C" : "#e58a2c" }]}>
                   {featuredSections.length || 2} dishes
                 </Text>
               </View>

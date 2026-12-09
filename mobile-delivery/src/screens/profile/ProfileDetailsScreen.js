@@ -556,7 +556,7 @@ export default function ProfileDetailsScreen() {
                     {bankDetails.bankName || "Link Account"}
                   </Text>
                 </View>
-                <Banknote size={32} color={alpha("#2b7fff", 0.5)} />
+                <Banknote size={32} color={alpha("#A67C1A", 0.5)} /* text-blue-500/50: blue-500 is gold on the web */ />
               </View>
               <View style={styles.bankBottom}>
                 <View style={styles.flexShrink}>
@@ -706,7 +706,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 9999,
-    boxShadow: "0px 10px 15px -3px rgba(21,73,139,0.35), 0px 4px 6px -4px rgba(21,73,139,0.35)",
+    // shadow-lg shadow-blue-500/20: the theme tints it with the primary at 35 %
+    boxShadow: "0px 10px 15px -3px rgba(140,105,20,0.35), 0px 4px 6px -4px rgba(140,105,20,0.35)",
   },
   idPillText: { ...LABEL_10, color: "#ffffff", letterSpacing: 1 },
   scroll: { paddingTop: 16, paddingHorizontal: 16, gap: 24 },

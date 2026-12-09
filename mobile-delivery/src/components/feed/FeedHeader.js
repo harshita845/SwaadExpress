@@ -1,14 +1,19 @@
-// DeliveryHomeV2 "1. TOP HEADER" (feed tab only, absolute, --dv-primary background, safe-top pb-2):
-// avatar -> /profile, the online/offline pill (92x32, green #22c55e online / red #ef4444 offline),
+// DeliveryHomeV2 "1. TOP HEADER" (feed tab only, absolute, safe-top pb-2): ink background #0B0B0B with
+// radial-gradient(70% 120% at 100% 0%, rgba(212,175,55,.2), transparent 60%) over
+// linear-gradient(180deg, #17130B, #0B0B0B) and a border-b #D4AF37/20.
+// avatar -> /profile, the online/offline pill (92x32; deliveryTheme.css: online = 135deg #D4AF37 ->
+// primary gold gradient with an inset highlight, offline = red #ef4444),
 // Emergency (red triangle), ID card -> /help/id-card, Bell with the unread badge; then the status strip:
 // DISTANCE / ARRIVAL cards with an active order, else "System Online/Offline" (+ Team Leader call),
 // and the "Cash Limit Alert" banner.
 // Not ported: the DEV "SIM" button.
+import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { AlertTriangle, Bell, Clock, Contact, Navigation2, Phone } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Animated, Easing, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 import { useTheme } from "../../theme/ThemeContext";
 import { brand, tw } from "../../theme/tokens";
 import AppImage from "../ui/AppImage";
@@ -38,20 +43,50 @@ function usePulse(active) {
   return v;
 }
 
+// The header's ink + gold-glow background (inline style on the web).
+function InkBackground() {
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="none">
+      <LinearGradient colors={["#17130B", "#0B0B0B"]} style={StyleSheet.absoluteFill} />
+      <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
+        <Defs>
+          <RadialGradient id="feedHeaderGlow" cx="100%" cy="0%" rx="70%" ry="120%" fx="100%" fy="0%">
+            <Stop offset="0" stopColor="#D4AF37" stopOpacity={0.2} />
+            <Stop offset="0.6" stopColor="#D4AF37" stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Rect x="0" y="0" width="100%" height="100%" fill="url(#feedHeaderGlow)" />
+      </Svg>
+    </View>
+  );
+}
+
 function OnlineToggle({ isOnline, onPress, disabled }) {
+  const { colors } = useTheme();
   const [x] = useState(() => new Animated.Value(isOnline ? 59 : 0));
   useEffect(() => {
     Animated.spring(x, { toValue: isOnline ? 59 : 0, useNativeDriver: true, bounciness: 6 }).start();
   }, [isOnline, x]);
-  const bg = isOnline ? brand.onlineGreen : brand.offlineRed;
+  // .is-online: gold gradient + inset highlight + glow (primary 55 %); .is-offline: red with a red-32 % shadow-lg.
+  const shadow = isOnline
+    ? `inset 0px 1px 0px rgba(255,255,255,0.35), 0px 6px 16px -4px ${alpha(colors.primary, 0.55)}`
+    : `0px 10px 15px -3px ${alpha(brand.offlineRed, 0.32)}, 0px 4px 6px -4px ${alpha(brand.offlineRed, 0.32)}`;
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="switch"
       accessibilityState={{ checked: isOnline }}
-      style={[styles.toggle, { backgroundColor: bg, boxShadow: `0px 10px 15px -3px ${alpha(bg, 0.32)}` }]}
+      style={[styles.toggle, { backgroundColor: isOnline ? colors.primary : brand.offlineRed, boxShadow: shadow }]}
     >
+      {isOnline ? (
+        <LinearGradient
+          colors={["#D4AF37", colors.primary]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={[StyleSheet.absoluteFill, styles.toggleFill]}
+        />
+      ) : null}
       <View style={styles.toggleLabels}>
         <Text style={styles.toggleText}>{isOnline ? "Online" : ""}</Text>
         <Text style={styles.toggleText}>{!isOnline ? "Offline" : ""}</Text>
@@ -61,15 +96,12 @@ function OnlineToggle({ isOnline, onPress, disabled }) {
   );
 }
 
-function StatCard({ label, value, unit, Icon, iconStyle, borderColor }) {
+// bg-primary / bg-[#10B981] (both the primary) rounded-2xl cards: the theme's rounded-2xl rule gives them
+// the #ECE5D3 border and the soft card shadow (it overrides border-orange-400/50 and shadow-xl).
+function StatCard({ label, value, unit, Icon, iconStyle }) {
   const { colors } = useTheme();
   return (
-    <View
-      style={[
-        styles.statCard,
-        { backgroundColor: colors.primary, borderColor, boxShadow: `0px 20px 25px -5px ${alpha(colors.primary, 0.35)}` },
-      ]}
-    >
+    <View style={[styles.statCard, { backgroundColor: colors.primary }]}>
       <View>
         <Text style={styles.statLabel}>{label}</Text>
         <View style={styles.statValueRow}>
@@ -103,12 +135,8 @@ export default function FeedHeader({
   const pulse = usePulse(isOnline && !activeOrder);
 
   return (
-    <View
-      style={[
-        styles.header,
-        { backgroundColor: colors.primary, paddingTop: insets.top },
-      ]}
-    >
+    <View style={[styles.header, { paddingTop: insets.top }]}>
+      <InkBackground />
       <View style={styles.row}>
         <View style={styles.left}>
           <Pressable onPress={() => router.push("/profile")} style={({ pressed }) => [styles.avatar, pressed && styles.pressed]}>
@@ -167,9 +195,8 @@ export default function FeedHeader({
               unit="KM"
               Icon={Navigation2}
               iconStyle={{ transform: [{ rotate: "45deg" }] }}
-              borderColor={alpha(p.orange400, 0.5)}
             />
-            <StatCard label="Arrival" value={eta ? String(eta) : "--"} unit="MIN" Icon={Clock} borderColor={alpha(p.green400, 0.5)} />
+            <StatCard label="Arrival" value={eta ? String(eta) : "--"} unit="MIN" Icon={Clock} />
           </View>
         ) : (
           <View style={styles.statusCard}>
@@ -218,8 +245,9 @@ const styles = StyleSheet.create({
     right: 0,
     zIndex: 200,
     paddingBottom: 8,
+    backgroundColor: "#0B0B0B",
     borderBottomWidth: 1,
-    borderBottomColor: "rgba(255,255,255,0.1)",
+    borderBottomColor: "rgba(212,175,55,0.2)",
     boxShadow: "0px 25px 50px -12px rgba(0,0,0,0.25)",
   },
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 8 },
@@ -234,10 +262,12 @@ const styles = StyleSheet.create({
     padding: 2,
     overflow: "hidden",
     backgroundColor: "rgba(255,255,255,0.05)",
+    boxShadow: "0px 20px 25px -5px rgba(0,0,0,0.1), 0px 8px 10px -6px rgba(0,0,0,0.1)",
   },
   avatarImg: { width: "100%", height: "100%", borderRadius: 9999 },
   pressed: { transform: [{ scale: 0.95 }] },
   toggle: { width: 92, height: 32, borderRadius: 9999, padding: 4, flexDirection: "row", alignItems: "center" },
+  toggleFill: { borderRadius: 9999 },
   toggleLabels: { flex: 1, flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 8 },
   toggleText: { fontSize: 8.5, fontWeight: "900", textTransform: "uppercase", letterSpacing: 0.85, color: "#ffffff" },
   knob: {
@@ -270,6 +300,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderWidth: 2,
     borderColor: "#121212",
+    boxShadow: "0px 20px 25px -5px rgba(0,0,0,0.1), 0px 8px 10px -6px rgba(0,0,0,0.1)",
   },
   badgeText: { fontSize: 9, fontWeight: "900", color: "#ffffff", lineHeight: 11 },
   strip: { paddingHorizontal: 12, marginTop: 4 },
@@ -279,10 +310,12 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 14,
     borderWidth: 1,
+    borderColor: brand.dvBorder,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     overflow: "hidden",
+    ...brand.cardShadow,
   },
   statLabel: { fontSize: 9, color: "rgba(255,255,255,0.7)", fontWeight: "900", textTransform: "uppercase", letterSpacing: 9 * 0.15, marginBottom: 4 },
   statValueRow: { flexDirection: "row", alignItems: "flex-end", gap: 4 },
@@ -305,7 +338,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.05)",
+    borderColor: brand.dvBorder, // rounded-2xl theme rule (border-white/5 loses to it)
+    ...brand.cardShadow,
   },
   statusLeft: { flex: 1, flexDirection: "row", alignItems: "center", gap: 16 },
   statusDotWrap: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
@@ -330,8 +364,9 @@ const styles = StyleSheet.create({
     marginTop: 12,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: alpha(p.amber300, 0.4),
+    borderColor: brand.dvBorder, // rounded-2xl theme rule
     backgroundColor: alpha(p.amber500, 0.1),
+    ...brand.cardShadow,
     paddingHorizontal: 16,
     paddingVertical: 12,
   },

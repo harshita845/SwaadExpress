@@ -331,7 +331,14 @@ function OrderTrackingCard({ hasBottomNav = true }) {
 
   if (!visible) return null;
 
-  const restaurantName = activeOrder.restaurant || activeOrder.restaurantName || "Restaurant";
+  // `restaurant` can be the populated restaurant object: never render it directly.
+  const restaurantName =
+    (typeof activeOrder.restaurant === "string" && activeOrder.restaurant) ||
+    activeOrder.restaurantName ||
+    activeOrder.restaurantId?.restaurantName ||
+    activeOrder.restaurant?.restaurantName ||
+    activeOrder.restaurant?.name ||
+    "Restaurant";
   const statusText = (() => {
     const s = String(orderStatus);
     const p = String(orderPhase);
@@ -358,14 +365,14 @@ function OrderTrackingCard({ hasBottomNav = true }) {
     >
       <Pressable onPress={() => router.push(`/orders/${currentOrderKey}`)} style={styles.card}>
         <LinearGradient
-          colors={["rgba(255,247,237,0.5)", "rgba(255,255,255,0.4)", "rgba(255,255,255,0.8)"]}
+          colors={["rgba(251,247,235,0.5)", "rgba(255,255,255,0.4)", "rgba(255,255,255,0.8)"]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0 }}
           style={[StyleSheet.absoluteFill, styles.mesh]}
           pointerEvents="none"
         />
         <Pressable onPress={() => setDismissedKey(currentOrderKey)} style={styles.close} hitSlop={6} accessibilityLabel="Dismiss">
-          <X size={14} color="#ff8904" />
+          <X size={14} color="#D4AF37" />
         </Pressable>
 
         <View style={styles.row}>
@@ -415,7 +422,7 @@ const styles = StyleSheet.create({
     right: 8,
     padding: 6,
     borderRadius: 9999,
-    backgroundColor: "rgba(255,247,237,0.8)",
+    backgroundColor: "rgba(251,247,235,0.8)",
     zIndex: 20,
     boxShadow: "0px 1px 2px rgba(0,0,0,0.05)",
   },
@@ -431,9 +438,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    borderColor: "#ffd6a7",
+    borderColor: "#EEDBA0",
   },
-  etaLabel: { color: "#fff7ed", fontSize: 10, fontWeight: "700", letterSpacing: 0.5, opacity: 0.95, lineHeight: 12, marginBottom: 2 },
+  etaLabel: { color: "#FBF7EB", fontSize: 10, fontWeight: "700", letterSpacing: 0.5, opacity: 0.95, lineHeight: 12, marginBottom: 2 },
   etaValue: { color: "#ffffff", fontSize: 16, fontWeight: "900", lineHeight: 20 },
   cook: {
     width: 48,
@@ -441,13 +448,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 12,
-    backgroundColor: "#fff7ed",
+    backgroundColor: "#FBF7EB",
     borderWidth: 1,
-    borderColor: "#ffedd4",
+    borderColor: "#F6EDCF",
     boxShadow: "0px 4px 15px rgba(235,89,14,0.15)",
   },
   steamRow: { position: "absolute", top: -12, flexDirection: "row", gap: 6 },
-  steam: { width: 6, height: 12, borderRadius: 3, backgroundColor: "rgba(251,146,60,0.6)" },
+  steam: { width: 6, height: 12, borderRadius: 3, backgroundColor: "rgba(212,175,55,0.6)" },
   flameWrap: { position: "absolute", bottom: 0, width: "100%", alignItems: "center" },
   flame: { width: 16, height: 4, borderRadius: 2, opacity: 0.8 },
 });

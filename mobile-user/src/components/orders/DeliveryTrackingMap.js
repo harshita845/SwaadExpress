@@ -3,9 +3,10 @@
 // live rider location over the shared socket, and fit-to-bounds camera.
 import { Navigation } from "lucide-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Easing, Image, StyleSheet, View } from "react-native";
-import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from "react-native-maps";
-import { GOOGLE_MAPS_API_KEY } from "../../config";
+import { Animated, Easing, Image, Platform, StyleSheet, View } from "react-native";
+import MapView, { Marker, Polyline } from "react-native-maps";
+import { MAP_PROVIDER } from "../../lib/maps";
+import { useGoogleMapsApiKey } from "../../lib/publicConfig";
 import useLatest from "../../hooks/useLatest";
 import { subscribeToOrder } from "../../lib/socket";
 import { useTheme } from "../../theme/ThemeContext";
@@ -39,9 +40,14 @@ function imageSource(value) {
   return typeof value === "string" && value.trim() ? resolveMediaUrl(value) : null;
 }
 
+// Google Maps (Android) draws custom pins as bitmaps: an animated pulse would be redrawn every
+// frame, which makes the map stutter. There the ring is still; Apple Maps animates it natively.
+const LIVE_PULSE = Platform.OS === "ios";
+
 function PulseRing({ color }) {
-  const [anim] = useState(() => new Animated.Value(0));
+  const [anim] = useState(() => new Animated.Value(LIVE_PULSE ? 0 : 0.3));
   useEffect(() => {
+    if (!LIVE_PULSE) return undefined;
     const loop = Animated.loop(
       Animated.timing(anim, { toValue: 1, duration: 2000, easing: Easing.linear, useNativeDriver: true }),
     );
@@ -68,14 +74,15 @@ function PinMarker({ coordinate, borderColor, pulseColor, pulse, uri, Fallback }
   const [failed, setFailed] = useState(false);
   const [settled, setSettled] = useState(!uri);
   const [frozen, setFrozen] = useState(false);
+  const livePulse = pulse && LIVE_PULSE;
   useEffect(() => {
-    if (!settled || pulse) return undefined;
+    if (!settled || livePulse) return undefined;
     const t = setTimeout(() => setFrozen(true), 400);
     return () => clearTimeout(t);
-  }, [settled, pulse]);
+  }, [settled, livePulse]);
   const showImage = uri && !failed;
   return (
-    <Marker coordinate={coordinate} anchor={PIN_ANCHOR} tracksViewChanges={pulse || !frozen}>
+    <Marker coordinate={coordinate} anchor={PIN_ANCHOR} tracksViewChanges={livePulse || !frozen}>
       <View style={styles.pinBox}>
         {pulse ? <PulseRing color={pulseColor} /> : null}
         <View style={[styles.pinCircle, { borderColor }]}>
@@ -153,6 +160,8 @@ export default function DeliveryTrackingMap({
   order = null,
   onEtaUpdate = null,
 }) {
+  // Loaded from the backend's public config, as on the web.
+  const mapsKey = useGoogleMapsApiKey();
   const { colors } = useTheme();
   const mapRef = useRef(null);
   const [mapReady, setMapReady] = useState(false);
@@ -379,12 +388,15 @@ export default function DeliveryTrackingMap({
       remainingPath: [here, ...fullRoutePath.slice(splitIdx + 1)],
     };
   }, [fullRoutePath, displayRiderLocation]);
+  // Map coordinates, rebuilt only when the route changes (not on every re-render).
+  const traveledCoords = useMemo(() => traveledPath.map(toLatLng), [traveledPath]);
+  const remainingCoords = useMemo(() => remainingPath.map(toLatLng), [remainingPath]);
 
-  const remainingColor = isOrderPickedUp ? "#2b7fff" : "#00c950";
+  const remainingColor = isOrderPickedUp ? "#A67C1A" : "#22c55e";
   const center = isOrderPickedUp ? customerCoords || { lat: 0, lng: 0 } : restaurantCoords || { lat: 0, lng: 0 };
   const [initialCamera] = useState(() => ({ center: toLatLng(center), zoom: 15, heading: 0, pitch: 0 }));
 
-  if (!GOOGLE_MAPS_API_KEY) {
+  if (!mapsKey) {
     return (
       <View style={[styles.message, { backgroundColor: "#f9fafb", borderColor: "#e5e7eb" }]}>
         <Text style={{ fontSize: 14, color: "#4a5565", textAlign: "center" }}>Loading map configuration...</Text>
@@ -399,7 +411,7 @@ export default function DeliveryTrackingMap({
     <View style={styles.container}>
       <MapView
         ref={mapRef}
-        provider={PROVIDER_GOOGLE}
+        provider={MAP_PROVIDER}
         style={StyleSheet.absoluteFill}
         initialCamera={initialCamera}
         onMapReady={() => setMapReady(true)}
@@ -412,7 +424,7 @@ export default function DeliveryTrackingMap({
       >
         {traveledPath.length > 1 ? (
           <Polyline
-            coordinates={traveledPath.map(toLatLng)}
+            coordinates={traveledCoords}
             strokeColor="rgba(156,163,175,0.85)"
             strokeWidth={5}
             lineDashPattern={[12, 10]}
@@ -420,7 +432,7 @@ export default function DeliveryTrackingMap({
           />
         ) : null}
         {remainingPath.length > 1 ? (
-          <Polyline coordinates={remainingPath.map(toLatLng)} strokeColor={remainingColor} strokeWidth={6} zIndex={8} />
+          <Polyline coordinates={remainingCoords} strokeColor={remainingColor} strokeWidth={6} zIndex={8} />
         ) : null}
         {restaurantCoords ? (
           <PinMarker
@@ -515,7 +527,7 @@ const styles = StyleSheet.create({
     padding: 12,
     minWidth: 90,
     borderWidth: 1,
-    borderColor: "rgba(251,146,60,0.5)",
+    borderColor: "rgba(212,175,55,0.5)",
     boxShadow: "0px 10px 30px rgba(249,115,22,0.4)",
   },
   etaLabel: { fontSize: 9, color: "rgba(255,255,255,0.8)", fontWeight: "900", letterSpacing: 1.8, marginBottom: 2 },

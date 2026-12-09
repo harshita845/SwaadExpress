@@ -61,11 +61,11 @@ export default function LoginDecorations() {
         ]}
       >
         <Svg width={44} height={44} viewBox="0 0 48 48" fill="none">
-          <Path d="M10 12 C18 10, 30 10, 38 14 L24 40 Z" fill="#FDBA74" stroke="#FB923C" strokeWidth={2} />
+          <Path d="M10 12 C18 10, 30 10, 38 14 L24 40 Z" fill="#E6C35C" stroke="#FB923C" strokeWidth={2} />
           <Path d="M12 13 C18 11.5, 28 11.5, 36 15 L24 38 Z" fill="#FDE68A" />
-          <Circle cx="21" cy="20" r="2.5" fill="#EF4444" />
-          <Circle cx="27" cy="24" r="2" fill="#EF4444" />
-          <Circle cx="23" cy="29" r="2" fill="#EF4444" />
+          <Circle cx="21" cy="20" r="2.5" fill="#B8902A" />
+          <Circle cx="27" cy="24" r="2" fill="#B8902A" />
+          <Circle cx="23" cy="29" r="2" fill="#B8902A" />
           <Circle cx="17" cy="16" r="1.5" fill="#22C55E" />
           <Circle cx="31" cy="18" r="1.5" fill="#22C55E" />
         </Svg>
@@ -88,7 +88,7 @@ export default function LoginDecorations() {
         <Svg width={28} height={36} viewBox="0 0 28 36" fill="none">
           <Path
             d="M14 0 C6.268 0 0 6.268 0 14 C0 24.5 14 36 14 36 C14 36 28 24.5 28 14 C28 6.268 21.732 0 14 0 Z"
-            fill="#F97316"
+            fill="#B8902A"
           />
           <Circle cx="14" cy="14" r="5" fill="#FFFFFF" />
         </Svg>
@@ -109,9 +109,9 @@ export default function LoginDecorations() {
         ]}
       >
         <Svg width={42} height={28} viewBox="0 0 44 32" fill="none">
-          <Circle cx="22" cy="5" r="3" fill="#FDBA74" />
-          <Path d="M6 24 C6 13, 14 8, 22 8 C30 8, 38 13, 38 24 Z" fill="#FED7AA" stroke="#FDBA74" strokeWidth={1.5} />
-          <Rect x="2" y="24" width="40" height="3" rx="1.5" fill="#FDBA74" />
+          <Circle cx="22" cy="5" r="3" fill="#E6C35C" />
+          <Path d="M6 24 C6 13, 14 8, 22 8 C30 8, 38 13, 38 24 Z" fill="#EEDBA0" stroke="#E6C35C" strokeWidth={1.5} />
+          <Rect x="2" y="24" width="40" height="3" rx="1.5" fill="#E6C35C" />
         </Svg>
       </Animated.View>
     </>

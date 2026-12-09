@@ -1,6 +1,6 @@
 // Geometry for the tracking map. The web used google.maps.geometry (decodePath,
 // computeDistanceBetween) and DirectionsService; these are small local equivalents.
-import { GOOGLE_MAPS_API_KEY } from "../../config";
+import { getGoogleMapsApiKey } from "../../lib/publicConfig";
 
 // Google encoded polyline -> [{lat, lng}]
 export function decodePolyline(encoded) {
@@ -127,11 +127,12 @@ export function resolveRiderHeading(dataHeading, prevPos, newLat, newLng, routeP
  * Resolves to {path: [{lat, lng}], durationText} or null.
  */
 export async function fetchDrivingRoute(origin, destination) {
-  if (!GOOGLE_MAPS_API_KEY || !origin || !destination) return null;
+  const key = getGoogleMapsApiKey();
+  if (!key || !origin || !destination) return null;
   const url =
     "https://maps.googleapis.com/maps/api/directions/json" +
     `?origin=${origin.lat},${origin.lng}&destination=${destination.lat},${destination.lng}` +
-    `&mode=driving&key=${GOOGLE_MAPS_API_KEY}`;
+    `&mode=driving&key=${key}`;
   try {
     const res = await fetch(url);
     const json = await res.json();

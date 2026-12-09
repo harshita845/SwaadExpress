@@ -28,9 +28,9 @@ const EMPTY_FORM = {
   upiQrImage: "",
 };
 
-const blue400 = "#51a2ff";
-const blue500 = "#2b7fff";
-const blue700 = "#1447e6";
+const blue400 = "#D4AF37";
+const blue500 = "#A67C1A";
+const blue700 = "#7A5C12";
 
 function FieldError({ message }) {
   if (!message) return null;
@@ -201,7 +201,9 @@ function UpdateBankDetailsScreen() {
           </View>
         ) : (
           <View style={styles.form}>
-            <View style={{ marginBottom: 8 }}>
+            {/* space-y-5 + mb-2: Tailwind v4's space-y margin has zero specificity, so this block's
+                mb-2 wins and the gap below it is 8px, not 20px. */}
+            <View style={{ marginBottom: 8 - 20 }}>
               <Text style={styles.sectionTitle}>Account details</Text>
               {formattedUpdatedAt ? <Text style={styles.updated}>Last updated: {formattedUpdatedAt}</Text> : null}
             </View>

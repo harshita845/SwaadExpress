@@ -124,7 +124,7 @@ function OrderListCard({ order, countdown, menuOpen, onToggleMenu, onShare, onVi
           <Star size={8} color="#ffffff" fill="#ffffff" />
         </View>
         {order.deliveryPartnerId ? (
-          <View style={[styles.ratePill, { backgroundColor: "#2b7fff" }]}>
+          <View style={[styles.ratePill, { backgroundColor: "#A67C1A" }]}>
             <Text style={styles.ratePillText}>D {order.deliveryPartnerRating}</Text>
             <Star size={8} color="#ffffff" fill="#ffffff" />
           </View>

@@ -45,7 +45,7 @@ const formatDate = (dateString) => {
 function txColor(type, isDark) {
   if (type === "addition") return isDark ? "#05df72" : tw.green600;
   if (type === "deduction") return isDark ? "#ff6467" : tw.red600;
-  if (type === "refund") return isDark ? "#51a2ff" : tw.blue600;
+  if (type === "refund") return isDark ? "#D4AF37" : tw.blue600;
   return isDark ? tw.gray400 : tw.gray600;
 }
 

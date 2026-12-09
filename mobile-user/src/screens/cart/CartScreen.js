@@ -38,7 +38,7 @@ import { useAppLocation } from "../../context/LocationContext";
 import { useOrders } from "../../context/OrdersContext";
 import { useProfile } from "../../context/ProfileContext";
 import useLatest from "../../hooks/useLatest";
-import { payForOrder } from "../../lib/razorpay";
+import { RAZORPAY_UNAVAILABLE_MESSAGE, isRazorpayAvailable, payForOrder } from "../../lib/razorpay";
 import { useAppBack } from "../../navigation/back";
 import { store } from "../../storage";
 import { tw } from "../../theme/tokens";
@@ -48,7 +48,9 @@ import {
   DEFAULT_FEE_SETTINGS,
   formatFullAddress,
   getAddressId,
+  isAddressNear,
   localDateString,
+  nearestAddress,
   normalizeLabel,
   RUPEE,
   sanitizeRecipientPhone,
@@ -61,6 +63,10 @@ const orderSound = require("../../../assets/sounds/zomato_sms.mp3");
 const RECIPIENT_KEY = "food-cart-recipient-details-v1";
 const NOTE_KEY = "food-cart-order-note-v1";
 const feeSettings = DEFAULT_FEE_SETTINGS;
+
+// Backend replies when the cart's restaurant is in another zone than the customer/address.
+const isZoneMismatchMessage = (message) =>
+  /does not deliver to your location|doesn't deliver to your address/i.test(String(message || ""));
 
 function EmptyCart({ onBack }) {
   const p = useCartPalette();
@@ -136,6 +142,13 @@ export default function CartScreen() {
   const [restaurantData, setRestaurantData] = useState(null);
   const [loadingRestaurant, setLoadingRestaurant] = useState(false);
   const [pricing, setPricing] = useState(null);
+  // Why the backend refused to price this cart (e.g. delivery fee not configured, restaurant
+  // unavailable). While set, the order can't be placed: the shown total is only an estimate.
+  const [pricingError, setPricingError] = useState(null);
+  // The cart's restaurant is in another zone than the customer / delivery address: the backend
+  // hides it (404) and refuses to price it. Show one clear notice instead of failing requests.
+  const [zoneBlocked, setZoneBlocked] = useState(false);
+  const zoneBlockedMessage = `${cart[0]?.restaurant || "This restaurant"} doesn't deliver to your selected address. Choose an address in its area, or clear the cart and order from a restaurant near you.`;
   const [addons, setAddons] = useState([]);
   const [loadingAddons, setLoadingAddons] = useState(false);
   const [moreRestaurantItems, setMoreRestaurantItems] = useState([]);
@@ -216,13 +229,27 @@ export default function CartScreen() {
     };
   }, [currentLocation, storedLocation, userProfile?.phone]);
 
-  const defaultAddress = useMemo(
-    () =>
-      deliveryAddressMode === "current"
-        ? currentLocationAddress || selectedAddress || savedAddress || null
-        : selectedAddress || savedAddress || currentLocationAddress || null,
-    [deliveryAddressMode, currentLocationAddress, selectedAddress, savedAddress],
-  );
+  // Where the user is browsing: restaurants (and the cart's restaurant) are from this point's zone.
+  const browsingPoint = useMemo(() => {
+    const loc = currentLocation?.latitude && currentLocation?.longitude ? currentLocation : storedLocation;
+    const lat = Number(loc?.latitude);
+    const lng = Number(loc?.longitude);
+    return Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null;
+  }, [currentLocation, storedLocation]);
+
+  // Deliver to an address in the area being browsed. The profile's default address can be in
+  // another city (e.g. a saved home elsewhere while the GPS is in Indore): using it would make the
+  // backend refuse the cart. Choosing an address in the selector moves the browsing location to
+  // it, so an explicit choice always passes this check.
+  const defaultAddress = useMemo(() => {
+    if (deliveryAddressMode === "current") {
+      return currentLocationAddress || selectedAddress || savedAddress || null;
+    }
+    const preferred = selectedAddress || savedAddress || null;
+    if (!browsingPoint) return preferred || currentLocationAddress || null;
+    if (preferred && isAddressNear(preferred, browsingPoint)) return preferred;
+    return nearestAddress(addresses, browsingPoint) || currentLocationAddress || preferred || null;
+  }, [deliveryAddressMode, currentLocationAddress, selectedAddress, savedAddress, addresses, browsingPoint]);
 
   const hasSavedAddress = Boolean(defaultAddress && formatFullAddress(defaultAddress));
   const recipientName = String(recipientDetails.name || "").trim() || userProfile?.name || "Your Name";
@@ -310,7 +337,14 @@ export default function CartScreen() {
             setLoadingRestaurant(false);
             return;
           }
-        } catch {
+        } catch (err) {
+          if (isZoneMismatchMessage(err?.data?.message)) {
+            if (!active) return;
+            setZoneBlocked(true);
+            setRestaurantData(null);
+            setLoadingRestaurant(false);
+            return;
+          }
           // try the name fallback
         }
       }
@@ -344,7 +378,7 @@ export default function CartScreen() {
     return () => {
       active = false;
     };
-  }, [cart.length, firstRestaurantId, firstRestaurantName, restaurantDataRef]);
+  }, [cart.length, firstRestaurantId, firstRestaurantName, restaurantDataRef, zoneBlocked]);
 
   // Approved addons for "Complete your meal".
   useEffect(() => {
@@ -373,12 +407,15 @@ export default function CartScreen() {
   const menuFetchId =
     restaurantData?._id || restaurantData?.restaurantId || restaurantData?.slug || firstRestaurantId || restaurantId;
   const cartEmpty = cart.length === 0;
+  const hasRestaurantData = Boolean(restaurantData);
   useEffect(() => {
     let active = true;
-    if (!menuFetchId || cartEmpty) {
+    if (!menuFetchId || cartEmpty || zoneBlocked) {
       setMoreRestaurantItems([]);
       return undefined;
     }
+    // Wait for the restaurant lookup: it tells us whether this restaurant is reachable at all.
+    if (loadingRestaurant || !hasRestaurantData) return undefined;
     setLoadingMoreItems(true);
     getMenuByRestaurantId(menuFetchId)
       .then((res) => {
@@ -405,7 +442,7 @@ export default function CartScreen() {
     return () => {
       active = false;
     };
-  }, [menuFetchId, cartEmpty]);
+  }, [menuFetchId, cartEmpty, zoneBlocked, loadingRestaurant, hasRestaurantData]);
 
   const restaurantName = restaurantData?.name || cart[0]?.restaurant || "Restaurant";
 
@@ -530,6 +567,8 @@ export default function CartScreen() {
         if (!active || !res?.success || !res?.data?.pricing) return;
         const next = res.data.pricing;
         setPricing(next);
+        setPricingError(null);
+        setZoneBlocked(false);
         if (next.couponError && applied) {
           toast.error(next.couponError);
           setAppliedCoupon(null);
@@ -544,7 +583,29 @@ export default function CartScreen() {
           setManualCouponCode("");
         }
       })
-      .catch(() => active && setPricing(null));
+      .catch((err) => {
+        if (!active) return;
+        // The backend rejected the cart (4xx with a reason): show that reason instead of silently
+        // falling back to the app's estimate. Network/server hiccups keep the estimate as before.
+        const status = err?.status;
+        if (status >= 400 && status < 500 && status !== 401 && status !== 404) {
+          const backendMessage = err?.data?.message || "";
+          // Setup problems (fees "not configured by admin") are for the admin, not the customer:
+          // show a neutral message and keep the real reason in the log.
+          const isSetupProblem = /not configured|configured by admin/i.test(backendMessage);
+          if (isSetupProblem) console.warn("[Cart] Pricing unavailable:", backendMessage);
+          const message =
+            !backendMessage || isSetupProblem
+              ? "Ordering from this restaurant is temporarily unavailable. Please try again in a little while."
+              : backendMessage;
+          setPricingError(message);
+          if (isZoneMismatchMessage(backendMessage)) setZoneBlocked(true);
+          else toast.error(message, { id: "cart-pricing-error" });
+        } else {
+          setPricingError(null);
+        }
+        setPricing(null);
+      });
     return () => {
       active = false;
     };
@@ -870,6 +931,15 @@ export default function CartScreen() {
       Alert.alert("Your cart is empty");
       return;
     }
+    if (zoneBlocked || pricingError) {
+      toast.error(zoneBlocked ? zoneBlockedMessage : pricingError, { id: "cart-pricing-error" });
+      return;
+    }
+    // Don't create an order that this build can't take payment for (Expo Go has no Razorpay).
+    if (selectedPaymentMethod === "razorpay" && !isRazorpayAvailable()) {
+      toast.error(RAZORPAY_UNAVAILABLE_MESSAGE);
+      return;
+    }
 
     setIsPlacingOrder(true);
     try {
@@ -1042,12 +1112,12 @@ export default function CartScreen() {
     }
   };
 
+  // Leave the success screen up while navigating: hiding it first would re-render this page with
+  // the (now cleared) cart and flash "Your cart is empty" before the tracking page appears. The
+  // screen unmounts on navigation, which resets this state anyway. `replace` keeps Back from landing
+  // on the empty cart.
   const handleGoToOrders = () => {
-    setShowOrderSuccess(false);
-    setShowSavingsCongrats(false);
-    setCongrats({ amount: 0, percentage: 0, items: [] });
-    setOrderSuccessSavingsAmount(0);
-    router.push({ pathname: "/orders/[orderId]", params: { orderId: String(placedOrderId), confirmed: "true" } });
+    router.replace({ pathname: "/orders/[orderId]", params: { orderId: String(placedOrderId), confirmed: "true" } });
   };
 
   const addressLine = defaultAddress
@@ -1113,7 +1183,7 @@ export default function CartScreen() {
       >
         {savings > 0 ? (
           <View style={[styles.savings, { backgroundColor: p.isDark ? "rgba(30,58,138,0.2)" : "#F6EDCF" }]}>
-            <Text style={{ fontSize: 14, fontWeight: "500", color: p.isDark ? "#bedbff" : "#193cb8" }}>
+            <Text style={{ fontSize: 14, fontWeight: "500", color: p.isDark ? "#EEDBA0" : "#5E4710" }}>
               Saved {RUPEE}
               {savings} on this order
             </Text>
@@ -1235,6 +1305,14 @@ export default function CartScreen() {
         hasSavedAddress={hasSavedAddress}
         onChange={() => setShowPaymentSheet(true)}
         onPlaceOrder={handlePlaceOrder}
+        zoneBlockedMessage={zoneBlocked ? zoneBlockedMessage : null}
+        pricingError={pricingError}
+        onChangeAddress={openLocationSelector}
+        onClearCart={() => {
+          clearCart();
+          setZoneBlocked(false);
+          setPricingError(null);
+        }}
       />
 
       <PaymentSheet

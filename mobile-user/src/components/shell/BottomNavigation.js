@@ -1,17 +1,22 @@
-// Port of components/user/BottomNavigation.jsx (mobile tab bar: Home, Under ₹X, Orders, Profile).
-// Dining shows this bar too but has no tab, so nothing is highlighted there.
-import { House, ShoppingBag, Tag, User } from "lucide-react-native";
+// Port of components/user/BottomNavigation.jsx: a floating, rounded pill over the page with
+// Home, Search, Under ₹X, Orders and Profile. Search opens the search page (which has no
+// bottom nav, as on the web). Dining shows this bar too but has no tab, so nothing is
+// highlighted there.
+import { router } from "expo-router";
+import { House, Search, ShoppingBag, Tag, User } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getPublicLandingSettings } from "../../api/content";
 import { useAppLocation } from "../../context/LocationContext";
 import { useTheme } from "../../theme/ThemeContext";
-import { shadow, tw } from "../../theme/tokens";
+import { tw } from "../../theme/tokens";
 import Text from "../ui/Text";
+import { BOTTOM_NAV_PILL_HEIGHT } from "./floating";
 
 const TABS = [
-  { name: "index", label: () => "Home", Icon: House },
+  { name: "index", label: () => "Home", Icon: House, fillActive: true },
+  { name: "search", label: () => "Search", Icon: Search, href: "/search" },
   { name: "under-250", label: (limit) => `Under ₹${limit}`, Icon: Tag },
   { name: "orders", label: () => "Orders", Icon: ShoppingBag },
   { name: "profile", label: () => "Profile", Icon: User },
@@ -20,7 +25,7 @@ const TABS = [
 // Expo Router SDK 58 passes { state, descriptors, emitter, navigateToTab, insets } to a
 // custom tabBar (no `navigation`); press handling mirrors its default BottomTabBar.
 export default function BottomNavigation({ state, emitter, navigateToTab }) {
-  const { colors, isDark } = useTheme();
+  const { isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const { zoneId, isOutOfService } = useAppLocation();
   const [limit, setLimit] = useState(250);
@@ -44,46 +49,59 @@ export default function BottomNavigation({ state, emitter, navigateToTab }) {
   if (isOutOfService) return null;
 
   const activeName = state.routes[state.index]?.name;
+  const activeColor = isDark ? "#F3D27A" : "#8C6914";
   const inactive = isDark ? tw.gray400 : tw.slate500;
 
   return (
     <View
+      pointerEvents="box-none"
       style={[
-        styles.bar,
+        styles.wrap,
         {
-          backgroundColor: isDark ? "#1a1a1a" : "#ffffff",
-          borderTopColor: isDark ? tw.gray800 : tw.gray100,
-          paddingBottom: Math.max(insets.bottom, 10),
+          paddingBottom: Math.max(insets.bottom, 12),
+          paddingLeft: Math.max(insets.left, 12),
+          paddingRight: Math.max(insets.right, 12),
         },
       ]}
     >
-      <View style={styles.row}>
-        {TABS.map(({ name, label, Icon }) => {
+      <View
+        accessibilityRole="tablist"
+        style={[
+          styles.nav,
+          { backgroundColor: isDark ? "#1a1a1a" : "#ffffff", borderColor: isDark ? tw.gray800 : "#ECE5D3" },
+        ]}
+      >
+        {TABS.map(({ name, label, Icon, href, fillActive }) => {
           const active = activeName === name;
+          const color = active ? activeColor : inactive;
           return (
             <Pressable
               key={name}
               accessibilityRole="tab"
               accessibilityState={{ selected: active }}
               onPress={() => {
+                if (href) {
+                  router.push(href);
+                  return;
+                }
                 const route = state.routes.find((r) => r.name === name);
                 if (!route) return;
                 const event = emitter.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
                 if (!active && !event.defaultPrevented) navigateToTab(route.key);
               }}
-              style={[
+              style={({ pressed }) => [
                 styles.tab,
-                active && { backgroundColor: isDark ? `${colors.primary}33` : "#F6EDCF" },
+                active && { backgroundColor: isDark ? "rgba(140,105,20,0.25)" : "#F6EDCF" },
+                { transform: [{ scale: pressed ? 0.95 : 1 }] },
               ]}
             >
-              <Icon size={20} color={active ? colors.primary : inactive} strokeWidth={active ? 2.5 : 2} />
-              <Text
-                style={[
-                  styles.label,
-                  { color: active ? colors.primary : inactive, fontWeight: active ? "700" : "600" },
-                ]}
-                numberOfLines={1}
-              >
+              <Icon
+                size={20}
+                color={color}
+                strokeWidth={active ? 2.5 : 2}
+                fill={active && fillActive ? color : "none"}
+              />
+              <Text style={[styles.label, { color, fontWeight: active ? "700" : "600" }]} numberOfLines={1}>
                 {label(limit)}
               </Text>
             </Pressable>
@@ -95,25 +113,29 @@ export default function BottomNavigation({ state, emitter, navigateToTab }) {
 }
 
 const styles = StyleSheet.create({
-  bar: {
-    borderTopWidth: 1,
-    ...shadow.bottomNav,
-  },
-  row: {
+  wrap: { position: "absolute", left: 0, right: 0, bottom: 0, zIndex: 50 },
+  nav: {
+    width: "100%",
+    maxWidth: 448,
+    alignSelf: "center",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    minHeight: 64,
+    gap: 4,
+    paddingHorizontal: 6,
+    height: BOTTOM_NAV_PILL_HEIGHT,
+    borderRadius: 26,
+    borderWidth: 1,
+    boxShadow: "0px 14px 36px -16px rgba(23,19,11,0.35)",
   },
   tab: {
-    width: "22%",
+    flex: 1,
+    minWidth: 0,
+    height: 54,
     alignItems: "center",
     justifyContent: "center",
     gap: 4,
-    paddingVertical: 8,
-    borderRadius: 24,
+    borderRadius: 20,
   },
-  label: { fontSize: 10 },
+  label: { fontSize: 10, lineHeight: 13 },
 });

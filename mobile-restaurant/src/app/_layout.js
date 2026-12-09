@@ -7,7 +7,6 @@ import {
   Poppins_600SemiBold,
   Poppins_700Bold,
   Poppins_800ExtraBold,
-  Poppins_900Black,
   useFonts,
 } from "@expo-google-fonts/poppins";
 import { router, Stack } from "expo-router";
@@ -80,7 +79,6 @@ export default function RootLayout() {
     Poppins_600SemiBold,
     Poppins_700Bold,
     Poppins_800ExtraBold,
-    Poppins_900Black,
   });
   if (!fontsLoaded && !fontError) return null;
   return (

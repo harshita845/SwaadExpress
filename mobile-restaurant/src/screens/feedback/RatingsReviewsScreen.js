@@ -109,8 +109,8 @@ function RatingsReviewsScreen() {
           <Pressable onPress={() => router.dismissTo("/feedback?tab=reviews")} style={styles.linkRow}>
             {({ pressed }) => (
               <>
-                <Text style={[styles.linkText, pressed && { color: "#1447e6" }]}>View order ratings</Text>
-                <ChevronRight size={16} color={pressed ? "#1447e6" : tw.blue600} />
+                <Text style={[styles.linkText, pressed && { color: "#7A5C12" }]}>View order ratings</Text>
+                <ChevronRight size={16} color={pressed ? "#7A5C12" : tw.blue600} />
               </>
             )}
           </Pressable>
@@ -189,7 +189,7 @@ function RatingsReviewsScreen() {
           </Text>
           <Pressable
             onPress={() => setShowNotHelpfulPopup(false)}
-            style={({ pressed }) => [styles.supportBtn, pressed && { backgroundColor: "#1447e6" }]}
+            style={({ pressed }) => [styles.supportBtn, pressed && { backgroundColor: "#7A5C12" }]}
           >
             <Text style={styles.supportText}>Contact Support</Text>
           </Pressable>

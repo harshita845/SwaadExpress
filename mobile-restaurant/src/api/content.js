@@ -33,3 +33,9 @@ export function getBusinessSettings() {
 export function getAppConfig(appName = "restaurant_app") {
   return publicGetOnce(`/app-config/${appName}`, { noCache: true, skipAuthRefresh: true });
 }
+
+// GET /public-config -> data {googleMapsApiKey, ...}: the browser-safe keys the web reads at runtime
+// (Frontend/src/services/publicConfig.js). Public, cached for 5 minutes like the server's header.
+export function getPublicConfig() {
+  return publicGetOnce("/public-config", { skipAuthRefresh: true }).then((res) => res?.data ?? {});
+}

@@ -142,8 +142,8 @@ export default function SignupScreen() {
                     onChange={(v) => setFormData((prev) => ({ ...prev, countryCode: v }))}
                     options={countryCodes.map((c) => ({
                       value: c.code,
-                      label: c.code,
-                      left: <Text style={styles.flag}>{c.flag}</Text>,
+                      // flag and code in one label so "🇮🇳 +91" fits the w-20 trigger
+                      label: `${c.flag} ${c.code}`,
                     }))}
                     placeholder="Code"
                     style={styles.codeTrigger}
@@ -253,9 +253,8 @@ const styles = StyleSheet.create({
     ...shadow.sm,
   },
   phoneRow: { flexDirection: "row", gap: 8 },
-  codeTrigger: { width: 80, height: 44, paddingHorizontal: 8 },
+  codeTrigger: { width: 80, height: 44, paddingHorizontal: 6 },
   codeText: { fontSize: 12 },
-  flag: { fontSize: 12 },
   errorRow: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 },
   errorText: { fontSize: 12, color: tw.red600, flexShrink: 1 },
   submit: {

@@ -82,7 +82,7 @@ export default function AppIntroSplash({ onComplete }) {
         }
       })
       .catch((err) => {
-        console.error("Failed to fetch intro screens", err);
+        console.warn("Failed to fetch intro screens", err);
         if (!cancelled) finish();
       })
       .finally(() => {
@@ -156,7 +156,7 @@ export default function AppIntroSplash({ onComplete }) {
         <Pressable onPress={handleAdClick} style={[styles.visitWrap, { bottom: 64 + insets.bottom }]}>
           {({ pressed }) => (
             <LinearGradient
-              colors={["#ff6900", "#fe9a00"]}
+              colors={["#A67C1A", "#fe9a00"]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={[styles.visit, { transform: [{ scale: pressed ? 0.95 : 1 }] }]}

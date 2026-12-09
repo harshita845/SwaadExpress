@@ -22,8 +22,8 @@ import { ItemDetailSheet, ShareOptionsSheet, SortSheet, UNDER250_SORT_OPTIONS } 
 import { getRestaurantAvailabilityStatus } from "../../components/restaurant-cards";
 import { MenuScanAnimation } from "../../components/restaurant/Skeletons";
 import AddToCartAnimation from "../../components/shell/AddToCartAnimation";
-import { measureSourcePosition, useFloatingBottom } from "../../components/shell/floating";
-import { Screen, Text, toast } from "../../components/ui";
+import { measureSourcePosition, useBottomNavSpace, useFloatingBottom } from "../../components/shell/floating";
+import { Grayscale, Screen, Text, toast } from "../../components/ui";
 import { useAuth } from "../../context/AuthContext";
 import { useCart } from "../../context/CartContext";
 import { useAppLocation } from "../../context/LocationContext";
@@ -124,6 +124,7 @@ export default function Under250Screen() {
   const lastScrollYRef = useRef(0);
   const [cartBottomWeb, setCartBottomWeb] = useState(92);
   const cartBottom = useFloatingBottom(cartBottomWeb, true);
+  const navSpace = useBottomNavSpace();
 
   useEffect(() => {
     locationRef.current = location;
@@ -789,14 +790,19 @@ export default function Under250Screen() {
 
   return (
     <Screen background={isDark ? "#0a0a0a" : "#ffffff"}>
-      <View style={{ flex: 1, opacity: isOutOfService ? 0.75 : 1 }}>
+      {/* Out of service: the web's "grayscale opacity-75" on the page. */}
+      <Grayscale
+        enabled={isOutOfService}
+        color={isDark ? "#0a0a0a" : "#ffffff"}
+        style={{ flex: 1, opacity: isOutOfService ? 0.75 : 1 }}
+      >
         <FlatList
           data={rows}
           keyExtractor={(row) => row.key}
           renderItem={renderRow}
           stickyHeaderIndices={[1]}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingBottom: 24 }}
+          contentContainerStyle={{ paddingBottom: 24 + navSpace }}
           scrollEventThrottle={50}
           onLayout={(e) => {
             metricsRef.current.layoutH = e.nativeEvent.layout.height;
@@ -829,7 +835,7 @@ export default function Under250Screen() {
           initialNumToRender={6}
           windowSize={7}
         />
-      </View>
+      </Grayscale>
 
       <SortSheet
         visible={showSortPopup}

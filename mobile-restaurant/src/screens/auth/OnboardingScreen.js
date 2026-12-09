@@ -922,63 +922,62 @@ export default function OnboardingScreen() {
 
   return (
     <Screen background={tw.gray100}>
-      <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          <Pressable onPress={() => router.push("/explore")} style={styles.closeBtn} hitSlop={6} accessibilityLabel="Close onboarding">
-            <X size={20} color={tw.gray600} />
-          </Pressable>
-          <Text style={styles.headerTitle}>Restaurant onboarding</Text>
-        </View>
-        <View style={styles.headerRight}>
-          <Text style={styles.stepText}>STEP {step} OF 3</Text>
-          <Pressable
-            onPress={handleLogout}
-            disabled={isLoggingOut}
-            style={({ pressed }) => [styles.logoutBtn, pressed && { backgroundColor: tw.red50 }, isLoggingOut && { opacity: 0.5 }]}
-            accessibilityLabel="Logout"
-          >
-            <LogOut size={16} color={tw.red600} />
-          </Pressable>
-        </View>
-      </View>
-
+      {/* Web: min-h-full flex flex-col page in the document flow, so the header scrolls away with
+          the form and Back/Continue sit after the content (hidden while the keyboard is open). */}
       <KeyboardAvoidingView behavior="padding" style={styles.flex}>
-        <ScrollView
-          ref={scrollRef}
-          style={styles.flex}
-          contentContainerStyle={styles.main}
-          keyboardShouldPersistTaps="handled"
-        >
-          {loading ? <Text style={styles.loadingText}>Loading...</Text> : step === 1 ? renderStep1() : step === 2 ? renderStep2() : renderStep3()}
-        </ScrollView>
-
-        {error ? <Text style={styles.error}>{error}</Text> : null}
-
-        {!keyboardOpen ? (
-          <View style={[styles.footer, { paddingBottom: 12 + insets.bottom }]}>
-            <Pressable
-              disabled={step === 1 || saving}
-              onPress={() => {
-                setStep((s) => Math.max(1, s - 1));
-                scrollTop();
-              }}
-              style={[styles.backBtn, (step === 1 || saving) && styles.disabled]}
-            >
-              <Text style={styles.backText}>Back</Text>
-            </Pressable>
-            <Pressable
-              onPress={handleNext}
-              disabled={saving}
-              style={({ pressed }) => [
-                styles.nextBtn,
-                { backgroundColor: pressed ? colors.primaryStrong : colors.primary },
-                saving && styles.disabled,
-              ]}
-            >
-              <Text style={styles.nextText}>{nextLabel}</Text>
-            </Pressable>
+        <ScrollView ref={scrollRef} style={styles.flex} keyboardShouldPersistTaps="handled">
+          <View style={styles.header}>
+            <View style={styles.headerLeft}>
+              <Pressable onPress={() => router.push("/explore")} style={styles.closeBtn} hitSlop={6} accessibilityLabel="Close onboarding">
+                <X size={20} color={tw.gray600} />
+              </Pressable>
+              <Text style={styles.headerTitle}>Restaurant onboarding</Text>
+            </View>
+            <View style={styles.headerRight}>
+              <Text style={styles.stepText}>STEP {step} OF 3</Text>
+              <Pressable
+                onPress={handleLogout}
+                disabled={isLoggingOut}
+                style={({ pressed }) => [styles.logoutBtn, pressed && { backgroundColor: tw.red50 }, isLoggingOut && { opacity: 0.5 }]}
+                accessibilityLabel="Logout"
+              >
+                <LogOut size={16} color={tw.red600} />
+              </Pressable>
+            </View>
           </View>
-        ) : null}
+
+          <View style={styles.main}>
+            {loading ? <Text style={styles.loadingText}>Loading...</Text> : step === 1 ? renderStep1() : step === 2 ? renderStep2() : renderStep3()}
+          </View>
+
+          {error ? <Text style={styles.error}>{error}</Text> : null}
+
+          {!keyboardOpen ? (
+            <View style={[styles.footer, { paddingBottom: 12 + insets.bottom }]}>
+              <Pressable
+                disabled={step === 1 || saving}
+                onPress={() => {
+                  setStep((s) => Math.max(1, s - 1));
+                  scrollTop();
+                }}
+                style={[styles.backBtn, (step === 1 || saving) && styles.disabled]}
+              >
+                <Text style={styles.backText}>Back</Text>
+              </Pressable>
+              <Pressable
+                onPress={handleNext}
+                disabled={saving}
+                style={({ pressed }) => [
+                  styles.nextBtn,
+                  { backgroundColor: pressed ? colors.primaryStrong : colors.primary },
+                  saving && styles.disabled,
+                ]}
+              >
+                <Text style={styles.nextText}>{nextLabel}</Text>
+              </Pressable>
+            </View>
+          ) : null}
+        </ScrollView>
       </KeyboardAvoidingView>
 
       <ImageSourcePicker
@@ -1022,7 +1021,7 @@ const styles = StyleSheet.create({
   sectionLead: { fontSize: 14, lineHeight: 20, color: tw.gray600, marginBottom: 16 },
   locationLead: { fontSize: 14, lineHeight: 20, color: tw.gray700 },
   zoneBlock: { paddingTop: 8 },
-  select: { marginTop: 4, borderColor: "#e8dde3" },
+  select: { marginTop: 4, borderColor: "#E6DEC8" }, // border-input
   small: { fontSize: 12, lineHeight: 16, color: tw.gray500 },
   profileRow: { flexDirection: "row", alignItems: "center", gap: 16 },
   avatar: {

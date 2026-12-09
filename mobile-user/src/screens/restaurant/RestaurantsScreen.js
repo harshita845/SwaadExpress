@@ -1,5 +1,7 @@
-// Port of Frontend/src/modules/Food/pages/user/restaurants/Restaurants.jsx ("All Restaurants").
-// The web Footer is desktop-only (hidden md:block) and is not rendered.
+// Port of Frontend/src/modules/Food/pages/user/restaurants/Restaurants.jsx ("All Restaurants"):
+// a gold back button, the count of restaurants delivering here, and rounded cards with the
+// photo on the left (rating chip, favourite heart) and name, area, cuisines, time and real
+// distance on the right. The web Footer is desktop-only (hidden md:block) and is not rendered.
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { ArrowLeft, Clock, Heart, MapPin, Star } from "lucide-react-native";
@@ -7,15 +9,15 @@ import { useEffect, useState } from "react";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { RestaurantGridSkeleton } from "../../components/restaurant/Skeletons";
-import { AppImage, Screen, Text, useDelayedLoading } from "../../components/ui";
+import { AppImage, GrayscaleLayer, ScalePressable, Screen, Text, grayscaleFilter, useDelayedLoading } from "../../components/ui";
 import { getRestaurants } from "../../api";
 import { useAppLogo } from "../../context/AppSettingsContext";
 import { useAppLocation } from "../../context/LocationContext";
 import { useProfile } from "../../context/ProfileContext";
-import { goTo } from "../../navigation/back";
+import { useAppBack } from "../../navigation/back";
 import { useTheme } from "../../theme/ThemeContext";
 import { tw } from "../../theme/tokens";
-import { normalizeImageUrl } from "./lib";
+import { calculateDistanceKm, normalizeImageUrl } from "./lib";
 
 const pickRestaurantImage = (r) => {
   const candidates = [
@@ -30,7 +32,7 @@ const pickRestaurantImage = (r) => {
 };
 
 function RestaurantRow({ restaurant }) {
-  const { colors, isDark } = useTheme();
+  const { isDark } = useTheme();
   const { addFavorite, removeFavorite, isFavorite } = useProfile();
   const favorite = !restaurant.isBanned && isFavorite(restaurant.slug);
   const toggle = () => {
@@ -48,68 +50,90 @@ function RestaurantRow({ restaurant }) {
         image: restaurant.image,
       });
   };
-  const muted = isDark ? tw.gray400 : tw.gray600;
+  const muted = isDark ? tw.gray400 : tw.gray500;
   return (
     <Pressable
       disabled={restaurant.isBanned}
       onPress={() => router.push(`/restaurants/${restaurant.slug}`)}
-      style={[
+      style={({ pressed }) => [
         styles.card,
-        { backgroundColor: isDark ? "#1a1a1a" : "#ffffff", borderColor: isDark ? tw.gray800 : tw.gray200 },
-        restaurant.isBanned && { opacity: 0.75, filter: [{ grayscale: 1 }] },
+        { backgroundColor: isDark ? "#1a1a1a" : "#ffffff", borderColor: isDark ? tw.gray800 : "#ECE5D3" },
+        pressed && { transform: [{ scale: 0.99 }] },
+        restaurant.isBanned && { opacity: 0.75 },
+        restaurant.isBanned && grayscaleFilter(),
       ]}
     >
-      <View style={{ flexDirection: "row", minHeight: 120, flex: 1 }}>
-        <View style={{ flex: 1, padding: 12, minWidth: 0, justifyContent: "space-between", gap: 8 }}>
-          <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 8, marginBottom: 8 }}>
-            <View style={{ flex: 1, minWidth: 0, paddingRight: 8 }}>
-              <Text numberOfLines={2} style={{ fontSize: 16, fontWeight: "600", marginBottom: 4, color: isDark ? "#ffffff" : tw.gray900 }}>
-                {restaurant.name}
-              </Text>
-              <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: "500", marginBottom: 8, color: muted }}>
-                {restaurant.cuisine}
-              </Text>
-              <View style={[styles.ratingChip, { backgroundColor: isDark ? "rgba(113,63,18,0.3)" : "#fefce8" }]}>
-                <Star size={12} color={tw.yellow400} fill={tw.yellow400} />
-                <Text style={{ fontSize: 12, fontWeight: "700", color: isDark ? tw.yellow400 : "#a65f00" }}>{restaurant.rating.toFixed(1)}</Text>
+      <View style={styles.row}>
+        <View style={[styles.media, { backgroundColor: isDark ? tw.gray800 : tw.gray100 }]}>
+          <AppImage src={restaurant.image || null} width={170} placeholderType="shop" style={StyleSheet.absoluteFill} />
+          <View style={[styles.ratingChip, { backgroundColor: isDark ? "rgba(0,0,0,0.7)" : "rgba(255,255,255,0.95)" }]}>
+            <Star size={12} color="#B8902A" fill="#B8902A" />
+            <Text style={[styles.ratingText, { color: isDark ? "#ffffff" : tw.gray900 }]}>{restaurant.rating.toFixed(1)}</Text>
+          </View>
+          {!restaurant.isBanned ? (
+            <ScalePressable
+              scaleTo={0.9}
+              onPress={toggle}
+              accessibilityLabel={favorite ? "Remove from favourites" : "Save to favourites"}
+              style={[styles.heart, { backgroundColor: isDark ? "rgba(0,0,0,0.6)" : "rgba(255,255,255,0.95)" }]}
+            >
+              <Heart
+                size={16}
+                color={favorite ? tw.red500 : isDark ? tw.gray200 : tw.gray700}
+                fill={favorite ? tw.red500 : "transparent"}
+              />
+            </ScalePressable>
+          ) : null}
+        </View>
+
+        <View style={styles.body}>
+          <View style={styles.titleRow}>
+            <Text numberOfLines={2} style={[styles.name, { color: isDark ? "#ffffff" : tw.gray900 }]}>
+              {restaurant.name}
+            </Text>
+            {restaurant.pureVeg ? (
+              <View style={styles.pureVeg}>
+                <View style={styles.pureVegDot} />
+                <Text style={styles.pureVegText}>Pure Veg</Text>
               </View>
-            </View>
-            {!restaurant.isBanned ? (
-              <Pressable onPress={toggle} hitSlop={6} style={styles.heart}>
-                <Heart
-                  size={16}
-                  color={favorite ? (isDark ? "#ff6467" : tw.red500) : isDark ? tw.gray500 : tw.gray400}
-                  fill={favorite ? (isDark ? "#ff6467" : tw.red500) : "transparent"}
-                />
-              </Pressable>
             ) : null}
           </View>
-          <View style={[styles.bottomRow, { borderTopColor: isDark ? tw.gray800 : tw.gray200 }]}>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 8, rowGap: 4, flex: 1 }}>
-              <View style={styles.meta}>
-                <Clock size={12} color={muted} />
-                <Text style={{ fontSize: 12, fontWeight: "500", color: muted }}>{restaurant.deliveryTime}</Text>
-              </View>
-              <View style={styles.meta}>
-                <MapPin size={12} color={muted} />
-                <Text style={{ fontSize: 12, fontWeight: "500", color: muted }}>{restaurant.distance}</Text>
-              </View>
+          {restaurant.area ? (
+            <Text numberOfLines={1} style={[styles.sub, styles.mt4, { color: muted }]}>
+              {restaurant.area}
+            </Text>
+          ) : null}
+          <Text numberOfLines={1} style={[styles.sub, styles.mt2, { color: muted }]}>
+            {restaurant.cuisinesText}
+          </Text>
+
+          <View style={styles.metaRow}>
+            <View style={styles.meta}>
+              <Clock size={14} color="#8C6914" />
+              <Text style={[styles.metaText, { color: isDark ? tw.gray300 : tw.gray700 }]}>{restaurant.deliveryTime}</Text>
             </View>
+            {restaurant.distance ? (
+              <View style={styles.meta}>
+                <MapPin size={14} color={tw.gray500} />
+                <Text style={[styles.metaText, { color: tw.gray500 }]}>{restaurant.distance}</Text>
+              </View>
+            ) : null}
+          </View>
+          <View style={styles.ctaWrap}>
             {restaurant.isBanned ? (
               <View style={styles.offline}>
-                <Text style={{ fontSize: 12, fontWeight: "600", color: "#ffffff" }}>Offline</Text>
+                <Text style={styles.offlineText}>Offline</Text>
               </View>
             ) : (
-              <View style={[styles.orderNow, { backgroundColor: colors.primary }]}>
-                <Text style={{ fontSize: 12, fontWeight: "500", color: "#ffffff" }}>Order Now</Text>
+              <View style={styles.orderNow}>
+                <Text style={styles.orderNowText}>Order Now</Text>
               </View>
             )}
           </View>
         </View>
-        <View style={{ width: 144 }}>
-          <AppImage src={restaurant.image || null} width={144} placeholderType="shop" style={StyleSheet.absoluteFill} />
-        </View>
       </View>
+      {/* The web's "grayscale opacity-75" for a banned restaurant. */}
+      {restaurant.isBanned ? <GrayscaleLayer color={isDark ? "#1a1a1a" : "#ffffff"} /> : null}
     </Pressable>
   );
 }
@@ -119,7 +143,8 @@ function EndOfList() {
   const logo = useAppLogo();
   const line = isDark ? ["transparent", "#27272a", "#3f3f46"] : ["transparent", tw.gray200, tw.gray300];
   return (
-    <View style={{ paddingTop: 40, paddingBottom: 24, alignItems: "center" }}>
+    // marginTop: the list wrapper's space-y-6; pt-10 pb-6 inside.
+    <View style={{ marginTop: 24, paddingTop: 40, paddingBottom: 24, alignItems: "center" }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 16, width: "100%", maxWidth: 320 }}>
         <LinearGradient colors={line} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 1, flex: 1 }} />
         <View style={[styles.logoRing, { borderColor: isDark ? "rgba(39,39,42,0.6)" : tw.gray100 }]}>
@@ -145,10 +170,13 @@ function EndOfList() {
 export default function RestaurantsScreen() {
   const { isDark } = useTheme();
   const insets = useSafeAreaInsets();
-  const { zoneId } = useAppLocation();
+  const goBack = useAppBack();
+  const { location: userLocation, zoneId } = useAppLocation();
   const [restaurants, setRestaurants] = useState([]);
   const [loading, setLoading] = useState(true);
   const showSkeleton = useDelayedLoading(loading);
+  const userLat = userLocation?.latitude;
+  const userLng = userLocation?.longitude;
 
   useEffect(() => {
     let cancelled = false;
@@ -165,15 +193,30 @@ export default function RestaurantsScreen() {
           const isBanned = Boolean(
             r?.isBanned === true || r?.status === "banned" || (r?.status === "rejected" && /disabled by admin|banned/i.test(r?.rejectionReason || "")),
           );
+          const cuisine = Array.isArray(r?.cuisines) && r.cuisines.length > 0 ? r.cuisines[0] : "Multi-cuisine";
+          const cuisinesText =
+            Array.isArray(r?.cuisines) && r.cuisines.length > 0 ? r.cuisines.slice(0, 3).join(" • ") : cuisine;
+          // Real distance only: the server's value, else computed from the user's location, else hidden.
+          const coords = r?.location?.coordinates;
+          let distance = "";
+          if (typeof r?.distance === "number") distance = `${r.distance.toFixed(1)} km`;
+          else if (r?.distanceText) distance = r.distanceText;
+          else if (Array.isArray(coords) && coords.length === 2 && userLat && userLng) {
+            const km = calculateDistanceKm(userLat, userLng, coords[1], coords[0]);
+            if (Number.isFinite(km)) distance = `${km.toFixed(1)} km`;
+          }
           return {
             id: r?._id || r?.restaurantId || slug,
             isBanned,
             slug,
             name: r?.name || "Unknown Restaurant",
-            cuisine: Array.isArray(r?.cuisines) && r.cuisines.length > 0 ? r.cuisines[0] : "Multi-cuisine",
+            cuisine,
             rating: Number(r?.rating || 0) || 4.5,
             deliveryTime: r?.estimatedDeliveryTime || (r?.estimatedDeliveryTimeMinutes ? `${r.estimatedDeliveryTimeMinutes} mins` : "25-30 mins"),
-            distance: r?.distance ? (typeof r.distance === "number" ? `${r.distance.toFixed(1)} km` : r.distance) : "1.2 km",
+            distance,
+            cuisinesText,
+            area: r?.location?.area || r?.area || r?.city || "",
+            pureVeg: Boolean(r?.pureVegRestaurant),
             priceRange: r?.priceRange || "$$",
             image: pickRestaurantImage(r),
           };
@@ -189,31 +232,38 @@ export default function RestaurantsScreen() {
     return () => {
       cancelled = true;
     };
-  }, [zoneId]);
-
-  const header = (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 16 }}>
-      {/* Web: <Link to="/">. */}
-      <Pressable onPress={() => goTo("/")} hitSlop={6} style={styles.back}>
-        <ArrowLeft size={16} color={isDark ? tw.gray100 : tw.gray900} />
-      </Pressable>
-      <Text style={{ fontSize: 18, fontWeight: "700", color: isDark ? "#ffffff" : tw.gray900 }}>All Restaurants</Text>
-    </View>
-  );
+  }, [zoneId, userLat, userLng]);
 
   const hasRestaurants = restaurants.length > 0;
 
+  const header = (
+    <View style={styles.header}>
+      <ScalePressable
+        scaleTo={0.9}
+        onPress={goBack}
+        accessibilityLabel="Back"
+        style={[styles.back, { backgroundColor: isDark ? tw.gray800 : "#F6EDCF" }]}
+      >
+        <ArrowLeft size={20} color={isDark ? tw.gray100 : "#8C6914"} />
+      </ScalePressable>
+      <View>
+        <Text style={[styles.title, { color: isDark ? "#ffffff" : tw.gray900 }]}>All Restaurants</Text>
+        {hasRestaurants ? (
+          <Text style={[styles.subtitle, { color: isDark ? tw.gray400 : tw.gray500 }]}>
+            {restaurants.length} restaurants delivering to you
+          </Text>
+        ) : null}
+      </View>
+    </View>
+  );
+
   return (
-    <Screen background={isDark ? "#0a0a0a" : "#fefdf8"}>
-      <LinearGradient
-        colors={isDark ? ["#0a0a0a", "#0a0a0a", "#0a0a0a"] : ["rgba(254,252,232,0.3)", "#ffffff", "rgba(255,247,237,0.2)"]}
-        style={StyleSheet.absoluteFill}
-      />
+    <Screen background={isDark ? "#0a0a0a" : "#FAF8F3"}>
       <FlatList
         data={showSkeleton || !hasRestaurants ? [] : restaurants}
         keyExtractor={(r) => String(r.id)}
         renderItem={({ item }) => <RestaurantRow restaurant={item} />}
-        ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
+        ItemSeparatorComponent={() => <View style={{ height: 16 }} />}
         ListHeaderComponent={
           <View>
             {header}
@@ -223,7 +273,7 @@ export default function RestaurantsScreen() {
                 <Text style={{ fontSize: 14, color: tw.gray500 }}>No restaurants available right now.</Text>
               </View>
             ) : null}
-            {!showSkeleton && hasRestaurants ? <View style={{ height: 8 }} /> : null}
+            {!showSkeleton && hasRestaurants ? <View style={{ height: 4 }} /> : null}
           </View>
         }
         ListFooterComponent={!showSkeleton && hasRestaurants ? <EndOfList /> : null}
@@ -234,21 +284,71 @@ export default function RestaurantsScreen() {
 }
 
 const styles = StyleSheet.create({
-  back: { height: 32, width: 32, borderRadius: 999, alignItems: "center", justifyContent: "center" },
-  card: {
-    borderRadius: 12,
-    borderWidth: 1,
-    overflow: "hidden",
-    paddingTop: 24,
-    paddingBottom: 4,
+  header: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 16 },
+  back: { height: 44, width: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
+  title: { fontSize: 18, lineHeight: 28, fontWeight: "700" },
+  subtitle: { fontSize: 12, lineHeight: 16, marginTop: 2 },
+  card: { borderRadius: 24, borderWidth: 1, overflow: "hidden", padding: 12 },
+  row: { flexDirection: "row", gap: 14 },
+  media: { width: "38%", maxWidth: 170, aspectRatio: 1 / 0.95, borderRadius: 18, overflow: "hidden", flexShrink: 0 },
+  ratingChip: {
+    position: "absolute",
+    bottom: 8,
+    left: 8,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    borderRadius: 8,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
     boxShadow: "0px 1px 2px rgba(0,0,0,0.05)",
   },
-  ratingChip: { flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start", paddingHorizontal: 6, paddingVertical: 2, borderRadius: 999 },
-  heart: { height: 28, width: 28, borderRadius: 999, alignItems: "center", justifyContent: "center" },
-  bottomRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, paddingTop: 8, borderTopWidth: 1 },
+  ratingText: { fontSize: 11, lineHeight: 16.5, fontWeight: "700" },
+  heart: {
+    position: "absolute",
+    top: 8,
+    right: 8,
+    height: 32,
+    width: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    boxShadow: "0px 1px 2px rgba(0,0,0,0.05)",
+  },
+  body: { flex: 1, minWidth: 0, paddingVertical: 4 },
+  titleRow: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 8 },
+  name: { flexShrink: 1, fontSize: 16, lineHeight: 22, fontWeight: "600" },
+  pureVeg: {
+    flexShrink: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 9999,
+    backgroundColor: tw.green50,
+  },
+  pureVegDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: tw.green600 },
+  pureVegText: { fontSize: 10, lineHeight: 15, fontWeight: "700", color: tw.green700 },
+  sub: { fontSize: 12, lineHeight: 16 },
+  mt4: { marginTop: 4 },
+  mt2: { marginTop: 2 },
+  metaRow: { marginTop: "auto", paddingTop: 10, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 4 },
   meta: { flexDirection: "row", alignItems: "center", gap: 4 },
+  metaText: { fontSize: 12, lineHeight: 16, fontWeight: "600" },
+  ctaWrap: { paddingTop: 10, flexDirection: "row" },
   offline: { backgroundColor: tw.gray400, paddingHorizontal: 12, paddingVertical: 4, borderRadius: 6 },
-  orderNow: { height: 28, paddingHorizontal: 12, borderRadius: 8, alignItems: "center", justifyContent: "center" },
-  logoRing: { borderWidth: 4, borderRadius: 999 },
+  offlineText: { fontSize: 12, fontWeight: "600", color: "#ffffff" },
+  orderNow: {
+    height: 32,
+    paddingHorizontal: 16,
+    borderRadius: 9999,
+    backgroundColor: "#F6EDCF",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  orderNowText: { fontSize: 12, fontWeight: "700", color: "#8C6914" },
+  // ring-4 is an outline on the web: it takes no layout space.
+  logoRing: { borderWidth: 4, borderRadius: 999, margin: -4 },
   logoCircle: { height: 56, width: 56, borderRadius: 999, borderWidth: 1, padding: 10, overflow: "hidden", boxShadow: "0px 1px 2px rgba(0,0,0,0.05)" },
 });

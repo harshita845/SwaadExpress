@@ -281,12 +281,12 @@ export function CategoryCard({ category, expanded, onToggleExpand, onToggle, bus
                 <Text style={[styles.statText, { color: pal.green700 }]}>All items live</Text>
               </View>
             ) : (
-              <View style={[styles.statPill, { backgroundColor: "rgba(255,241,242,0.5)", borderColor: "rgba(255,228,230,0.5)" }]}>
+              <View style={[styles.statPill, { backgroundColor: "rgba(251,247,235,0.5)", borderColor: "rgba(246,237,207,0.5)" }]}>
                 <View style={[styles.statDot, { backgroundColor: pal.rose500 }]} />
                 <Text style={[styles.statText, { color: pal.rose700 }]}>{outCount} Items paused</Text>
               </View>
             )}
-            <View style={[styles.statPill, { backgroundColor: "rgba(239,246,255,0.5)", borderColor: "rgba(219,234,254,0.5)" }]}>
+            <View style={[styles.statPill, { backgroundColor: "rgba(251,247,235,0.5)", borderColor: "rgba(246,237,207,0.5)" }]}>
               <Text style={[styles.statText, { color: pal.blue700 }]}>{recommended} Recommended</Text>
             </View>
           </View>
@@ -627,10 +627,11 @@ const styles = StyleSheet.create({
   },
   catHeader: { backgroundColor: "#ffffff", paddingHorizontal: 24, paddingVertical: 20, flexDirection: "row", alignItems: "center", gap: 16 },
   catHeadInfo: { flex: 1, minWidth: 0 },
-  catTitleRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 8, marginBottom: 8 },
+  catTitleRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 12, marginBottom: 8 }, // gap-3 both ways
   catName: { fontSize: 20, fontWeight: "900", color: pal.slate950, letterSpacing: -0.5 },
-  catChips: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
-  catChip: { borderRadius: 9999, paddingHorizontal: 12, paddingVertical: 4 },
+  // flex items-center gap-2 (no wrap): in the narrow column the chips shrink and their text wraps.
+  catChips: { flexDirection: "row", alignItems: "center", gap: 8, maxWidth: "100%" },
+  catChip: { borderRadius: 9999, paddingHorizontal: 12, paddingVertical: 4, flexShrink: 1 },
   catChipText: { fontSize: 10, fontWeight: "900", textTransform: "uppercase", letterSpacing: 0.5 },
   catStats: { flexDirection: "row", flexWrap: "wrap", gap: 12, marginTop: 16 },
   statPill: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, borderWidth: 1 },

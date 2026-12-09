@@ -72,6 +72,15 @@ before(async () => {
     ids.restaurant = oid();
     ids.user = oid();
     ids.rider = oid();
+    // Orders never cross zones: the restaurant and the customer are both in this zone.
+    const { FoodZone } = await import('../src/modules/food/admin/models/zone.model.js');
+    await FoodZone.collection.insertOne({
+        _id: ids.zone, name: 'Indore Zone', isActive: true, isRadiusEnabled: false,
+        coordinates: [
+            { latitude: 22.6, longitude: 75.75 }, { latitude: 22.85, longitude: 75.75 },
+            { latitude: 22.85, longitude: 76 }, { latitude: 22.6, longitude: 76 },
+        ],
+    });
     await mongoose.model('FoodRestaurant').collection.insertOne({
         _id: ids.restaurant, restaurantName: 'Test Kitchen', status: 'approved', isAcceptingOrders: true,
         zoneId: ids.zone, location: { type: 'Point', coordinates: [REST.lng, REST.lat] },

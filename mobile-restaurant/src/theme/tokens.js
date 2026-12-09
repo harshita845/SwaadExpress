@@ -22,6 +22,7 @@ export const tw = {
   slate900: "#0f172b",
   green50: "#f0fdf4",
   green100: "#dcfce7",
+  green200: "#b9f8cf",
   green500: "#00c950",
   green600: "#00a63e",
   green700: "#008236",
@@ -31,9 +32,9 @@ export const tw = {
   red500: "#fb2c36",
   red600: "#e7000b",
   red700: "#c10007",
-  orange50: "#fff7ed",
-  orange100: "#ffedd4",
-  orange500: "#ff6900",
+  orange50: "#FBF7EB",
+  orange100: "#F6EDCF",
+  orange500: "#A67C1A",
   amber500: "#fe9a00",
   yellow400: "#fdc700",
   blue50: "#FBF7EB",
@@ -51,7 +52,7 @@ export const brand = {
   rtBorder: "#EEDBA0", // --rt-border (drawer and card borders)
   text: "#1f1f24", // --rt-text
   muted: "#6d6470", // --rt-muted (captions)
-  headerGradient: ["#B8902A", "#8C6914"], // RestaurantNavbar bg-gradient-to-r, fixed
+  headerGradient: ["#FFFDF7", "#FBF4E2"], // RestaurantNavbar bg-[linear-gradient(180deg,#FFFDF7,#FBF4E2)], fixed
   onlineDot: "#00e676",
   loginRed: "#8C6914",
   outletPink: "#8C6914",
@@ -75,7 +76,7 @@ export function mixWithWhite(hex, amount) {
 // Light only: the restaurant panel has no dark mode (audit §5.5).
 export const light = {
   dark: false,
-  background: tw.gray50,
+  background: "#FAF8F3", // global.css --background (page/body)
   card: brand.surface,
   foreground: brand.text,
   text: brand.text,
@@ -94,10 +95,10 @@ export const light = {
   border: tw.gray200,
   borderLight: tw.gray100,
   rtBorder: brand.rtBorder,
-  input: tw.gray300,
+  input: "#E6DEC8", // global.css --input (SwaadExpress)
   destructive: tw.red600,
   success: tw.green600,
-  warning: "#f54900", // orange-600
+  warning: "#8C6914", // orange-600
   info: tw.blue600,
   star: tw.yellow400,
   surface: tw.gray50,
@@ -180,5 +181,7 @@ export const fontFamilyByWeight = {
   "700": "Poppins_700Bold",
   bold: "Poppins_700Bold",
   "800": "Poppins_800ExtraBold",
-  "900": "Poppins_900Black",
+  // The web loads Poppins 300-800 only (index.html) with font-synthesis: none, so font-black (900)
+  // renders as ExtraBold there.
+  "900": "Poppins_800ExtraBold",
 };

@@ -21,7 +21,7 @@ export default function LocationSearch({ value, onChangeText, suggestions, searc
         />
         {searching ? (
           <View style={styles.spinner} pointerEvents="none">
-            <ActivityIndicator size={16} color="#ff6900" />
+            <ActivityIndicator size={16} color="#A67C1A" />
           </View>
         ) : null}
       </View>
@@ -36,7 +36,7 @@ export default function LocationSearch({ value, onChangeText, suggestions, searc
                 style={({ pressed }) => [
                   styles.item,
                   i < suggestions.length - 1 && styles.itemBorder,
-                  pressed && { backgroundColor: "#fff7ed" },
+                  pressed && { backgroundColor: "#FBF7EB" },
                 ]}
               >
                 <Text style={styles.itemText} numberOfLines={1}>

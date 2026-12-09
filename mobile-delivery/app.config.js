@@ -1,23 +1,39 @@
 const fs = require("fs");
 const path = require("path");
 
-// Push needs Firebase's google-services.json for com.cityfood.user. Until it is
-// added (see CONVERSION_CHECKLIST.md), the app builds without FCM.
-const googleServicesFile = fs.existsSync(path.join(__dirname, "google-services.json"))
-  ? "./google-services.json"
-  : undefined;
+const ANDROID_PACKAGE = "in.swaadexpres.delivery";
+
+// Push needs a google-services.json that has an Android client for ANDROID_PACKAGE. A file made
+// for another package fails the Gradle build, so it is only used when it matches; until then
+// the app builds and runs without FCM push (same as mobile-user).
+function matchingGoogleServicesFile() {
+  const file = path.join(__dirname, "google-services.json");
+  if (!fs.existsSync(file)) return undefined;
+  try {
+    const clients = JSON.parse(fs.readFileSync(file, "utf8")).client || [];
+    const match = clients.some(
+      (c) => c?.client_info?.android_client_info?.package_name === ANDROID_PACKAGE,
+    );
+    return match ? "./google-services.json" : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+const googleServicesFile = matchingGoogleServicesFile();
 
 module.exports = {
   expo: {
     name: "SwaadExpress Delivery",
-    slug: "cityfood-delivery",
-    scheme: "cityfood-delivery",
+    slug: "swaadexpress-delivery",
+    owner: "harshita412",
+    scheme: "swaadexpress-delivery",
     version: "1.0.0",
     orientation: "portrait",
     icon: "./assets/icon.png",
     userInterfaceStyle: "automatic",
     android: {
-      package: "com.cityfood.delivery",
+      package: ANDROID_PACKAGE,
       versionCode: 1,
       adaptiveIcon: {
         foregroundImage: "./assets/android-icon-foreground.png",
@@ -98,6 +114,11 @@ module.exports = {
     ],
     experiments: {
       typedRoutes: false,
+    },
+    extra: {
+      eas: {
+        projectId: "a5205e1a-0b92-4e43-b0c2-6348b5c0c544",
+      },
     },
   },
 };

@@ -1,6 +1,6 @@
 // Third-party geocoding calls AddressSelectorPage.jsx makes straight from the browser:
 // Google Geocoding (when a Maps key is set) and Nominatim. Same URLs and parsing as the web.
-import { GOOGLE_MAPS_API_KEY } from "../../config";
+import { getGoogleMapsApiKey } from "../../lib/publicConfig";
 
 export const DEFAULT_COORDS = [22.7196, 75.8577];
 
@@ -43,9 +43,9 @@ export async function forwardGeocodeAddress(query) {
   const cleanQuery = String(query || "").trim();
   if (!cleanQuery) return null;
   try {
-    if (GOOGLE_MAPS_API_KEY) {
+    if (getGoogleMapsApiKey()) {
       const res = await fetch(
-        `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(cleanQuery)}&key=${GOOGLE_MAPS_API_KEY}`,
+        `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(cleanQuery)}&key=${getGoogleMapsApiKey()}`,
       );
       const data = await res.json();
       if (data.status === "OK" && data.results?.length > 0) {
@@ -84,8 +84,8 @@ export async function forwardGeocodeAddress(query) {
  */
 export async function reverseGeocodeForForm(lat, lng) {
   try {
-    if (GOOGLE_MAPS_API_KEY) {
-      const res = await fetch(`https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lng}&key=${GOOGLE_MAPS_API_KEY}`);
+    if (getGoogleMapsApiKey()) {
+      const res = await fetch(`https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lng}&key=${getGoogleMapsApiKey()}`);
       const data = await res.json();
       if (data.status === "OK" && data.results?.length > 0) {
         const result = data.results[0];

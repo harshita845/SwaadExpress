@@ -20,6 +20,82 @@ const maskPhone = (phone) => {
     return digits.length >= 4 ? `******${digits.slice(-4)}` : 'unknown';
 };
 
+const DEFAULT_OTP_MESSAGE = 'Welcome to SwaadExpress, Your OTP is {otp} for Verification.';
+
+/** OTP text: SMS_INDIA_HUB_OTP_TEMPLATE (must match the DLT template word for word) with {otp}, {#var#} or ##OTP## replaced. */
+const buildOtpMessage = (template, otp) =>
+    String(template || DEFAULT_OTP_MESSAGE)
+        .replace(/\{otp\}|\{#var#\}|##otp##/gi, otp);
+
+const toIndianMobile = (phone) => {
+    const mobile = String(phone || '').replace(/\D/g, '').slice(-10);
+    if (!/^[6-9]\d{9}$/.test(mobile)) {
+        throw new ValidationError('A valid Indian mobile number is required');
+    }
+    return mobile;
+};
+
+/**
+ * Sends a DLT-approved OTP message through SMS India Hub (cloud.smsindiahub.in, API-key auth).
+ * Success is ErrorCode "000"; anything else (unapproved sender/template, no credits...) is a failure.
+ */
+const sendSmsViaSmsIndiaHub = async (phone, otp) => {
+    const missing = Object.entries({
+        SMS_INDIA_HUB_API_KEY: config.smsApiKey,
+        SMS_INDIA_HUB_SENDER_ID: config.smsSenderId,
+        SMS_INDIA_HUB_DLT_TEMPLATE_ID: config.smsDltTemplateId,
+    }).filter(([, value]) => !String(value || '').trim()).map(([key]) => key);
+    if (missing.length > 0) {
+        throw new Error(`SMS India Hub configuration missing: ${missing.join(', ')}`);
+    }
+
+    const mobile = toIndianMobile(phone);
+    const params = new URLSearchParams({
+        APIKey: config.smsApiKey,
+        senderid: config.smsSenderId,
+        channel: process.env.SMS_INDIA_HUB_CHANNEL || '2',
+        DCS: '0',
+        flashsms: '0',
+        number: `91${mobile}`,
+        text: buildOtpMessage(config.smsIndiaHubOtpTemplate, otp),
+        route: process.env.SMS_INDIA_HUB_ROUTE || '1',
+        DLTTemplateId: config.smsDltTemplateId,
+    });
+    if (process.env.SMS_INDIA_HUB_PE_ID) params.set('PEID', process.env.SMS_INDIA_HUB_PE_ID);
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
+    try {
+        logger.info(`[SMS] Sending OTP to ${maskPhone(mobile)} via SMS India Hub...`);
+        const response = await fetch(`https://cloud.smsindiahub.in/api/mt/SendSMS?${params.toString()}`, {
+            signal: controller.signal,
+        });
+        const text = (await response.text()).trim();
+        let body = null;
+        try { body = JSON.parse(text); } catch { /* non-JSON reply */ }
+        const code = String(body?.ErrorCode ?? '');
+        if (!response.ok || code !== '000') {
+            const reason = body?.ErrorMessage || text.slice(0, 200) || `HTTP ${response.status}`;
+            logger.error(`[SMS] SMS India Hub rejected OTP for ${maskPhone(mobile)}: ${code} ${reason}`);
+            throw new Error(`SMS provider rejected the OTP request (${reason})`);
+        }
+        logger.info(`[SMS] OTP accepted by SMS India Hub for ${maskPhone(mobile)} (job ${body?.JobId ?? '-'})`);
+    } catch (error) {
+        const message = error?.name === 'AbortError' ? 'SMS provider request timed out' : error.message;
+        logger.error(`[SMS] SMS India Hub OTP delivery failed for ${maskPhone(mobile)}: ${message}`);
+        throw new Error(message);
+    } finally {
+        clearTimeout(timeoutId);
+    }
+};
+
+/** Sends the OTP through the gateway chosen by SMS_PROVIDER (admin panel), defaulting to SMS India Hub. */
+export const sendOtpSms = async (phone, otp) => {
+    if (config.smsProvider === 'smswala') return sendSmsViaSmsWala(phone, otp);
+    if (config.smsProvider === 'msg91') throw new Error('MSG91 is not supported for OTP SMS; choose SMS India Hub or SMSWala');
+    return sendSmsViaSmsIndiaHub(phone, otp);
+};
+
 /**
  * Sends a DLT-approved OTP message through SMSWala India.
  * Form-encoded POST keeps the API key out of request URLs and application logs.
@@ -144,7 +220,7 @@ export const createOrUpdateOtp = async (phone) => {
 
     // Only send SMS if not in default OTP mode
     if (!config.useDefaultOtp && !isTestPhone(phone)) {
-        await sendSmsViaSmsWala(phone, otp);
+        await sendOtpSms(phone, otp);
     }
 
     return otp;

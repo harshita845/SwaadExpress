@@ -58,13 +58,13 @@ const C = {
   green800: "#016630",
   green900: "#0d542b",
   blue50: "#FBF7EB",
-  blue200: "#bedbff",
+  blue200: "#EEDBA0",
   blue600: "#8C6914",
-  blue800: "#193cb8",
-  blue900: "#1c398e",
-  orange50: "#fff7ed",
-  orange600: "#f54900",
-  orange700: "#ca3500",
+  blue800: "#5E4710",
+  blue900: "#43330D",
+  orange50: "#FBF7EB",
+  orange600: "#8C6914",
+  orange700: "#7A5C12",
   amber600: "#e17100",
 };
 
@@ -80,22 +80,30 @@ const formatTime = (seconds) => {
   return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 };
 
-// OrdersMain getPopupOrderTotal
-function getPopupOrderTotal(o) {
-  if (!o) return 0;
-  const direct = Number(o.total);
-  if (Number.isFinite(direct) && direct > 0) return direct;
-  const pricing = Number(o.pricing?.total);
-  if (Number.isFinite(pricing) && pricing > 0) return pricing;
-  const due = Number(o.payment?.amountDue);
-  if (Number.isFinite(due) && due > 0) return due;
+// OrdersMain getPopupOrderEarnings: what the restaurant nets on the order.
+function getPopupOrderEarnings(o) {
+  if (!o) {
+    return { itemSubtotal: 0, packagingFee: 0, commission: 0, gstOnItem: 0, gstOnCommission: 0, paymentGatewayFee: 0, tcs: 0, totalDeductions: 0, restaurantNet: 0 };
+  }
+  const p = o.pricing || {};
   const items = Array.isArray(o.items) ? o.items : [];
-  const sum = items.reduce((acc, item) => {
+  const itemsTotal = items.reduce((sum, item) => {
     const price = Number(item?.price || 0);
-    const qty = Number(item?.quantity || 0);
-    return acc + (Number.isFinite(price) ? price : 0) * (Number.isFinite(qty) ? qty : 0);
+    const qty = Number(item?.quantity || 1);
+    return sum + (Number.isFinite(price) ? price : 0) * (Number.isFinite(qty) ? qty : 0);
   }, 0);
-  return Number.isFinite(sum) ? sum : 0;
+  const itemSubtotal = Number(p.subtotal || p.itemsTotal || p.itemSubtotal) || itemsTotal;
+  const packagingFee = Number(p.packagingFee || 0) || 0;
+  const commission = Number(p.restaurantCommission || 0) || 0;
+  const gstOnItem = Number(p.gstOnItem || 0) || 0;
+  const gstOnCommission = Number(p.gstOnCommission || 0) || 0;
+  const paymentGatewayFee = Number(p.paymentGatewayFee || 0) || 0;
+  const tcs = Number(p.tcs || 0) || 0;
+  const totalDeductions = commission + gstOnItem + gstOnCommission + paymentGatewayFee + tcs;
+  const calculatedNet = Math.max(0, itemSubtotal + packagingFee - totalDeductions);
+  const explicitShare = Number(o.restaurantShare ?? o.payout);
+  const restaurantNet = Number.isFinite(explicitShare) && explicitShare > 0 ? explicitShare : calculatedNet;
+  return { itemSubtotal, packagingFee, commission, gstOnItem, gstOnCommission, paymentGatewayFee, tcs, totalDeductions, restaurantNet };
 }
 
 const orderKey = (o) => String(o?.orderMongoId || o?._id || o?.orderId || o?.id || "");
@@ -116,10 +124,10 @@ function CartIcon({ color }) {
   );
 }
 
-function ReceiptIcon({ color }) {
+function EarningIcon() {
   return (
-    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-      <Path d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z" />
+    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#009966" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
     </Svg>
   );
 }
@@ -226,6 +234,7 @@ function PopupBody({ order, queueLength, onReject }) {
   const countdown = useAcceptCountdown();
   const [prepTime, setPrepTime] = useState(DEFAULT_PREP_TIME);
   const [isDetailsExpanded, setIsDetailsExpanded] = useState(true);
+  const [showBreakdown, setShowBreakdown] = useState(false);
   const [accepting, setAccepting] = useState(false);
   const acceptingRef = useRef(false);
   const [progress] = useState(() => new Animated.Value(0));
@@ -365,20 +374,72 @@ function PopupBody({ order, queueLength, onReject }) {
           </Text>
         </View>
 
-        <View style={styles.totalRow}>
-          <View style={styles.rowGap2}>
-            <ReceiptIcon color={tw.gray700} />
-            <Text style={styles.semibold}>Total bill</Text>
-          </View>
-          <Text style={styles.total}>₹{getPopupOrderTotal(order)}</Text>
-        </View>
-
-        <View style={styles.payRow}>
-          <Text style={styles.mediumLabel}>Payment</Text>
-          <Text style={[styles.payValue, { color: isCod ? C.amber600 : C.green600 }]}>
-            {isCod ? "Cash on Delivery" : "Online"}
-          </Text>
-        </View>
+        {/* Restaurant earning / net payout with the expandable breakdown, then the payment mode */}
+        {(() => {
+          const e = getPopupOrderEarnings(order);
+          const money = (v) => `₹${Number(v || 0).toFixed(2)}`;
+          const deductions = [
+            ["Platform Commission", e.commission],
+            ["GST on Item", e.gstOnItem],
+            ["GST on Commission", e.gstOnCommission],
+            ["Payment Gateway Fee", e.paymentGatewayFee],
+            ["TCS", e.tcs],
+          ];
+          return (
+            <View style={styles.earnBlock}>
+              <View style={styles.earnRow}>
+                <View style={styles.rowGap2}>
+                  <EarningIcon />
+                  <View>
+                    <Text style={styles.earnTitle}>Your Earning</Text>
+                    <Text style={styles.earnSub}>Net payout for this order</Text>
+                  </View>
+                </View>
+                <Text style={styles.earnValue}>{money(e.restaurantNet)}</Text>
+              </View>
+              <View style={styles.earnDetails}>
+                <Pressable onPress={() => setShowBreakdown((v) => !v)} style={styles.earnToggle}>
+                  <Text style={styles.earnToggleText}>
+                    Earning details {e.totalDeductions > 0 ? `(Deductions: -₹${e.totalDeductions.toFixed(2)})` : ""}
+                  </Text>
+                  {showBreakdown ? <ChevronUp size={14} color={tw.gray500} /> : <ChevronDown size={14} color={tw.gray500} />}
+                </Pressable>
+                {showBreakdown ? (
+                  <View style={styles.breakdown}>
+                    <View style={styles.bdRow}>
+                      <Text style={styles.bdLabel}>Food Subtotal</Text>
+                      <Text style={styles.bdValue}>{money(e.itemSubtotal)}</Text>
+                    </View>
+                    {e.packagingFee > 0 ? (
+                      <View style={styles.bdRow}>
+                        <Text style={styles.bdLabel}>Packaging Fee</Text>
+                        <Text style={styles.bdValue}>{money(e.packagingFee)}</Text>
+                      </View>
+                    ) : null}
+                    {deductions.map(([label, v]) =>
+                      v > 0 ? (
+                        <View key={label} style={styles.bdRow}>
+                          <Text style={[styles.bdLabel, { color: C.red600 }]}>{label}</Text>
+                          <Text style={[styles.bdValue, { color: C.red600 }]}>-{money(v)}</Text>
+                        </View>
+                      ) : null,
+                    )}
+                    <View style={[styles.bdRow, styles.bdTotal]}>
+                      <Text style={styles.bdNet}>Net Payout</Text>
+                      <Text style={styles.bdNet}>{money(e.restaurantNet)}</Text>
+                    </View>
+                  </View>
+                ) : null}
+              </View>
+              <View style={styles.payRow}>
+                <Text style={styles.payLabel}>Payment Mode</Text>
+                <Text style={[styles.payValue, { color: isCod ? C.amber600 : C.green600 }]}>
+                  {isCod ? "Cash on Delivery" : "Paid Online"}
+                </Text>
+              </View>
+            </View>
+          );
+        })()}
 
         <View style={styles.prepRow}>
           <Text style={styles.mediumLabel}>Preparation time</Text>
@@ -663,20 +724,26 @@ const styles = StyleSheet.create({
   noItems: { fontSize: 14, color: tw.gray500 },
   cutlery: { marginBottom: 8, flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 10, padding: 8 },
   cutleryText: { fontSize: 14, fontWeight: "500" },
-  totalRow: {
-    marginBottom: 8,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingVertical: 6,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: tw.gray200,
-  },
-  total: { fontSize: 16, fontWeight: "700", color: tw.gray900 },
-  payRow: { marginBottom: 8, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 4 },
+  // mb-2 py-1.5 border-y border-gray-200
+  earnBlock: { marginBottom: 8, paddingVertical: 6, borderTopWidth: 1, borderBottomWidth: 1, borderColor: tw.gray200 },
+  earnRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  earnTitle: { fontSize: 14, fontWeight: "700", color: tw.gray900 },
+  earnSub: { fontSize: 10, fontWeight: "500", color: tw.gray500 },
+  earnValue: { fontSize: 18, fontWeight: "800", color: "#007a55" },
+  earnDetails: { marginTop: 8, paddingTop: 4, borderTopWidth: 1, borderStyle: "dashed", borderColor: tw.gray200 },
+  earnToggle: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 2 },
+  earnToggleText: { fontSize: 12, fontWeight: "500", color: tw.gray500 },
+  breakdown: { marginTop: 6, padding: 8, borderRadius: 10, backgroundColor: tw.gray50, borderWidth: 1, borderColor: tw.gray100, gap: 6 },
+  bdRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  bdLabel: { fontSize: 12, color: tw.gray600 },
+  bdValue: { fontSize: 12, fontWeight: "500", color: tw.gray900 },
+  bdTotal: { paddingTop: 4, marginTop: 4, borderTopWidth: 1, borderTopColor: tw.gray200 },
+  bdNet: { fontSize: 12, fontWeight: "700", color: "#007a55" },
+  // mt-2 flex justify-between pt-1 text-xs
+  payRow: { marginTop: 8, paddingTop: 4, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  payLabel: { fontSize: 12, fontWeight: "500", color: tw.gray600 },
   mediumLabel: { fontSize: 14, fontWeight: "500", color: tw.gray700 },
-  payValue: { fontSize: 14, fontWeight: "600" },
+  payValue: { fontSize: 12, fontWeight: "600" },
   prepRow: { marginBottom: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   stepBtn: { padding: 6, backgroundColor: tw.gray100, borderRadius: 9999 },
   prepValue: { fontSize: 16, fontWeight: "600", color: tw.gray900, minWidth: 60, textAlign: "center" },

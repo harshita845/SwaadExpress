@@ -6,8 +6,8 @@ import { ArrowLeft, Check, ChevronDown } from "lucide-react-native";
 import { useState } from "react";
 import { FlatList, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { useTheme } from "../../theme/ThemeContext";
-import { brand, fontFamilyByWeight, mixWithWhite, tw } from "../../theme/tokens";
-import { BottomSheet, SheetHandle, Text } from "../ui";
+import { brand, mixWithWhite, tw } from "../../theme/tokens";
+import { BottomSheet, SheetHandle, Text, useScopedFont } from "../ui";
 
 const FOCUS_RING = "0px 0px 0px 4px rgba(21,73,139,0.15)";
 
@@ -55,6 +55,7 @@ function useFocusStyle() {
 // w-full px-4 py-3 border rounded-lg (text-base). multiline = textarea rows={rows}.
 export function TextField({ multiline, rows = 3, style, onFocus, onBlur, ...props }) {
   const { setFocused, style: focusStyle, colors } = useFocusStyle();
+  const font = useScopedFont("400"); // inputs inherit the page font (Poppins on the signup pages)
   return (
     <TextInput
       placeholderTextColor={tw.gray500}
@@ -70,7 +71,7 @@ export function TextField({ multiline, rows = 3, style, onFocus, onBlur, ...prop
         setFocused(false);
         onBlur?.(e);
       }}
-      style={[styles.input, multiline && { height: rows * 24 + 26 }, focusStyle, style]}
+      style={[styles.input, font, multiline && { height: rows * 24 + 26 }, focusStyle, style]}
       {...props}
     />
   );
@@ -156,7 +157,6 @@ const styles = StyleSheet.create({
     backgroundColor: "#ffffff",
     color: brand.text,
     fontSize: 16,
-    fontFamily: fontFamilyByWeight["400"],
   },
   select: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   selectText: { flex: 1, fontSize: 16, lineHeight: 24, color: brand.text },

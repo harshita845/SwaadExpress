@@ -1,24 +1,27 @@
-// CMS HTML (dangerouslySetInnerHTML) rendered natively, styled like the delivery legal pages'
-// Tailwind `prose prose-sm max-w-none text-gray-700` block. Light only.
-// Copied from mobile-restaurant/src/components/content/HtmlContent.js.
+// CMS HTML (dangerouslySetInnerHTML) rendered natively, as the live delivery legal pages show it.
+// The web block is `prose prose-sm prose-orange max-w-none text-gray-700`, but the Frontend has no
+// @tailwindcss/typography, so the prose classes do nothing: the HTML gets Tailwind's preflight reset
+// (no margins, headings at body size and weight, no list markers, links in the text colour with no
+// underline, strong = bolder) in the inherited 16 px / 1.5 Poppins. deliveryTheme.css makes h1-h4
+// Sora (400 -> the loaded 600 face, letter-spacing .01em). Light only.
 import { memo, useMemo } from "react";
 import { Linking, Platform } from "react-native";
 import RenderHtml, { defaultSystemFonts } from "react-native-render-html";
 import { openLink } from "../../navigation/links";
-import { fontFamilyByWeight, tw } from "../../theme/tokens";
+import { FONT_NAMES, poppinsByWeight, tw } from "../../theme/tokens";
 
-const APP_FONTS = Object.values(fontFamilyByWeight).filter((v, i, a) => a.indexOf(v) === i);
-const SYSTEM_FONTS = [...defaultSystemFonts, ...APP_FONTS];
+const SYSTEM_FONTS = [...defaultSystemFonts, ...FONT_NAMES];
 
 // react-native-render-html 6.3.4 declares these as function-component defaultProps,
 // which React 19 ignores, so they are passed explicitly.
 const ENGINE_DEFAULTS = {
   htmlParserOptions: { decodeEntities: true },
-  emSize: 14,
+  emSize: 16,
   ignoredDomTags: [],
   ignoredStyles: [],
   classesStyles: {},
-  enableUserAgentStyles: true,
+  // Browser defaults are reset by Tailwind preflight; the few it keeps are listed in TAGS_STYLES.
+  enableUserAgentStyles: false,
   enableCSSInlineProcessing: true,
   customHTMLElementModels: {},
   fallbackFonts: {
@@ -39,43 +42,41 @@ function onLinkPress(href) {
   openLink(href);
 }
 
-const heading = (size, lineHeight, marginTop, marginBottom, weight) => ({
-  fontSize: size,
-  lineHeight,
-  marginTop,
-  marginBottom,
-  color: tw.gray900,
-  fontFamily: fontFamilyByWeight[weight],
-  fontWeight: "normal",
-});
+const RESET = { marginTop: 0, marginBottom: 0, paddingLeft: 0 };
+const BODY_FONT = poppinsByWeight["400"];
+const BOLD_FONT = poppinsByWeight["700"];
+// h1-h4: font-size/weight inherit (preflight) in Sora (theme).
+const HEADING = { ...RESET, fontSize: 16, lineHeight: 24, fontFamily: "Sora_600SemiBold", letterSpacing: 0.16, fontWeight: "normal" };
+const PLAIN = { ...RESET, fontSize: 16, lineHeight: 24, fontFamily: BODY_FONT, fontWeight: "normal" };
 
-// prose-sm scale: 14px body / 1.714 line height.
-const BASE_STYLE = { fontSize: 14, lineHeight: 23, color: tw.gray700, fontFamily: fontFamilyByWeight["400"] };
+// text-gray-700, body 16 px / line-height 1.5 (:root).
+const BASE_STYLE = { fontSize: 16, lineHeight: 24, color: tw.gray700, fontFamily: BODY_FONT };
 const TAGS_STYLES = {
-  p: { marginTop: 16, marginBottom: 16 },
-  h1: heading(30, 34, 0, 24, "800"),
-  h2: heading(20, 28, 32, 16, "700"),
-  h3: heading(18, 28, 28, 8, "600"),
-  h4: heading(14, 20, 20, 8, "600"),
-  h5: heading(14, 20, 20, 8, "600"),
-  h6: heading(14, 20, 20, 8, "600"),
-  strong: { color: tw.gray900, fontFamily: fontFamilyByWeight["600"], fontWeight: "normal" },
-  b: { color: tw.gray900, fontFamily: fontFamilyByWeight["600"], fontWeight: "normal" },
-  a: { color: tw.gray900, textDecorationLine: "underline", fontFamily: fontFamilyByWeight["500"] },
-  ul: { marginTop: 16, marginBottom: 16, paddingLeft: 22 },
-  ol: { marginTop: 16, marginBottom: 16, paddingLeft: 22 },
-  li: { marginTop: 4, marginBottom: 4 },
-  blockquote: {
-    borderLeftWidth: 4,
-    borderLeftColor: tw.gray200,
-    paddingLeft: 16,
-    marginTop: 22,
-    marginBottom: 22,
-    fontStyle: "italic",
-    color: tw.gray900,
-  },
-  hr: { marginTop: 40, marginBottom: 40, height: 1, backgroundColor: tw.gray200 },
-  img: { marginTop: 24, marginBottom: 24 },
+  p: RESET,
+  div: RESET,
+  h1: HEADING,
+  h2: HEADING,
+  h3: HEADING,
+  h4: HEADING,
+  h5: PLAIN,
+  h6: PLAIN,
+  strong: { fontFamily: BOLD_FONT, fontWeight: "normal" },
+  b: { fontFamily: BOLD_FONT, fontWeight: "normal" },
+  em: { fontStyle: "italic" },
+  i: { fontStyle: "italic" },
+  u: { textDecorationLine: "underline" },
+  s: { textDecorationLine: "line-through" },
+  del: { textDecorationLine: "line-through" },
+  code: { fontFamily: Platform.select({ ios: "Menlo", default: "monospace" }) },
+  pre: { ...RESET, fontFamily: Platform.select({ ios: "Menlo", default: "monospace" }) },
+  a: { color: tw.gray700, textDecorationLine: "none" },
+  ul: { ...RESET, listStyleType: "none" },
+  ol: { ...RESET, listStyleType: "none" },
+  li: RESET,
+  blockquote: RESET,
+  // hr: height 0 with a 1 px top border in the theme border colour (* { border-color: var(--border) }).
+  hr: { ...RESET, height: 1, backgroundColor: "#ECE5D3" },
+  img: RESET,
 };
 
 function HtmlContent({ html, width }) {

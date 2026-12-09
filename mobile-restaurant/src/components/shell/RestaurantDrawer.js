@@ -52,7 +52,8 @@ export default function RestaurantDrawer({ open, onClose }) {
   const logo = resolveMediaUrl(logoUrl);
 
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents={open ? "auto" : "none"}>
+    // z-50 on web: above the navbar (header z-30, zIndex 10 here), so the drawer's own header shows.
+    <View style={[StyleSheet.absoluteFill, styles.layer]} pointerEvents={open ? "auto" : "none"}>
       {open ? <Pressable style={styles.overlay} onPress={onClose} accessibilityLabel="Close menu" /> : null}
       <Animated.View
         style={[
@@ -120,6 +121,7 @@ export default function RestaurantDrawer({ open, onClose }) {
 }
 
 const styles = StyleSheet.create({
+  layer: { zIndex: 50, elevation: 50 },
   overlay: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(16,24,40,0.5)" },
   panel: {
     position: "absolute",

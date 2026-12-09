@@ -25,7 +25,7 @@ import DishCard from "../../components/restaurant/DishCard";
 import { MenuFab } from "../../components/restaurant/MenuFab";
 import { MenuScanAnimation, RestaurantDetailSkeleton } from "../../components/restaurant/Skeletons";
 import AddToCartAnimation from "../../components/shell/AddToCartAnimation";
-import { Button, Screen, Text, inputFont, toast } from "../../components/ui";
+import { Button, Grayscale, Screen, Text, inputFont, toast } from "../../components/ui";
 import { API_BASE_URL } from "../../config";
 import { useAppSettings } from "../../context/AppSettingsContext";
 import { useAuth } from "../../context/AuthContext";
@@ -799,7 +799,7 @@ function RestaurantDetailsContent() {
           <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 16 }}>
             <View style={{ flex: 1, minWidth: 0 }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                <Text numberOfLines={1} style={{ fontSize: 24, fontWeight: "700", color: strong, flexShrink: 1 }}>
+                <Text numberOfLines={1} style={{ fontSize: 24, lineHeight: 32, fontWeight: "700", color: strong, flexShrink: 1 }}>
                   {restaurant.name || "Unknown Restaurant"}
                 </Text>
                 {isRestaurantOffline ? (
@@ -829,13 +829,13 @@ function RestaurantDetailsContent() {
               </Text>
             </View>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 1 }}>
-              <View style={[styles.statusPill, { backgroundColor: isRestaurantOffline ? "#ec003f" : EMERALD }]}>
+              <View style={[styles.statusPill, { backgroundColor: isRestaurantOffline ? "#8C6914" : EMERALD }]}>
                 <Text style={{ fontSize: 12, fontWeight: "600", color: "#ffffff" }}>{isRestaurantOffline ? "Offline" : "Open now"}</Text>
               </View>
               {nextOpening ? (
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 1 }}>
-                  <Clock size={14} color="#e60076" />
-                  <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: "600", color: "#e60076", flexShrink: 1 }}>
+                  <Clock size={14} color="#6F5128" />
+                  <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: "600", color: "#6F5128", flexShrink: 1 }}>
                     {nextOpening.label}
                   </Text>
                 </View>
@@ -850,11 +850,11 @@ function RestaurantDetailsContent() {
 
         {isRestaurantOffline ? (
           <View style={styles.offlineBanner}>
-            <Text style={{ fontSize: 14, color: "#c70036" }}>
+            <Text style={{ fontSize: 14, color: "#7A5C12" }}>
               This restaurant is currently offline.{" "}
               {nextOpening ? (
                 <>
-                  <Text style={{ fontWeight: "600", color: "#c70036" }}>{nextOpening.label}</Text>. You can order once it opens.
+                  <Text style={{ fontWeight: "600", color: "#7A5C12" }}>{nextOpening.label}</Text>. You can order once it opens.
                 </>
               ) : (
                 "Orders are unavailable right now."
@@ -890,7 +890,7 @@ function RestaurantDetailsContent() {
         >
           <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
             <View style={[styles.iconBox, { backgroundColor: isDark ? "rgba(124,45,18,0.3)" : tw.orange100 }]}>
-              <Percent size={20} color={isDark ? "#ff8904" : "#f54900"} />
+              <Percent size={20} color={isDark ? "#D4AF37" : "#8C6914"} />
             </View>
             <View style={{ flex: 1, minWidth: 0, justifyContent: "center", alignSelf: "center" }}>
               <View style={{ height: 20, overflow: "hidden" }}>
@@ -923,7 +923,7 @@ function RestaurantDetailsContent() {
             horizontal
             showsHorizontalScrollIndicator={false}
             style={{ borderBottomWidth: 1, borderBottomColor: isDark ? "#101828" : tw.gray100 }}
-            contentContainerStyle={{ gap: 8, paddingTop: 8, paddingBottom: 10, paddingHorizontal: 16 }}
+            contentContainerStyle={{ alignItems: "center", gap: 8, paddingTop: 8, paddingBottom: 10, paddingHorizontal: 16 }}
           >
             <Pressable
               onPress={() => setShowFilterSheet(true)}
@@ -985,7 +985,7 @@ function RestaurantDetailsContent() {
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ gap: 8, paddingTop: 2, paddingHorizontal: 16 }}
+              contentContainerStyle={{ alignItems: "center", gap: 8, paddingTop: 2, paddingHorizontal: 16 }}
               style={{ marginTop: 12 }}
             >
               <Pressable onPress={() => setSelectedMenuCategory("all")} style={chip(selectedMenuCategory === "all")}>
@@ -1066,11 +1066,11 @@ function RestaurantDetailsContent() {
     const title = s.isRec ? "Recommended for you" : getSectionDisplayName(s.section);
     const isFirst = listSections[0]?.key === s.key;
     return (
-      <View style={[styles.sectionHeader, { marginTop: isFirst ? 24 : 28 }]}>
+      <View style={[styles.sectionHeader, { marginTop: isFirst ? 0 : 28 }]}>
         <View style={{ flex: 1, gap: 4 }}>
           <Text style={{ fontSize: 18, fontWeight: "700", color: strong }}>{title}</Text>
           {!s.isRec && s.section.subtitle ? (
-            <Text style={{ fontSize: 14, color: isDark ? "#51a2ff" : tw.blue600, textDecorationLine: "underline" }}>{s.section.subtitle}</Text>
+            <Text style={{ fontSize: 14, color: isDark ? "#D4AF37" : tw.blue600, textDecorationLine: "underline" }}>{s.section.subtitle}</Text>
           ) : null}
         </View>
         <Pressable hitSlop={8} onPress={() => toggleSection(s.originalIndex)} style={{ padding: 4 }}>
@@ -1135,26 +1135,33 @@ function RestaurantDetailsContent() {
 
   return (
     <Screen background={pageBg}>
-      <SectionList
-        ref={listRef}
-        sections={listSections}
-        keyExtractor={(row) => row.key}
-        renderItem={renderItem}
-        renderSectionHeader={renderSectionHeader}
-        stickySectionHeadersEnabled={false}
-        ListHeaderComponent={header}
-        ListFooterComponent={footer}
-        style={[{ flex: 1 }, shouldShowGrayscale && { filter: [{ grayscale: 1 }], opacity: 0.75 }]}
-        keyboardShouldPersistTaps="handled"
-        onEndReachedThreshold={1.5}
-        onEndReached={() => setVisibleItemCount((c) => (c >= totalFilteredItems ? c : c + PAGE_SIZE))}
-        onScrollToIndexFailed={(info) => {
-          listRef.current?.getScrollResponder?.()?.scrollTo?.({ y: info.averageItemLength * info.index, animated: true });
-        }}
-        initialNumToRender={12}
-        windowSize={11}
-        extraData={quantities}
-      />
+      {/* Restaurant offline / out of service: the web's "grayscale opacity-75" on the page. */}
+      <Grayscale
+        enabled={shouldShowGrayscale}
+        color={pageBg}
+        style={[{ flex: 1 }, shouldShowGrayscale && { opacity: 0.75 }]}
+      >
+        <SectionList
+          ref={listRef}
+          sections={listSections}
+          keyExtractor={(row) => row.key}
+          renderItem={renderItem}
+          renderSectionHeader={renderSectionHeader}
+          stickySectionHeadersEnabled={false}
+          ListHeaderComponent={header}
+          ListFooterComponent={footer}
+          style={{ flex: 1 }}
+          keyboardShouldPersistTaps="handled"
+          onEndReachedThreshold={1.5}
+          onEndReached={() => setVisibleItemCount((c) => (c >= totalFilteredItems ? c : c + PAGE_SIZE))}
+          onScrollToIndexFailed={(info) => {
+            listRef.current?.getScrollResponder?.()?.scrollTo?.({ y: info.averageItemLength * info.index, animated: true });
+          }}
+          initialNumToRender={6}
+          windowSize={9}
+          extraData={quantities}
+        />
+      </Grayscale>
 
       <ItemDetailSheet
         visible={showItemDetail}
@@ -1265,7 +1272,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     boxShadow: "0px 1px 2px rgba(0,0,0,0.05)",
   },
-  searchPill: { width: undefined, flexDirection: "row", gap: 8, paddingHorizontal: 16 },
+  searchPill: { width: "auto", flexDirection: "row", gap: 8, paddingHorizontal: 16 },
   searchIcon: { position: "absolute", left: 12, zIndex: 1 },
   searchInput: { height: 36, borderRadius: 999, borderWidth: 1, paddingLeft: 40, paddingRight: 40, fontSize: 12, paddingVertical: 0 },
   searchClear: { position: "absolute", right: 12 },
@@ -1274,7 +1281,7 @@ const styles = StyleSheet.create({
   offlineMenuBadge: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: tw.gray400 },
   ratingPill: { flexDirection: "row", alignItems: "center", gap: 4, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
   statusPill: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
-  offlineBanner: { borderRadius: 8, borderWidth: 1, borderColor: "#ffccd3", backgroundColor: "#fff1f2", paddingHorizontal: 12, paddingVertical: 8 },
+  offlineBanner: { borderRadius: 8, borderWidth: 1, borderColor: "#EEDBA0", backgroundColor: "#FBF7EB", paddingHorizontal: 12, paddingVertical: 8 },
   discountCard: {
     borderRadius: 16,
     borderWidth: 1,

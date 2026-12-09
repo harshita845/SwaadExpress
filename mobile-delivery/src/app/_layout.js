@@ -14,6 +14,13 @@ import {
   NunitoSans_700Bold,
   NunitoSans_800ExtraBold,
 } from "@expo-google-fonts/nunito-sans";
+import {
+  Poppins_300Light,
+  Poppins_400Regular,
+  Poppins_500Medium,
+  Poppins_600SemiBold,
+  Poppins_700Bold,
+} from "@expo-google-fonts/poppins";
 import { Sora_600SemiBold, Sora_700Bold, useFonts } from "@expo-google-fonts/sora";
 import { router, Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
@@ -28,6 +35,9 @@ import { DeliveryProvider } from "../context/DeliveryContext";
 import { HardwareBackBinding } from "../navigation/back";
 import { toNativePath } from "../navigation/links";
 import { ThemeProvider, useTheme } from "../theme/ThemeContext";
+
+// Web DeliveryErrorBoundary: a render error shows a retry card instead of a blank screen.
+export { default as ErrorBoundary } from "../components/shell/DeliveryErrorBoundary";
 
 SplashScreen.preventAutoHideAsync();
 configureNotificationHandler();
@@ -80,6 +90,12 @@ export default function RootLayout() {
     NunitoSans_800ExtraBold,
     Sora_600SemiBold,
     Sora_700Bold,
+    // The live web app renders body text in Poppins on several screens (theme/tokens poppinsByWeight).
+    Poppins_300Light,
+    Poppins_400Regular,
+    Poppins_500Medium,
+    Poppins_600SemiBold,
+    Poppins_700Bold,
   });
   // The splash stays up until the fonts load (RootStack is not mounted before) and auth is ready.
   if (!fontsLoaded && !fontError) return null;

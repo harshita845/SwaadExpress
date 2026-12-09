@@ -14,7 +14,8 @@
 //     (lastLat/lastLng for dispatch; works in the background).
 //   - socket update-location (customer tracking) — only with an active order, ≥50 m or ≥10 s, as web.
 //   - Firebase RTDB delivery_boys/<id> — same 50 m / 10 s throttle, on status change, and the heartbeat.
-//   - PATCH /availability with lat/lng every 45 s (heartbeat) — NOT on every GPS fix (web bug F1).
+//   - PATCH /availability with lat/lng every 15 s (heartbeat; the web now syncs every 15 s to keep the
+//     admin map and dispatch fresh) — NOT on every GPS fix (web bug F1).
 //   Fixes come from the background task listener and, while the app is in the foreground, a
 //   watchPositionAsync (3 s / 5 m) for a live map; both feed the same throttles.
 //
@@ -93,7 +94,7 @@ import { useAuth } from "./AuthContext";
 export const OFFER_SECONDS = OFFER_WINDOW_MS / 1000; // NewOrderModal countdown
 export const POLL_MS_SOCKET = 45000; // available/active poll while the socket is connected
 export const POLL_MS_NO_SOCKET = 15000; // ... and while it is not
-export const HEARTBEAT_MS = 45000; // PATCH /availability with lat/lng
+export const HEARTBEAT_MS = 15000; // PATCH /availability with lat/lng (web: 15 s)
 export const EMIT_MIN_DISTANCE_M = 50; // socket update-location + RTDB throttle
 export const EMIT_MIN_INTERVAL_MS = 10000;
 export const AUTO_ARRIVAL_M = 100; // geofence auto reached-pickup / reached-drop (production builds)
@@ -583,7 +584,7 @@ export function DeliveryProvider({ children }) {
     };
   }, [appActive, handleFix, isAuthenticated, isOnline]);
 
-  // 45 s heartbeat: PATCH /availability {online, lat, lng} + RTDB (web ping interval).
+  // 15 s heartbeat: PATCH /availability {online, lat, lng} + RTDB (web ping interval).
   useEffect(() => {
     if (!isOnline || !isAuthenticated) return undefined;
     const timer = setInterval(() => {

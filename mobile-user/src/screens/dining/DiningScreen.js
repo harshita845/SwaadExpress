@@ -16,6 +16,7 @@ import {
   DiningSectionHeader,
 } from "../../components/dining/DiningParts";
 import PageNavbar from "../../components/shell/PageNavbar";
+import { useBottomNavSpace } from "../../components/shell/floating";
 import { Screen } from "../../components/ui";
 import { useAppLocation } from "../../context/LocationContext";
 import { useProfile } from "../../context/ProfileContext";
@@ -70,6 +71,7 @@ const LOADING_ROWS = Array.from({ length: 6 }, (_, i) => ({ skeleton: true, key:
 
 export default function DiningScreen() {
   const { isDark } = useTheme();
+  const navSpace = useBottomNavSpace();
   const { location, zoneId } = useAppLocation();
   const { openSearch, closeSearch, setSearchValue } = useSearchOverlay();
   const { addFavorite, removeFavorite, isFavorite } = useProfile();
@@ -359,7 +361,7 @@ export default function DiningScreen() {
             )}
           </View>
         )}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[styles.listContent, { paddingBottom: styles.listContent.paddingBottom + navSpace }]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       />
@@ -392,5 +394,6 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 12, paddingTop: 12, paddingBottom: 0 },
   rowPad: { paddingHorizontal: 12 },
   // web pb-40 on the page plus the content block's pb-4.
-  listContent: { paddingBottom: 16 + 160 - 78 },
+  // Web pb-[176px] measured from the top of the nav.
+  listContent: { paddingBottom: 16 + 160 - 80 },
 });

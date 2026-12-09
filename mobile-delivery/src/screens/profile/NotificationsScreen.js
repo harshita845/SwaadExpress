@@ -10,7 +10,7 @@ import { Screen, Text } from "../../components/ui";
 import { useAppBack } from "../../navigation/back";
 import { brand, dvColor, light, tw } from "../../theme/tokens";
 
-const UNREAD_BG = "rgba(255,247,237,0.4)"; // bg-orange-50/40 (not remapped)
+const UNREAD_BG = "rgba(251,247,235,0.4)"; // bg-orange-50/40: not remapped by deliveryTheme, but orange-50 is gold #FBF7EB (global.css)
 
 // toLocaleString("en-IN", {day:"2-digit", month:"short", hour:"2-digit", minute:"2-digit", hour12:true})
 function toTimeLabel(value) {

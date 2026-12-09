@@ -39,7 +39,7 @@ export default function CollectionDetailScreen() {
 
   const background = (
     <LinearGradient
-      colors={isDark ? ["#0a0a0a", "#0a0a0a"] : ["rgba(254,252,232,0.3)", "#ffffff", "rgba(255,247,237,0.2)"]}
+      colors={isDark ? ["#0a0a0a", "#0a0a0a"] : ["rgba(254,252,232,0.3)", "#ffffff", "rgba(251,247,235,0.2)"]}
       style={StyleSheet.absoluteFill}
     />
   );

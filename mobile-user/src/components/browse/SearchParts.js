@@ -1,17 +1,32 @@
-// Pieces of search/ProfessionalSearch.jsx and search/PremiumLoader.jsx: the "Preparing results"
-// loader, result cards, the dish sheet and the full-screen "Listening..." voice overlay.
+// Pieces of search/ProfessionalSearch.jsx and search/PremiumLoader.jsx: the rotating input
+// placeholder, the Restaurants/Items switch, the "Sort by" menu, the "Preparing results" loader,
+// result cards, the dish sheet and the full-screen "Listening..." voice overlay.
 import { LinearGradient } from "expo-linear-gradient";
-import { ArrowLeft, BadgePercent, Clock, Flame, MapPin, Mic, Star, Utensils, X } from "lucide-react-native";
-import { useEffect, useState } from "react";
-import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import {
+  ArrowLeft,
+  BadgePercent,
+  Check,
+  ChevronDown,
+  Clock,
+  Flame,
+  MapPin,
+  Mic,
+  Star,
+  Store,
+  Utensils,
+  X,
+} from "lucide-react-native";
+import { useEffect, useRef, useState } from "react";
+import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppImage, BottomSheet, ScalePressable, Text } from "../ui";
 import { useTheme } from "../../theme/ThemeContext";
 import { shadow, tw } from "../../theme/tokens";
 
-const metaText = (isDark) => ({ fontSize: 12, fontWeight: "700", letterSpacing: -0.3, color: isDark ? zinc[400] : tw.gray500 });
-
 const zinc = { 400: "#9f9fa9", 700: "#3f3f46", 800: "#27272a", 900: "#18181b", 950: "#09090b" };
+
+const GOLD = "#8C6914";
+const LINE = "#ECE5D3";
 
 function useLoop(make, deps) {
   useEffect(() => {
@@ -126,13 +141,233 @@ export function PremiumLoader() {
   );
 }
 
+// ---------------- Header pieces ----------------
+
+/** The input's `Search "Burgers"` hint: the word slides up and out, the next slides in, every 2.2 s. */
+export function RotatingPlaceholder({ words, color }) {
+  const [index, setIndex] = useState(0);
+  // 0: entering from below, 1: shown, 2: leaving upward (AnimatePresence mode="wait", 250 ms each).
+  const [v] = useState(() => new Animated.Value(1));
+  useEffect(() => {
+    const ease = Easing.out(Easing.ease);
+    const t = setInterval(() => {
+      Animated.timing(v, { toValue: 2, duration: 250, easing: ease, useNativeDriver: true }).start(() => {
+        setIndex((i) => (i + 1) % words.length);
+        v.setValue(0);
+        Animated.timing(v, { toValue: 1, duration: 250, easing: ease, useNativeDriver: true }).start();
+      });
+    }, 2200);
+    return () => clearInterval(t);
+  }, [v, words.length]);
+  return (
+    <View pointerEvents="none" style={styles.placeholder}>
+      <Text style={[styles.placeholderText, { color }]}>{"Search "}</Text>
+      <Animated.View
+        style={{
+          opacity: v.interpolate({ inputRange: [0, 1, 2], outputRange: [0, 1, 0] }),
+          transform: [{ translateY: v.interpolate({ inputRange: [0, 1, 2], outputRange: [10, 0, -10] }) }],
+        }}
+      >
+        <Text style={[styles.placeholderText, { color }]}>{`"${words[index]}"`}</Text>
+      </Animated.View>
+    </View>
+  );
+}
+
+const SEARCH_MODES = [
+  { id: "restaurants", title: "Search Restaurants", sub: "Find your favorite restaurant", Icon: Store },
+  { id: "items", title: "Search Items", sub: "Find your favorite food", Icon: Utensils },
+];
+
+/** The Restaurants / Items tabs: a gold pill springs between them (layoutId="search-mode-pill"). */
+export function SearchModeSwitch({ mode, onChange }) {
+  const { isDark } = useTheme();
+  const { width: windowWidth } = useWindowDimensions();
+  const [width, setWidth] = useState(() => windowWidth - 32);
+  const [x] = useState(() => new Animated.Value(mode === "items" ? 1 : 0));
+  useEffect(() => {
+    Animated.spring(x, { toValue: mode === "items" ? 1 : 0, stiffness: 420, damping: 34, mass: 1, useNativeDriver: true }).start();
+  }, [mode, x]);
+  // p-1.5 around two equal cells with gap-1.5.
+  const cell = Math.max(0, (width - 12 - 6) / 2);
+  // text-[13px] min-[400px]:text-[14px]
+  const titleSize = windowWidth >= 400 ? 14 : 13;
+  return (
+    <View
+      accessibilityRole="tablist"
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+      style={[styles.modeSwitch, { backgroundColor: isDark ? zinc[900] : "#F1ECDF" }]}
+    >
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.modePill,
+          { width: cell, transform: [{ translateX: x.interpolate({ inputRange: [0, 1], outputRange: [0, cell + 6] }) }] },
+        ]}
+      >
+        <LinearGradient
+          colors={["#F3D27A", "#D4AF37", "#B8902A"]}
+          locations={[0, 0.45, 1]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={[StyleSheet.absoluteFill, { borderRadius: 18 }]}
+        />
+      </Animated.View>
+      {SEARCH_MODES.map(({ id, title, sub, Icon }) => {
+        const active = mode === id;
+        const color = active ? "#0B0B0B" : isDark ? tw.gray300 : tw.gray700;
+        return (
+          <Pressable
+            key={id}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: active }}
+            onPress={() => onChange(id)}
+            style={styles.modeTab}
+          >
+            <View style={styles.modeTitleRow}>
+              <Icon size={16} strokeWidth={2.2} color={color} />
+              <Text numberOfLines={1} style={{ fontSize: titleSize, lineHeight: 21, fontWeight: "700", color }}>
+                {title}
+              </Text>
+            </View>
+            <Text
+              numberOfLines={1}
+              style={[styles.modeSub, { color: active ? "#2A2010" : isDark ? tw.gray400 : tw.gray500 }]}
+            >
+              {sub}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+export const SORT_OPTIONS = [
+  { id: "relevance", label: "Relevance" },
+  { id: "rating", label: "Rating" },
+  { id: "time", label: "Delivery time" },
+  { id: "distance", label: "Distance" },
+];
+
+/**
+ * "Sort by Relevance ⌄" and its dropdown. The list floats over the results, so it is drawn in a
+ * transparent Modal anchored under the button; tapping outside closes it.
+ */
+export function SortMenu({ value, onChange }) {
+  const { isDark } = useTheme();
+  const { width: windowWidth } = useWindowDimensions();
+  const buttonRef = useRef(null);
+  const [anchor, setAnchor] = useState(null);
+  const [v] = useState(() => new Animated.Value(0));
+  const label = SORT_OPTIONS.find((o) => o.id === value)?.label;
+
+  const openMenu = () => {
+    buttonRef.current?.measureInWindow((x, y, w, h) => {
+      setAnchor({ top: y + h + 4, right: Math.max(8, windowWidth - (x + w)) });
+      Animated.timing(v, { toValue: 1, duration: 150, useNativeDriver: true }).start();
+    });
+  };
+  const closeMenu = () => {
+    Animated.timing(v, { toValue: 0, duration: 150, useNativeDriver: true }).start(() => setAnchor(null));
+  };
+  const rotate = v.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "180deg"] });
+
+  return (
+    <View style={{ flexShrink: 0 }}>
+      <Pressable
+        ref={buttonRef}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: !!anchor }}
+        onPress={anchor ? closeMenu : openMenu}
+        style={styles.sortButton}
+      >
+        <Text style={[styles.sortText, { color: isDark ? tw.gray400 : tw.gray500 }]}>Sort by</Text>
+        <Text style={[styles.sortText, { fontWeight: "700", color: isDark ? "#E6C35C" : GOLD }]}>{label}</Text>
+        <Animated.View style={{ transform: [{ rotate }] }}>
+          <ChevronDown size={16} color={GOLD} />
+        </Animated.View>
+      </Pressable>
+      <Modal
+        visible={!!anchor}
+        transparent
+        animationType="none"
+        statusBarTranslucent
+        navigationBarTranslucent
+        onRequestClose={closeMenu}
+      >
+        <Pressable style={StyleSheet.absoluteFill} onPress={closeMenu} />
+        {anchor ? (
+          <Animated.View
+            accessibilityRole="menu"
+            style={[
+              styles.sortList,
+              shadow.xl,
+              {
+                top: anchor.top,
+                right: anchor.right,
+                backgroundColor: isDark ? zinc[900] : "#ffffff",
+                borderColor: isDark ? zinc[800] : LINE,
+                opacity: v,
+                transform: [
+                  { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [-6, 0] }) },
+                  { scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.97, 1] }) },
+                ],
+              },
+            ]}
+          >
+            {SORT_OPTIONS.map((o) => {
+              const selected = value === o.id;
+              return (
+                <Pressable
+                  key={o.id}
+                  accessibilityRole="menuitem"
+                  accessibilityState={{ selected }}
+                  onPress={() => {
+                    onChange(o.id);
+                    closeMenu();
+                  }}
+                  style={({ pressed }) => [
+                    styles.sortOption,
+                    selected
+                      ? { backgroundColor: "#F6EDCF" }
+                      : pressed && { backgroundColor: isDark ? zinc[800] : tw.gray50 },
+                  ]}
+                >
+                  <Text
+                    style={{
+                      fontSize: 13,
+                      lineHeight: 19.5,
+                      fontWeight: selected ? "700" : "400",
+                      color: selected ? "#5E4710" : isDark ? tw.gray300 : tw.gray700,
+                    }}
+                  >
+                    {o.label}
+                  </Text>
+                  {selected ? <Check size={16} color="#5E4710" /> : null}
+                </Pressable>
+              );
+            })}
+          </Animated.View>
+        ) : null}
+      </Modal>
+    </View>
+  );
+}
+
 // ---------------- Result cards ----------------
 
-export function FadeInItem({ index, offset = 15, children }) {
+/**
+ * The results' staggered entrance (staggerChildren 0.07, spring from below). Only the first
+ * screenful staggers: the list mounts later cards as you scroll, and those must not wait.
+ */
+const STAGGERED_ITEMS = 8;
+export function FadeInItem({ index, offset = 15, stiffness = 300, children }) {
   const [v] = useState(() => new Animated.Value(0));
   useEffect(() => {
-    Animated.spring(v, { toValue: 1, delay: index * 80, stiffness: 300, damping: 24, useNativeDriver: true }).start();
-  }, [v, index]);
+    const delay = index < STAGGERED_ITEMS ? index * 70 : 0;
+    Animated.spring(v, { toValue: 1, delay, stiffness, damping: 24, useNativeDriver: true }).start();
+  }, [v, index, stiffness]);
   return (
     <Animated.View style={{ opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [offset, 0] }) }] }}>
       {children}
@@ -154,46 +389,50 @@ function PureVegMark({ color = tw.green600, style }) {
   );
 }
 
+function cardColors(isDark) {
+  return { backgroundColor: isDark ? zinc[900] : "#ffffff", borderColor: isDark ? zinc[800] : LINE };
+}
+
 export function DishResultCard({ r, query, imageUrl, onPress }) {
-  const { colors, isDark } = useTheme();
+  const { isDark } = useTheme();
   const price = r.matchedDishPrice || r.price;
   return (
-    <ScalePressable
-      scaleTo={0.98}
-      onPress={onPress}
-      style={[styles.dishCard, shadow.sm, { backgroundColor: isDark ? zinc[900] : "#ffffff", borderColor: isDark ? zinc[800] : tw.gray100 }]}
-    >
+    <ScalePressable scaleTo={0.98} onPress={onPress} style={[styles.card, shadow.base, cardColors(isDark)]}>
       <View style={[styles.dishImage, { backgroundColor: isDark ? zinc[800] : tw.gray100 }]}>
         <ShimmerBox color={isDark ? zinc[700] : tw.gray200} />
-        <AppImage src={imageUrl} width={96} placeholderType="none" style={StyleSheet.absoluteFill} />
-        {r.pureVegRestaurant ? <PureVegMark style={{ position: "absolute", top: 6, left: 6 }} /> : null}
+        <AppImage src={imageUrl} width={96} placeholderType="none" style={[StyleSheet.absoluteFill, styles.clearBg]} />
+        {r.pureVegRestaurant ? <PureVegMark style={[{ position: "absolute", top: 6, left: 6 }, shadow.sm]} /> : null}
       </View>
       <View style={{ flex: 1, minWidth: 0, paddingVertical: 4, justifyContent: "space-between" }}>
         <View>
-          <View style={[styles.restPill, { backgroundColor: colors.primary + "0D" }]}>
-            <Text numberOfLines={1} style={{ fontSize: 9, fontWeight: "900", letterSpacing: 0.9, color: "#a05485" }}>
-              {String(r.restaurantName || "").toUpperCase()}
-            </Text>
+          <View style={styles.restPill}>
+            <Text style={styles.restPillText}>{String(r.restaurantName || "").toUpperCase()}</Text>
           </View>
-          <Text numberOfLines={1} style={{ fontSize: 16, fontWeight: "900", color: isDark ? "#ffffff" : tw.gray900 }}>
+          <Text numberOfLines={1} style={{ fontSize: 16, lineHeight: 24, fontWeight: "900", color: isDark ? "#ffffff" : tw.gray900 }}>
             {r.matchedDish || query}
           </Text>
         </View>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8 }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-              <Star size={12} color={colors.primary} fill={colors.primary} />
-              <Text style={{ fontSize: 11, fontWeight: "900", color: isDark ? "#ffffff" : tw.gray900 }}>{r.rating || "New"}</Text>
+              <Star size={12} color="#B8902A" fill="#B8902A" />
+              <Text style={{ fontSize: 11, lineHeight: 16.5, fontWeight: "900", color: isDark ? "#ffffff" : tw.gray900 }}>
+                {r.rating || "New"}
+              </Text>
             </View>
-            <Text style={{ fontSize: 11, color: tw.gray200 }}>•</Text>
+            <Text style={{ fontSize: 11, lineHeight: 16.5, color: tw.gray200 }}>•</Text>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
               <Clock size={12} color={isDark ? zinc[400] : tw.gray500} />
-              <Text style={{ fontSize: 11, fontWeight: "500", color: isDark ? zinc[400] : tw.gray500 }}>{r.estimatedDeliveryTime || "30-40 mins"}</Text>
+              <Text style={{ fontSize: 11, lineHeight: 16.5, fontWeight: "500", color: isDark ? zinc[400] : tw.gray500 }}>
+                {r.estimatedDeliveryTime || "30-40 mins"}
+              </Text>
             </View>
           </View>
           {price ? (
-            <View style={{ backgroundColor: isDark ? zinc[800] : tw.gray50, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 }}>
-              <Text style={{ fontSize: 14, fontWeight: "900", color: isDark ? "#ffffff" : tw.gray900 }}>₹{Number(price).toFixed(2)}</Text>
+            <View style={{ backgroundColor: isDark ? zinc[800] : "#FBF7EB", paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 }}>
+              <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: "900", color: isDark ? "#ffffff" : tw.gray900 }}>
+                ₹{Number(price).toFixed(2)}
+              </Text>
             </View>
           ) : null}
         </View>
@@ -202,59 +441,74 @@ export function DishResultCard({ r, query, imageUrl, onPress }) {
   );
 }
 
-export function RestaurantResultCard({ r, imageUrl, distanceLabel, onPress }) {
-  const { colors, isDark } = useTheme();
-  const cuisines = Array.isArray(r.cuisines) ? r.cuisines.join(", ") : "";
+/**
+ * area: location area/city. distanceKm: from the user's location, or Infinity when unknown.
+ * matchedDish: "Serves …" line for a restaurant that matched through one of its dishes.
+ */
+export function RestaurantResultCard({ r, imageUrl, area, distanceKm, matchedDish, onPress }) {
+  const { isDark } = useTheme();
+  const rating = Number(r.rating);
+  const sub = isDark ? tw.gray400 : tw.gray500;
+  const meta = [styles.metaText, { color: isDark ? tw.gray300 : tw.gray700 }];
   return (
-    <ScalePressable scaleTo={0.98} onPress={onPress}>
-      <View style={[styles.restImage, { backgroundColor: isDark ? zinc[800] : tw.gray200, boxShadow: "0px 20px 25px -5px rgba(229,231,235,0.2)" }]}>
-        <ShimmerBox color={isDark ? zinc[700] : tw.gray300} />
-        <AppImage src={imageUrl} width={400} placeholderType="shop" style={StyleSheet.absoluteFill} />
-        <LinearGradient
-          colors={["transparent", "rgba(0,0,0,0.2)", "rgba(0,0,0,0.8)"]}
-          locations={[0, 0.5, 1]}
-          style={[StyleSheet.absoluteFill, { opacity: 0.8 }]}
-        />
-        <View style={styles.restBottom}>
-          <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
-            <Text numberOfLines={1} style={{ fontSize: 20, fontWeight: "900", color: "#ffffff", marginBottom: 6 }}>
-              {r.restaurantName}
-            </Text>
-            <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: "700", letterSpacing: 0.5, color: "rgba(255,255,255,0.8)" }}>
-              {cuisines.toUpperCase()}
-            </Text>
-          </View>
-          <View style={styles.ratingGlass}>
-            <Star size={16} color="#ffffff" fill="#ffffff" />
-            <Text style={{ fontSize: 14, fontWeight: "900", color: "#ffffff" }}>{r.rating || "4.0"}</Text>
-          </View>
-        </View>
+    <ScalePressable scaleTo={0.98} onPress={onPress} style={[styles.card, shadow.base, cardColors(isDark)]}>
+      <View style={[styles.restImage, { backgroundColor: isDark ? zinc[800] : tw.gray100 }]}>
+        <ShimmerBox color={isDark ? zinc[700] : tw.gray200} />
+        <AppImage src={imageUrl} width={170} placeholderType="shop" style={StyleSheet.absoluteFill} />
         {r.offer ? (
-          <View style={[styles.offerRibbon, shadow.xl, { backgroundColor: colors.primary }]}>
-            <BadgePercent size={14} color="#ffffff" />
-            <Text numberOfLines={1} style={{ fontSize: 10, fontWeight: "900", letterSpacing: -0.3, color: "#ffffff" }}>
+          <View style={styles.offerTag}>
+            <BadgePercent size={12} color="#F3D27A" />
+            <Text numberOfLines={1} style={styles.offerText}>
               {String(r.offer).toUpperCase()}
             </Text>
           </View>
         ) : null}
       </View>
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 8 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12, flexShrink: 1 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-            <Clock size={14} color={colors.primary} />
-            <Text style={metaText(isDark)}>{String(r.estimatedDeliveryTime || "30 mins").toUpperCase()}</Text>
-          </View>
-          <Text style={{ fontSize: 12, color: tw.gray200 }}>•</Text>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1 }}>
-            <MapPin size={14} color={colors.primary} />
-            <Text numberOfLines={1} style={metaText(isDark)}>
-              {String(distanceLabel).toUpperCase()}
-            </Text>
-          </View>
+      <View style={styles.restBody}>
+        <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
+          <Text numberOfLines={2} style={[styles.restName, { color: isDark ? "#ffffff" : tw.gray900 }]}>
+            {r.restaurantName}
+          </Text>
+          {r.pureVegRestaurant ? (
+            <View style={styles.vegChip}>
+              <View style={styles.vegDot} />
+              <Text style={styles.vegChipText}>Pure Veg</Text>
+            </View>
+          ) : null}
         </View>
-        <LinearGradient colors={[colors.primary, "#a05485"]} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={[styles.viewMenu, shadow.lg]}>
-          <Text style={{ fontSize: 10, fontWeight: "900", letterSpacing: 1.5, color: "#ffffff" }}>VIEW MENU</Text>
-        </LinearGradient>
+        {area ? (
+          <Text numberOfLines={1} style={[styles.restSub, { marginTop: 4, color: sub }]}>
+            {area}
+          </Text>
+        ) : null}
+        {Array.isArray(r.cuisines) && r.cuisines.length > 0 ? (
+          <Text numberOfLines={1} style={[styles.restSub, { marginTop: 2, color: sub }]}>
+            {r.cuisines.join(" • ")}
+          </Text>
+        ) : null}
+        {matchedDish ? (
+          <Text numberOfLines={1} style={{ fontSize: 12, lineHeight: 18, marginTop: 2, color: GOLD }}>
+            Serves {matchedDish}
+          </Text>
+        ) : null}
+        <View style={styles.restMeta}>
+          <View style={styles.metaItem}>
+            <Clock size={14} color={GOLD} />
+            <Text style={meta}>{r.estimatedDeliveryTime || "30 mins"}</Text>
+          </View>
+          {rating > 0 ? (
+            <View style={styles.metaItem}>
+              <Star size={14} color="#B8902A" fill="#B8902A" />
+              <Text style={meta}>{rating.toFixed(1)}</Text>
+            </View>
+          ) : null}
+          {Number.isFinite(distanceKm) ? (
+            <View style={styles.metaItem}>
+              <MapPin size={14} color={tw.gray500} />
+              <Text style={[meta, { color: tw.gray500 }]}>{distanceKm.toFixed(1)} km</Text>
+            </View>
+          ) : null}
+        </View>
       </View>
     </ScalePressable>
   );
@@ -459,37 +713,71 @@ export function VoiceListeningOverlay({ visible, onClose }) {
 const styles = StyleSheet.create({
   loaderCircle: { width: 64, height: 64, borderRadius: 999, borderWidth: 4, alignItems: "center", justifyContent: "center" },
   loaderDot: { position: "absolute", top: -8, width: 16, height: 16, borderRadius: 999 },
-  dishCard: { flexDirection: "row", gap: 16, padding: 12, borderRadius: 24, borderWidth: 1, overflow: "hidden" },
+  placeholder: { ...StyleSheet.absoluteFill, flexDirection: "row", alignItems: "center", overflow: "hidden" },
+  placeholderText: { fontSize: 15, lineHeight: 22 },
+  modeSwitch: { marginTop: 16, flexDirection: "row", gap: 6, padding: 6, borderRadius: 22 },
+  modePill: {
+    position: "absolute",
+    top: 6,
+    bottom: 6,
+    left: 6,
+    borderRadius: 18,
+    boxShadow: "0px 10px 22px -12px rgba(140,105,20,0.9)",
+  },
+  modeTab: { flex: 1, borderRadius: 18, paddingHorizontal: 8, paddingVertical: 12 },
+  modeTitleRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
+  modeSub: { fontSize: 10.5, lineHeight: 16, marginTop: 2, textAlign: "center" },
+  sortButton: { flexDirection: "row", alignItems: "center", gap: 4, paddingVertical: 6 },
+  sortText: { fontSize: 13, lineHeight: 19.5 },
+  sortList: { position: "absolute", width: 176, borderRadius: 16, borderWidth: 1, padding: 6 },
+  sortOption: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+  },
+  card: { flexDirection: "row", gap: 16, padding: 12, borderRadius: 24, borderWidth: 1, overflow: "hidden" },
+  clearBg: { backgroundColor: "transparent" },
   dishImage: { width: 96, height: 96, borderRadius: 16, overflow: "hidden" },
   pureVeg: { width: 16, height: 16, borderWidth: 1, padding: 1.5, backgroundColor: "#ffffff", borderRadius: 2, alignItems: "center", justifyContent: "center" },
-  restPill: { alignSelf: "flex-start", paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, marginBottom: 4, maxWidth: "100%" },
-  restImage: { borderRadius: 32, overflow: "hidden", aspectRatio: 16 / 10, marginBottom: 16 },
-  restBottom: { position: "absolute", bottom: 16, left: 20, right: 20, flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end" },
-  ratingGlass: {
-    backgroundColor: "rgba(255,255,255,0.1)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.2)",
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  offerRibbon: {
+  restPill: { alignSelf: "flex-start", paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, marginBottom: 4, backgroundColor: "#F6EDCF" },
+  restPillText: { fontSize: 9, lineHeight: 13.5, fontWeight: "900", letterSpacing: 0.45, color: GOLD },
+  restImage: { width: "38%", maxWidth: 170, aspectRatio: 1 / 0.92, borderRadius: 18, overflow: "hidden", flexShrink: 0 },
+  offerTag: {
     position: "absolute",
-    top: 20,
+    top: 8,
     left: 0,
-    maxWidth: "85%",
+    maxWidth: "95%",
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderTopRightRadius: 16,
-    borderBottomRightRadius: 16,
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    backgroundColor: "#0B0B0B",
+    borderTopRightRadius: 12,
+    borderBottomRightRadius: 12,
   },
-  viewMenu: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 },
+  offerText: { fontSize: 9, lineHeight: 13.5, fontWeight: "900", color: "#F3D27A", flexShrink: 1 },
+  restBody: { flex: 1, minWidth: 0, paddingVertical: 4 },
+  restName: { flex: 1, fontSize: 17, lineHeight: 23.4, fontWeight: "900" },
+  vegChip: {
+    flexShrink: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 999,
+    backgroundColor: tw.green50,
+  },
+  vegDot: { width: 6, height: 6, borderRadius: 999, backgroundColor: tw.green600 },
+  vegChipText: { fontSize: 11, lineHeight: 16.5, fontWeight: "700", color: tw.green700 },
+  restSub: { fontSize: 13, lineHeight: 19.5 },
+  restMeta: { marginTop: "auto", paddingTop: 8, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 4 },
+  metaItem: { flexDirection: "row", alignItems: "center", gap: 4 },
+  metaText: { fontSize: 12.5, lineHeight: 18.75, fontWeight: "600" },
   sheetClose: {
     position: "absolute",
     top: 16,

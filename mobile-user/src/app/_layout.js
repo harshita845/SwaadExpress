@@ -16,6 +16,7 @@ import { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AppIntroSplashHost } from "../components/shell/AppIntroSplash";
+import { RazorpayWebCheckoutHost } from "../components/payment/RazorpayWebCheckout";
 import LocationGuard from "../components/shell/LocationGuard";
 import { SearchOverlayHost } from "../components/shell/SearchOverlay";
 import { toast, Toaster } from "../components/ui/Toast";
@@ -28,6 +29,7 @@ import {
   registerForPushNotifications,
   subscribePushTokenRefresh,
 } from "../lib/push";
+import { loadPublicConfig } from "../lib/publicConfig";
 import { HardwareBackBinding } from "../navigation/back";
 import { toNativePath } from "../navigation/links";
 import { useTheme } from "../theme/ThemeContext";
@@ -78,6 +80,11 @@ function PushBinding() {
 
 function RootStack() {
   const { colors } = useTheme();
+  // Web index.jsx loads the public config (Google Maps key, ...) before rendering; here it
+  // loads in the background, and the cached copy is ready on later launches.
+  useEffect(() => {
+    loadPublicConfig();
+  }, []);
   const { ready } = useAuth();
   const pathname = usePathname();
   useEffect(() => {
@@ -98,6 +105,7 @@ function RootStack() {
       <NotificationToastBinding />
       <SearchOverlayHost />
       <AppIntroSplashHost enabled={!OUTSIDE_USER_PATHS.has(pathname)} />
+      <RazorpayWebCheckoutHost />
       <Toaster />
       <BrandSplash />
     </>

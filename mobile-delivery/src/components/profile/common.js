@@ -5,18 +5,19 @@
 import * as ImagePicker from "expo-image-picker";
 import { brand } from "../../theme/tokens";
 
+// purple/blue/orange follow the web's global.css re-skin: purple -> bronze, blue/orange -> gold.
 export const twp = {
-  purple50: "#faf5ff",
-  purple100: "#f3e8ff",
-  purple300: "#dab2ff",
-  purple400: "#c27aff",
-  purple600: "#9810fa",
-  blue200: "#bedbff",
-  blue700: "#1447e6",
+  purple50: "#F7F3EC",
+  purple100: "#EDE3D1",
+  purple300: "#C4A574",
+  purple400: "#A8834A",
+  purple600: "#6F5128",
+  blue200: "#EEDBA0",
+  blue700: "#7A5C12",
   red200: "#ffc9c9",
   red100: "#ffe2e2",
   blue50: "#FBF7EB",
-  orange500: "#ff6900",
+  orange500: "#A67C1A",
 };
 
 // deliveryTheme.css: [class~=rounded-2xl], [class~=rounded-3xl] get this shadow and --dv-border.

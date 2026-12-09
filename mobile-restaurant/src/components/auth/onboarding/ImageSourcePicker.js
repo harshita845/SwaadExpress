@@ -54,7 +54,7 @@ export default function ImageSourcePicker({
         >
           <Text style={styles.optionLabel}>Use Camera</Text>
           <View style={[styles.iconBox, { backgroundColor: tw.orange50 }]}>
-            <Camera size={20} color="#f54900" />
+            <Camera size={20} color="#8C6914" />
           </View>
         </ScalePressable>
         <ScalePressable

@@ -11,7 +11,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Pencil,
+  SquarePen,
   Plus,
   ThumbsUp,
   Trash2,
@@ -517,7 +517,7 @@ export default function ItemDetailsScreen() {
                 style={[styles.input, inputFont, { paddingRight: 48 }]}
               />
               <View style={styles.editIcon} pointerEvents="none">
-                <Pencil size={16} color={pal.gray500} />
+                <SquarePen size={16} color={pal.gray500} />
               </View>
             </View>
             <Text style={styles.counterRight}>
@@ -541,7 +541,7 @@ export default function ItemDetailsScreen() {
                 style={[styles.input, inputFont, { paddingRight: 48, minHeight: 104 }]}
               />
               <View style={[styles.editIcon, { top: 12 }]} pointerEvents="none">
-                <Pencil size={16} color={pal.gray500} />
+                <SquarePen size={16} color={pal.gray500} />
               </View>
             </View>
             <View style={styles.descMeta}>
@@ -590,7 +590,7 @@ export default function ItemDetailsScreen() {
                     />
                     <Text style={styles.rupee}>{"₹"}</Text>
                     <View style={styles.editIcon} pointerEvents="none">
-                      <Pencil size={16} color={pal.gray500} />
+                      <SquarePen size={16} color={pal.gray500} />
                     </View>
                   </View>
                 </View>

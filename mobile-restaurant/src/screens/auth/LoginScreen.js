@@ -1,10 +1,11 @@
-// auth/Login.jsx: banner with a crimson wave, round logo badge, "Partner Login" card with the +91
-// phone input, Terms/Privacy links and trust badges. Sends a login OTP and opens /otp.
-// Not ported: the "Demo" fill button (+91 9876543210 / OTP 1234), a dev shortcut.
+// auth/Login.jsx: kitchen banner with the ink-and-gold overlay and wave, round logo badge,
+// "Partner Login" card with the +91 phone input (and the web's "Demo" fill helper), Terms/Privacy
+// links and trust badges. Sends a login OTP and opens /otp. "Support" opens the public /support
+// page, as the web's Link does.
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import { ArrowRight, ChefHat, CheckCircle2, Headphones, Heart, ShieldCheck, X } from "lucide-react-native";
+import { ArrowRight, ChefHat, CheckCircle2, Headphones, Heart, ShieldCheck, Sparkles, X } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -18,13 +19,13 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BannerWave, BotanicalLeaf, TomatoBadge } from "../../components/auth/LoginDecor";
-import SupportDialog from "../../components/auth/SupportDialog";
 import { useBranding } from "../../components/auth/useBranding";
 import { ScalePressable, Screen, Text, toast } from "../../components/ui";
 import { useAuth } from "../../context/AuthContext";
 import { fontFamilyByWeight, tw } from "../../theme/tokens";
 
 const DEFAULT_COUNTRY_CODE = "+91";
+const DEMO_PHONE = "9876543210";
 const RED = "#8C6914";
 const BANNER = require("../../../assets/images/restaurant-banner.jpg");
 const FALLBACK_LOGO = require("../../../assets/images/logo.png");
@@ -55,9 +56,9 @@ export default function LoginScreen() {
   const [phone, setPhone] = useState(lastLoginPhone);
   const [loading, setLoading] = useState(false);
   const [focused, setFocused] = useState(false);
-  const [showSupportModal, setShowSupportModal] = useState(false);
   const [logoFailed, setLogoFailed] = useState(false);
   const submitting = useRef(false);
+  const phoneInputRef = useRef(null);
   const logoAnim = useEntrance(0);
   const cardAnim = useEntrance(100);
 
@@ -91,6 +92,13 @@ export default function LoginScreen() {
     lastLoginPhone = val;
   };
 
+  // Quick demo fill helper (web: toast.info, 3.5 s).
+  const fillDemo = () => {
+    onChangePhone(DEMO_PHONE);
+    toast.info("Demo phone filled: +91 9876543210 (Use OTP 1234)", { duration: 3500 });
+    phoneInputRef.current?.focus();
+  };
+
   return (
     <Screen edges={[]} background="#FFF9F4" statusBarStyle="light">
       <KeyboardAvoidingView behavior="padding" style={styles.flex}>
@@ -104,10 +112,13 @@ export default function LoginScreen() {
 
           {/* Banner */}
           <View style={[styles.banner, { height: 250 + insets.top }]}>
-            <Image source={BANNER} style={StyleSheet.absoluteFill} contentFit="cover" />
-            <View style={[StyleSheet.absoluteFill, styles.dim]} />
+            {/* brightness-[0.9] contrast-105 sepia-[.35] saturate-[.75] */}
+            <View style={[StyleSheet.absoluteFill, styles.bannerFilter]}>
+              <Image source={BANNER} style={StyleSheet.absoluteFill} contentFit="cover" />
+            </View>
+            {/* Ink & gold overlays (SwaadExpress theme) */}
             <LinearGradient
-              colors={["rgba(122,0,24,0.9)", "rgba(153,0,34,0.6)", "transparent"]}
+              colors={["rgba(11,11,11,0.9)", "rgba(67,51,13,0.55)", "rgba(67,51,13,0)"]}
               start={{ x: 0, y: 0.5 }}
               end={{ x: 1, y: 0.5 }}
               style={StyleSheet.absoluteFill}
@@ -123,10 +134,10 @@ export default function LoginScreen() {
               <BotanicalLeaf size={36} rotate={-25} opacity={0.95} />
             </View>
             <View style={[styles.chefPos, { top: 64 + insets.top }]} pointerEvents="none">
-              <ChefHat size={40} color="#FF4D6D" strokeWidth={2.2} />
+              <ChefHat size={40} color="#E6C35C" strokeWidth={2.2} />
             </View>
             <Pressable
-              onPress={() => setShowSupportModal(true)}
+              onPress={() => router.push("/support")}
               style={({ pressed }) => [
                 styles.supportBtn,
                 { top: 20 + insets.top, backgroundColor: pressed ? "rgba(0,0,0,0.3)" : "rgba(0,0,0,0.2)" },
@@ -192,11 +203,15 @@ export default function LoginScreen() {
               <View style={styles.fieldBlock}>
                 <View style={styles.labelRow}>
                   <Text style={styles.label}>Mobile Number</Text>
+                  <Pressable onPress={fillDemo} hitSlop={6} style={styles.demoBtn}>
+                    <Sparkles size={12} color={RED} />
+                    <Text style={styles.demoText}>Demo</Text>
+                  </Pressable>
                 </View>
                 <View
                   style={[
                     styles.inputBox,
-                    focused && { borderColor: "rgba(211,18,42,0.7)", boxShadow: "0px 0px 0px 2px rgba(211,18,42,0.1)" },
+                    focused && { borderColor: "rgba(140,105,20,0.7)", boxShadow: "0px 0px 0px 2px rgba(140,105,20,0.1)" },
                   ]}
                 >
                   <View style={styles.prefix}>
@@ -205,6 +220,7 @@ export default function LoginScreen() {
                   </View>
                   <View style={styles.divider} />
                   <TextInput
+                    ref={phoneInputRef}
                     value={phone}
                     onChangeText={onChangePhone}
                     onFocus={() => setFocused(true)}
@@ -240,7 +256,7 @@ export default function LoginScreen() {
                 style={[styles.ctaWrap, (loading || !isValidNumber) ? styles.ctaDisabled : styles.ctaShadow]}
               >
                 <LinearGradient
-                  colors={["#C80F2E", RED, "#5E4710"]}
+                  colors={["#A67C1A", RED, "#5E4710"]}
                   start={{ x: 0, y: 0.5 }}
                   end={{ x: 1, y: 0.5 }}
                   style={styles.cta}
@@ -265,12 +281,13 @@ export default function LoginScreen() {
           <View style={styles.legal}>
             <Text style={styles.legalText}>
               {`By continuing, you agree to ${companyName}'s\n`}
+              {/* mx-1 / ml-1 around the links: plain spaces, so only the words are underlined */}
               <Text style={styles.legalLink} onPress={() => router.push("/profile/terms")}>
-                {" Terms of Service "}
+                Terms of Service
               </Text>
-              &
+              {" & "}
               <Text style={styles.legalLink} onPress={() => router.push("/profile/privacy")}>
-                {" Privacy Policy"}
+                Privacy Policy
               </Text>
             </Text>
           </View>
@@ -296,7 +313,6 @@ export default function LoginScreen() {
         </ScrollView>
       </KeyboardAvoidingView>
 
-      <SupportDialog visible={showSupportModal} onClose={() => setShowSupportModal(false)} />
     </Screen>
   );
 }
@@ -305,7 +321,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   scroll: { flexGrow: 1, justifyContent: "space-between", paddingBottom: 24 },
   banner: { width: "100%", height: 250, overflow: "hidden" },
-  dim: { backgroundColor: "rgba(0,0,0,0.08)" },
+  bannerFilter: { filter: [{ brightness: 0.9 }, { contrast: 1.05 }, { sepia: 0.35 }, { saturate: 0.75 }] },
   tomatoPos: { position: "absolute", left: 12 },
   leafTopPos: { position: "absolute", left: 80 },
   chefPos: { position: "absolute", right: 36 },
@@ -338,7 +354,7 @@ const styles = StyleSheet.create({
   },
   logoImg: { width: "100%", height: "100%" },
   partnerWrap: { marginTop: 12, alignItems: "center" },
-  partnerText: { fontSize: 12, fontWeight: "900", letterSpacing: 3.1, color: tw.gray600 },
+  partnerText: { fontSize: 12, fontWeight: "900", letterSpacing: 3.1, color: "#4b5563" },
   partnerRule: { width: 48, height: 4, borderRadius: 2, backgroundColor: RED, marginTop: 6 },
   leafLeft: { position: "absolute", left: -8, zIndex: 10 },
   leafRight: { position: "absolute", right: -8, zIndex: 10 },
@@ -366,6 +382,8 @@ const styles = StyleSheet.create({
   fieldBlock: { gap: 6 },
   labelRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 4 },
   label: { fontSize: 11, fontWeight: "900", letterSpacing: 2, textTransform: "uppercase", color: RED },
+  demoBtn: { flexDirection: "row", alignItems: "center", gap: 4 },
+  demoText: { fontSize: 10, fontWeight: "700", color: tw.gray400 },
   inputBox: {
     width: "100%",
     backgroundColor: "#ffffff",
@@ -395,7 +413,7 @@ const styles = StyleSheet.create({
   status: { paddingRight: 4, flexDirection: "row", alignItems: "center" },
   clearBtn: { padding: 4, borderRadius: 9999 },
   ctaWrap: { marginTop: 20, borderRadius: 9999 },
-  ctaShadow: { boxShadow: "0px 12px 28px rgba(211,18,42,0.36)" },
+  ctaShadow: { boxShadow: "0px 12px 28px rgba(140,105,20,0.36)" },
   ctaDisabled: { opacity: 0.5 },
   cta: {
     width: "100%",
@@ -425,11 +443,11 @@ const styles = StyleSheet.create({
     height: 20,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: "rgba(211,18,42,0.3)",
+    borderColor: "rgba(140,105,20,0.3)",
     alignItems: "center",
     justifyContent: "center",
   },
-  badgeText: { fontSize: 10, fontWeight: "900", letterSpacing: 0.25, color: tw.gray400 },
+  badgeText: { fontSize: 10, fontWeight: "900", letterSpacing: 0.5, color: tw.gray400 },
   badgeDivider: { height: 16, width: 1, backgroundColor: tw.gray300 },
   bottomDecor: { width: "100%", height: 32, opacity: 0.4 },
 });

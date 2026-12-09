@@ -38,6 +38,46 @@ export function formatFullAddress(address) {
 
 export const getAddressId = (address) => address?.id || address?._id || null;
 
+// A saved address farther than this from the location the app is browsing with belongs to
+// another area (often another zone): the backend would refuse the cart for it.
+export const NEARBY_ADDRESS_KM = 10;
+
+function addressLatLng(address) {
+  const [lng, lat] = (address?.location?.coordinates || []).map(Number);
+  return Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0) ? { lat, lng } : null;
+}
+
+export function distanceKm(a, b) {
+  const rad = (v) => (v * Math.PI) / 180;
+  const dLat = rad(b.lat - a.lat);
+  const dLng = rad(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+}
+
+/** True when the address has coordinates within NEARBY_ADDRESS_KM of `point` ({lat, lng}). */
+export function isAddressNear(address, point) {
+  const at = addressLatLng(address);
+  return Boolean(at && point && distanceKm(at, point) <= NEARBY_ADDRESS_KM);
+}
+
+/** The saved address closest to `point` within NEARBY_ADDRESS_KM, or null. */
+export function nearestAddress(addresses, point) {
+  if (!point) return null;
+  let best = null;
+  let bestKm = Infinity;
+  for (const address of addresses || []) {
+    const at = addressLatLng(address);
+    if (!at) continue;
+    const km = distanceKm(at, point);
+    if (km <= NEARBY_ADDRESS_KM && km < bestKm) {
+      best = address;
+      bestKm = km;
+    }
+  }
+  return best;
+}
+
 export function normalizeLabel(label) {
   if (!label) return "";
   const value = String(label).trim().toLowerCase();

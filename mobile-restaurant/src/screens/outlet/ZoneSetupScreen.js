@@ -14,6 +14,8 @@ import { getPlaceLocation, reverseGeocode } from "../../components/outlet/geocod
 import ZoneMap, { Spinner, containsLocation, zonePaths } from "../../components/outlet/ZoneMap";
 import { useShellBottomInset } from "../../components/shell/BottomNavOrders";
 import { Text, inputFont } from "../../components/ui";
+// The native map SDK reads its key from the build (app.config.js androidGoogleMapsApiKey), so the
+// map needs EXPO_PUBLIC_GOOGLE_MAPS_API_KEY; search and geocoding also work with the runtime key.
 import { GOOGLE_MAPS_API_KEY } from "../../config";
 import { useAuth } from "../../context/AuthContext";
 import { useAppBack } from "../../navigation/back";

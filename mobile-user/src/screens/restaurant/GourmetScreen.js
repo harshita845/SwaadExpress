@@ -1,4 +1,5 @@
 // Port of Frontend/src/modules/Food/pages/user/Gourmet.jsx.
+import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { ArrowLeft, BadgePercent, Bookmark, Clock, Star, Utensils } from "lucide-react-native";
@@ -13,7 +14,8 @@ import { useAppBack } from "../../navigation/back";
 import { useTheme } from "../../theme/ThemeContext";
 import { tw } from "../../theme/tokens";
 
-const BANNER = require("../../../assets/images/gourmet_new_banner.png");
+// Frontend/src/modules/Food/assets/gourmet_new_banner.png (a JPEG despite its name).
+const BANNER = require("../../../assets/images/gourmet_new_banner.jpg");
 
 function LivePulse() {
   const [o] = useState(() => new Animated.Value(1));
@@ -70,8 +72,12 @@ function GourmetCard({ item, favorite, onToggleFavorite }) {
           <Star size={14} color={colors.primary} fill={colors.primary} />
         </View>
       </View>
-      <View style={{ padding: 20 }}>
-        <Text numberOfLines={1} style={{ fontSize: 20, fontWeight: "900", marginBottom: 12, color: isDark ? tw.gray100 : tw.gray900 }}>
+      {/* marginTop: the shadcn Card's gap-6 between the image and CardContent (p-5). */}
+      <View style={{ marginTop: 24, padding: 20 }}>
+        <Text
+          numberOfLines={1}
+          style={{ fontSize: 20, lineHeight: 28, fontWeight: "900", marginBottom: 12, color: isDark ? tw.gray100 : tw.gray900 }}
+        >
           {restaurant.restaurantName || restaurant.name}
         </Text>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 16, marginBottom: 16 }}>
@@ -143,7 +149,7 @@ export default function GourmetScreen() {
     <Screen background={isDark ? "#0a0a0a" : "#ffffff"} edges={[]} statusBarStyle="light">
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
         <View style={[styles.banner, { height: height * 0.3 }]}>
-          <AppImage src={BANNER} placeholderType="none" style={[StyleSheet.absoluteFill, { transform: [{ scale: 1.05 }] }]} />
+          <Image source={BANNER} contentFit="cover" style={[StyleSheet.absoluteFill, { transform: [{ scale: 1.05 }] }]} />
           <LinearGradient colors={["transparent", "rgba(0,0,0,0.4)", "rgba(0,0,0,0.8)"]} style={StyleSheet.absoluteFill} />
           <Pressable onPress={goBack} style={({ pressed }) => [styles.back, { top: insets.top + 16, transform: [{ scale: pressed ? 0.9 : 1 }] }]}>
             <ArrowLeft size={20} color="#ffffff" />
@@ -151,12 +157,12 @@ export default function GourmetScreen() {
           <View style={styles.bannerText}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
               <View style={{ width: 32, height: 2, backgroundColor: colors.primary }} />
-              <Text style={{ fontSize: 10, fontWeight: "900", letterSpacing: 3, color: "rgba(255,255,255,0.8)" }}>EXPERIENCE EXCELLENCE</Text>
+              <Text style={{ fontSize: 10, lineHeight: 15, fontWeight: "900", letterSpacing: 3, color: "rgba(255,255,255,0.8)" }}>EXPERIENCE EXCELLENCE</Text>
             </View>
-            <Text style={{ fontSize: 30, fontWeight: "900", color: "#ffffff", textShadowColor: "rgba(0,0,0,0.5)", textShadowRadius: 12 }}>
+            <Text style={{ fontSize: 30, lineHeight: 36, fontWeight: "900", color: "#ffffff", textShadowColor: "rgba(0,0,0,0.5)", textShadowRadius: 12 }}>
               Gourmet Dining
             </Text>
-            <Text style={{ fontSize: 14, fontWeight: "500", color: "rgba(255,255,255,0.7)", maxWidth: 448 }}>
+            <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: "500", color: "rgba(255,255,255,0.7)", maxWidth: 448 }}>
               {"Indulge in carefully curated premium dining from the city's finest restaurants."}
             </Text>
           </View>
@@ -217,7 +223,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  bannerText: { position: "absolute", bottom: 32, left: 24, right: 24, gap: 8 },
+  // Web: absolute bottom-8 left-6 with no right offset, so the text may run to the right edge.
+  bannerText: { position: "absolute", bottom: 32, left: 24, right: 0, gap: 8 },
   countBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingBottom: 8, borderBottomWidth: 1 },
   card: { borderRadius: 32, overflow: "hidden", marginBottom: 16 },
   cardImage: { height: 192, width: "100%", overflow: "hidden", borderTopLeftRadius: 32, borderTopRightRadius: 32 },
@@ -230,7 +237,9 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.2)",
-    backgroundColor: "rgba(255,255,255,0.1)",
+    // Web: bg-white/10 with backdrop-blur-md. React Native has no backdrop blur, so a stronger
+    // tint gives the same frosted square over the photo.
+    backgroundColor: "rgba(255,255,255,0.22)",
     alignItems: "center",
     justifyContent: "center",
   },

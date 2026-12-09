@@ -823,7 +823,7 @@ const styles = StyleSheet.create({
   vegInner: { width: 6, height: 6, borderRadius: 9999 },
   itemName: { fontSize: 14, fontWeight: "600", color: tw.gray900 },
   payoutCard: {
-    backgroundColor: "rgba(239,246,255,0.5)",
+    backgroundColor: "rgba(251,247,235,0.5)",
     borderRadius: 14,
     padding: 16,
     borderWidth: 1,

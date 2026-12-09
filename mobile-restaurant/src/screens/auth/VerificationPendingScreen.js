@@ -226,9 +226,10 @@ const styles = StyleSheet.create({
     padding: 24,
   },
   nextRow: { flexDirection: "row", alignItems: "flex-start", gap: 16 },
+  // h-8 w-8 without shrink-0: on the web the long text beside it flex-shrinks the box to ~20px.
   nextIcon: {
     marginTop: 4,
-    width: 32,
+    width: 20,
     height: 32,
     borderRadius: 12,
     backgroundColor: "#ffffff",

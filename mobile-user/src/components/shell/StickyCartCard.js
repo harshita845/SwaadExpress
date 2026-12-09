@@ -91,7 +91,7 @@ export default function StickyCartCard({ hasBottomNav = true }) {
           </Text>
           <Pressable
             onPress={() => router.push({ pathname: "/restaurants/[slug]", params: { slug: restaurantSlug } })}
-            style={[styles.menuLink, { backgroundColor: isDark ? "rgba(255,105,0,0.1)" : "#fff7ed" }]}
+            style={[styles.menuLink, { backgroundColor: isDark ? "rgba(166,124,26,0.1)" : "#FBF7EB" }]}
           >
             <Text style={styles.menuText}>Menu</Text>
             <ChevronRight size={14} color="#f54a00" strokeWidth={2.5} />
@@ -140,7 +140,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     backgroundColor: "#f3f4f6",
   },
-  extra: { backgroundColor: "#fff7ed", alignItems: "center", justifyContent: "center" },
+  extra: { backgroundColor: "#FBF7EB", alignItems: "center", justifyContent: "center" },
   extraText: { fontSize: 13, fontWeight: "700", color: "#f54a00" },
   middle: { flex: 1, minWidth: 0 },
   name: { fontSize: 15, fontWeight: "700", lineHeight: 19 },

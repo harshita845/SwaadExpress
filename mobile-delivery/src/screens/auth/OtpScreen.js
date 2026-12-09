@@ -1,11 +1,11 @@
-// auth/OTP.jsx (/otp): "Verify your number", six code boxes with auto-verify on the 6th digit and a 60 s
+// auth/OTP.jsx (/otp): "Verify your number", four code boxes with auto-verify on the 4th digit and a 60 s
 // resend timer. verifyOtp outcomes are routed like the web:
 //   authenticated     -> "/" (replace)
 //   needsRegistration -> /signup/details (replace)
 //   pendingApproval   -> stay here and show the amber "Pending Verification" or red "Application
 //                        Rejected" card (with the reason and "Re-apply Now"), plus "Back to login".
 // The web's name step (showNameInput / handleSubmitName) is dead code and is not ported.
-// One hidden TextInput drives the six boxes: per-box inputs that hop focus lose digits on Android.
+// One hidden TextInput drives the four boxes: per-box inputs that hop focus lose digits on Android.
 import { router } from "expo-router";
 import { ArrowLeft } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -19,11 +19,14 @@ import { goTo } from "../../navigation/back";
 import { useTheme } from "../../theme/ThemeContext";
 import { brand, mixWithWhite, tw } from "../../theme/tokens";
 
-const OTP_INDEXES = [0, 1, 2, 3, 4, 5];
+const OTP_LENGTH = 4; // backend deliveryOtpVerify DTO: exactly 4 digits
+const OTP_INDEXES = [0, 1, 2, 3];
 const RESEND_SECONDS = 60;
-const CYAN = "#4CB8C4";
+const GOLD = "#B8902A";
+// Rejected card: rose-* is re-skinned to the gold scale on the web (global.css); red-* stays red.
+const ROSE = { 500: "#A67C1A", 600: "#8C6914", 700: "#7A5C12" };
 const AMBER = { bg: "rgba(255,251,235,0.8)", title: "#bb4d00", text: "#e17100" }; // amber-50/80, 700, 600
-const RED = { bg: "rgba(254,242,242,0.8)", title: tw.red700, text: tw.red600, label: tw.red500 };
+const RED = { bg: "rgba(254,242,242,0.8)", title: ROSE[700], text: ROSE[600], label: tw.red500 };
 
 // "+91 9876543210" -> "+91-9876543210"
 function formatPhone(phone) {
@@ -35,7 +38,7 @@ function formatPhone(phone) {
 // The page's two blurred ambient circles (bg-[#FFE4C4]/40 and bg-[#E0F7FA]/50, blur-[100px]).
 function AmbientBackground() {
   return (
-    <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
+    <Svg width="100%" height="100%" style={StyleSheet.absoluteFill} pointerEvents="none">
       <Defs>
         <RadialGradient id="peach" cx="50%" cy="50%" r="50%">
           <Stop offset="0" stopColor="#FFE4C4" stopOpacity="0.4" />
@@ -93,7 +96,7 @@ export default function OtpScreen() {
 
   const handleVerify = useCallback(
     async (code) => {
-      if (code.length !== 6 || verifying.current) return;
+      if (code.length !== OTP_LENGTH || verifying.current) return;
       const phone = authData?.phone;
       if (!phone) {
         setError("Phone number not found. Please try again.");
@@ -133,10 +136,10 @@ export default function OtpScreen() {
   );
 
   const onChangeOtp = (text) => {
-    const next = text.replace(/\D/g, "").slice(0, 6);
+    const next = text.replace(/\D/g, "").slice(0, OTP_LENGTH);
     setOtp(next);
     setError("");
-    if (next.length === 6) handleVerify(next);
+    if (next.length === OTP_LENGTH) handleVerify(next);
   };
 
   const handleResend = async () => {
@@ -167,7 +170,7 @@ export default function OtpScreen() {
 
   if (!authData) return null;
 
-  const activeIndex = focused && !isLoading ? Math.min(otp.length, 5) : -1;
+  const activeIndex = focused && !isLoading ? Math.min(otp.length, OTP_LENGTH - 1) : -1;
   const focusBorder = mixWithWhite(colors.primary, 0.55);
   const tone = pending?.isRejected ? RED : AMBER;
 
@@ -189,7 +192,7 @@ export default function OtpScreen() {
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           <View style={styles.card}>
             <LinearGradient
-              colors={["transparent", "rgba(76,184,196,0.4)", "transparent"]}
+              colors={["transparent", "rgba(184,144,42,0.4)", "transparent"]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={styles.topBar}
@@ -200,7 +203,7 @@ export default function OtpScreen() {
                 Verify your number
               </Text>
               <LinearGradient
-                colors={[CYAN, "#3CD3AD"]}
+                colors={[GOLD, "#D4AF37"]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={styles.titleBar}
@@ -276,7 +279,7 @@ export default function OtpScreen() {
                     keyboardType="number-pad"
                     textContentType="oneTimeCode"
                     autoComplete="sms-otp"
-                    maxLength={6}
+                    maxLength={OTP_LENGTH}
                     autoFocus
                     caretHidden
                     style={styles.otpHiddenInput}
@@ -288,7 +291,7 @@ export default function OtpScreen() {
                   {resendTimer > 0 ? (
                     <View style={styles.timerPill}>
                       <Text style={styles.timerText}>
-                        Resend SMS in <Text style={[styles.timerText, { color: CYAN }]}>{resendTimer}s</Text>
+                        Resend SMS in <Text style={[styles.timerText, { color: GOLD }]}>{resendTimer}s</Text>
                       </Text>
                     </View>
                   ) : (
@@ -306,7 +309,7 @@ export default function OtpScreen() {
 
             {isLoading ? (
               <View style={styles.spinner}>
-                <Spinner size={32} color={CYAN} />
+                <Spinner size={32} color={GOLD} />
               </View>
             ) : null}
           </View>
@@ -318,7 +321,8 @@ export default function OtpScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  header: { height: 88, justifyContent: "center", paddingHorizontal: 24, zIndex: 20 },
+  // py-6 around an absolutely positioned back button: a 48 px row.
+  header: { height: 48, justifyContent: "center", paddingHorizontal: 24, zIndex: 20 },
   backBtn: {
     width: 40,
     height: 40,
@@ -337,8 +341,7 @@ const styles = StyleSheet.create({
     alignSelf: "center",
     backgroundColor: "rgba(255,255,255,0.7)",
     borderRadius: 48,
-    padding: 17.6,
-    paddingVertical: 32,
+    padding: 32,
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.5)",
     overflow: "hidden",
@@ -379,15 +382,15 @@ const styles = StyleSheet.create({
     marginBottom: 4,
     textAlign: "center",
   },
-  reasonText: { fontSize: 14, lineHeight: 20, fontWeight: "500", color: tw.red700, fontStyle: "italic", textAlign: "center" },
+  reasonText: { fontSize: 14, lineHeight: 20, fontWeight: "500", color: ROSE[700], fontStyle: "italic", textAlign: "center" },
   pendingActions: { gap: 12, paddingTop: 8, alignItems: "center" },
   reapplyBtn: {
     width: "100%",
     paddingVertical: 14,
-    backgroundColor: tw.red500,
+    backgroundColor: ROSE[500],
     borderRadius: 16,
     alignItems: "center",
-    boxShadow: "0px 10px 15px -3px rgba(251,44,54,0.2), 0px 4px 6px -4px rgba(251,44,54,0.2)",
+    boxShadow: "0px 10px 15px -3px rgba(166,124,26,0.2), 0px 4px 6px -4px rgba(166,124,26,0.2)",
   },
   reapplyText: { fontSize: 16, lineHeight: 24, fontWeight: "700", color: "#ffffff" },
   backLink: { fontSize: 14, lineHeight: 20, fontWeight: "700", textDecorationLine: "underline" },
@@ -428,9 +431,9 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 16,
     borderRadius: 9999,
-    backgroundColor: "rgba(76,184,196,0.1)",
+    backgroundColor: "rgba(184,144,42,0.1)",
   },
-  resendBtnText: { fontSize: 14, lineHeight: 20, fontWeight: "700", color: CYAN },
+  resendBtnText: { fontSize: 14, lineHeight: 20, fontWeight: "700", color: GOLD },
   dim: { opacity: 0.5 },
   spinner: { alignItems: "center", paddingTop: 16 },
 });

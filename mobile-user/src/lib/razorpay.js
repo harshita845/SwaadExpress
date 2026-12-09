@@ -1,12 +1,39 @@
 // Razorpay Checkout via react-native-razorpay, with the same options and flows as the web
-// (utils/razorpay.js, Cart.jsx order payment, AddMoneyModal.jsx wallet top-up).
-import { Platform } from "react-native";
-import RazorpayCheckout from "react-native-razorpay";
+// (utils/razorpay.js, Cart.jsx order payment, AddMoneyModal.jsx wallet top-up). Builds without
+// the native SDK (Expo Go) open the web's checkout.js in a WebView instead.
+import { NativeModules, Platform, TurboModuleRegistry } from "react-native";
+import { openWebCheckout } from "../components/payment/RazorpayWebCheckout";
 import { getProfile } from "../api/profile";
 import { cancelOrder, verifyPayment } from "../api/orders";
 import { verifyWalletTopupPayment } from "../api/wallet";
 import { getCompanyNameAsync } from "../context/AppSettingsContext";
 import { ASSET_ORIGIN } from "../config";
+
+// react-native-razorpay is native code that Expo Go doesn't include. Importing it there throws
+// (its event emitter needs the native module), and because every screen is loaded when the app
+// starts, that crashed the whole app. So it is loaded on first use, and only when installed.
+let razorpayCheckout;
+function getRazorpayCheckout() {
+  if (razorpayCheckout === undefined) {
+    razorpayCheckout = null;
+    try {
+      const installed = TurboModuleRegistry?.get?.("RNRazorpayCheckout") ?? NativeModules.RNRazorpayCheckout;
+      if (installed) razorpayCheckout = require("react-native-razorpay").default;
+    } catch (err) {
+      console.warn("Razorpay is not available:", err?.message);
+    }
+  }
+  return razorpayCheckout;
+}
+
+// Without the native SDK, phones still get the web's checkout page in a WebView.
+const hasWebCheckout = Platform.OS === "ios" || Platform.OS === "android";
+
+/** Whether online payment can open here: the native SDK, or the WebView checkout on a phone. */
+export const isRazorpayAvailable = () => getRazorpayCheckout() != null || hasWebCheckout;
+
+export const RAZORPAY_UNAVAILABLE_MESSAGE =
+  "Online payment isn't available in this version of the app. Please choose another payment method.";
 
 export const PAYMENT_CANCELLED = "PAYMENT_CANCELLED";
 export const PAYMENT_FAILED = "PAYMENT_FAILED";
@@ -46,6 +73,14 @@ function parseSdkError(raw) {
   });
 }
 
+// RazorpayWebCheckout rejects with {webCheckout, cancelled, description}.
+function webCheckoutError(raw) {
+  if (raw.cancelled) {
+    return new PaymentError("Payment was cancelled", { code: PAYMENT_CANCELLED, cancelled: true, raw });
+  }
+  return new PaymentError(raw.description || "Payment failed. Please try again.", { code: PAYMENT_FAILED, raw });
+}
+
 /**
  * Open Checkout for a server-created Razorpay order.
  * razorpay: the server's {key, orderId, amount (paise), currency}.
@@ -56,6 +91,8 @@ export async function openRazorpayCheckout({ razorpay, name, description, image,
   if (!razorpay?.key || !razorpay?.orderId) {
     throw new PaymentError("Failed to initialize payment gateway", { code: PAYMENT_FAILED });
   }
+  const RazorpayCheckout = getRazorpayCheckout();
+  if (!RazorpayCheckout && !hasWebCheckout) throw new PaymentError(RAZORPAY_UNAVAILABLE_MESSAGE, { code: PAYMENT_FAILED });
   const options = {
     key: razorpay.key,
     amount: razorpay.amount,
@@ -75,9 +112,9 @@ export async function openRazorpayCheckout({ razorpay, name, description, image,
   };
   let data;
   try {
-    data = await RazorpayCheckout.open(options);
+    data = RazorpayCheckout ? await RazorpayCheckout.open(options) : await openWebCheckout(options);
   } catch (raw) {
-    throw parseSdkError(raw);
+    throw raw?.webCheckout ? webCheckoutError(raw) : parseSdkError(raw);
   }
   return {
     razorpayOrderId: data?.razorpay_order_id,

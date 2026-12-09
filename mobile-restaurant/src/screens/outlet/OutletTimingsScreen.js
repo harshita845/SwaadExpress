@@ -66,8 +66,12 @@ function TimeRow({ label, value, onChange }) {
         <Text style={styles.timeLabel}>{label}</Text>
       </View>
       <View style={styles.timeBox}>
+        {/* Renders as MUI's default small outlined picker field on the live web (its sx targets
+            .MuiOutlinedInput-root, which MUI v8 pickers no longer use): 16px text, 0.23 outline,
+            the "open picker" clock icon and the field's intrinsic width. */}
         <Pressable onPress={open} style={styles.timeField} accessibilityRole="button">
           <Text style={styles.timeFieldText}>{fieldText(date)}</Text>
+          <Clock size={22} color="rgba(0,0,0,0.54)" />
         </Pressable>
       </View>
       <Text style={styles.current}>Current: {formatTime12Hour(value)}</Text>
@@ -94,7 +98,11 @@ function DayRow({ day, index, dayData, expanded, onToggle, onToggleOpen, onTimeC
         </Pressable>
         <View style={styles.dayRight}>
           <Text style={styles.openText}>{dayData.isOpen ? "Open" : "Close"}</Text>
-          <ShadSwitch checked={dayData.isOpen} onCheckedChange={onToggleOpen} />
+          {/* The web wraps the inline-flex switch in a block div: its line box adds the 5px
+              baseline gap below it (29px tall), which sets the row height. */}
+          <View style={styles.switchWrap}>
+            <ShadSwitch checked={dayData.isOpen} onCheckedChange={onToggleOpen} />
+          </View>
         </View>
       </View>
       {expanded ? (
@@ -223,12 +231,13 @@ const styles = StyleSheet.create({
   brandTitle: { fontSize: 16, fontWeight: "600", color: BLUE, textAlign: "center", marginBottom: 8 },
   brandLine: { height: 2, backgroundColor: BLUE },
   days: { gap: 8 },
-  dayCard: { backgroundColor: "#ffffff", borderWidth: 1, borderColor: tw.gray200, borderRadius: 2, overflow: "hidden" },
+  dayCard: { backgroundColor: "#ffffff", borderWidth: 1, borderColor: tw.gray200, borderRadius: 6, overflow: "hidden" }, // rounded-sm = 6px (--radius 10px)
   dayHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 12 },
   dayToggle: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12 },
   dayName: { fontSize: 16, fontWeight: "500", color: tw.gray900 },
   dayRight: { flexDirection: "row", alignItems: "center", gap: 12 },
   openText: { fontSize: 14, color: tw.gray700 },
+  switchWrap: { paddingBottom: 5 },
   dayBody: { padding: 16, gap: 16, borderTopWidth: 1, borderTopColor: tw.gray100 },
   closed: { fontSize: 14, color: tw.gray500, paddingLeft: 24 },
   timeBlock: { gap: 8 },
@@ -243,14 +252,19 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(249,250,251,0.6)",
   },
   timeField: {
-    height: 36,
-    justifyContent: "center",
-    paddingHorizontal: 12,
+    width: 245,
+    maxWidth: "100%",
+    height: 40,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingLeft: 14,
+    paddingRight: 10,
     backgroundColor: "#ffffff",
     borderWidth: 1,
-    borderColor: tw.gray200,
+    borderColor: "rgba(0,0,0,0.23)",
     borderRadius: 4,
   },
-  timeFieldText: { fontSize: 12, color: "rgba(0,0,0,0.87)" },
+  timeFieldText: { fontSize: 16, letterSpacing: 0.15, color: "rgba(0,0,0,0.87)" },
   current: { fontSize: 12, color: tw.gray500 },
 });

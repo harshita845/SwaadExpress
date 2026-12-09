@@ -76,7 +76,7 @@ const foodLandingSettingsSchema = new mongoose.Schema(
         qrCodeText: { type: String, default: "Scan the QR code to download the app" },
         qrCodeImage: { type: String, default: "" },
         appLinks: {
-            playStore: { type: String, default: 'https://play.google.com/store/apps/details?id=com.cityfood.user' },
+            playStore: { type: String, default: 'https://play.google.com/store/apps/details?id=in.swaadexpres.user' },
             appStore: { type: String, default: '' }
         },
         socialLinks: {

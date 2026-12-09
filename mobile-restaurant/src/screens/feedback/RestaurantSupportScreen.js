@@ -42,8 +42,8 @@ const c = {
   ...pal,
   emerald100: "#d0fae5",
   emerald800: "#006045",
-  blue200: "#bedbff",
-  blue800: "#193cb8",
+  blue200: "#EEDBA0",
+  blue800: "#5E4710",
   amber800: "#973c00",
 };
 

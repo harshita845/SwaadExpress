@@ -79,12 +79,12 @@ export default function ShareRestaurantModal({ visible, payload, onClose }) {
   const labelColor = isDark ? "#e5e7eb" : "#364153";
   const targets = [
     { key: "whatsapp", label: "WhatsApp", Icon: MessageCircle, color: "#00a63e" },
-    { key: "telegram", label: "Telegram", Icon: Send, color: "#00a6f4" },
-    { key: "email", label: "Email", Icon: Mail, color: "#ff2056" },
-    { key: "sms", label: "SMS", Icon: MessagesSquare, color: "#8e51ff" },
+    { key: "telegram", label: "Telegram", Icon: Send, color: "#A67C1A" },
+    { key: "email", label: "Email", Icon: Mail, color: "#A67C1A" },
+    { key: "sms", label: "SMS", Icon: MessagesSquare, color: "#8A6634" },
     { key: "facebook", label: "Facebook", Icon: Share2, color: "#8C6914" },
     { key: "x", label: "X", Icon: Link2, color: isDark ? "#f3f4f6" : "#101828" },
-    { key: "linkedin", label: "LinkedIn", Icon: Share2, color: "#1447e6" },
+    { key: "linkedin", label: "LinkedIn", Icon: Share2, color: "#7A5C12" },
   ].map((t) => ({ ...t, onPress: () => openTarget(t.key) }));
   targets.push({ key: "copy", label: "Copy link", Icon: Copy, color: isDark ? "#99a1af" : "#4a5565", onPress: copyLink });
   // grid-cols-3

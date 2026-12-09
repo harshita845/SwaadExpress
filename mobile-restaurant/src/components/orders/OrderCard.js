@@ -197,7 +197,7 @@ export function OrderCard({
                     isMarkingReady && { opacity: 0.5 },
                   ]}
                 >
-                  <Text style={styles.markReadyText}>{isMarkingReady ? "..." : "MARK READY"}</Text>
+                  <Text numberOfLines={1} style={styles.markReadyText}>{isMarkingReady ? "..." : "MARK READY"}</Text>
                 </Pressable>
               ) : null}
             </View>
@@ -372,23 +372,36 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   otpPendingText: { fontSize: 8, fontWeight: "700", color: tw.gray500, letterSpacing: 0.4, textAlign: "center" },
+  // flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5: the actions drop below the
+  // ETA when they do not fit beside it.
   bottomRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 8,
+    columnGap: 8,
+    rowGap: 6,
     paddingTop: 8,
     borderTopWidth: 1,
     borderTopColor: pal.slate50,
   },
-  col: { gap: 2, flexShrink: 1 },
+  col: { gap: 2 },
   scheduledLabel: { fontSize: 8, fontWeight: "700", color: pal.green600 },
   scheduledValue: { fontSize: 10, fontWeight: "900", color: pal.green700 },
   etaRow: { flexDirection: "row", alignItems: "center", gap: 4 },
   etaLabel: { fontSize: 8, fontWeight: "700", color: pal.slate400 },
   etaValue: { fontSize: 11, fontWeight: "900", color: pal.slate800 },
   placed: { fontSize: 7, fontWeight: "700", color: pal.slate300 },
-  actions: { flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 0 },
+  // flex flex-wrap items-center justify-end gap-1.5 ml-auto min-w-0
+  actions: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: 6,
+    marginLeft: "auto",
+    minWidth: 0,
+  },
   driver: {
     width: 20,
     height: 20,

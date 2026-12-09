@@ -104,10 +104,13 @@ function LegendIcon({ type, color }) {
   );
 }
 
+// Recharts 3's <Legend> sorts its items by name (itemSorter="value" by default).
+const byName = (a, b) => (String(a.name) < String(b.name) ? -1 : String(a.name) > String(b.name) ? 1 : 0);
+
 export function ChartLegend({ items, textStyle }) {
   return (
     <View style={styles.legend}>
-      {items.map((item) => (
+      {[...items].sort(byName).map((item) => (
         <View key={item.name} style={styles.legendItem}>
           <LegendIcon type={item.type} color={item.color} />
           <Text style={[styles.legendText, { color: item.color }, textStyle]}>{item.name}</Text>
@@ -448,7 +451,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
-  legendItem: { flexDirection: "row", alignItems: "center", marginRight: 10 },
+  // inline-block items on the legend's 24px line boxes
+  legendItem: { flexDirection: "row", alignItems: "center", marginRight: 10, minHeight: 24 },
   legendText: { marginLeft: 4, fontSize: 14 },
   pieLegendText: { fontSize: 12, color: "#364153" },
   tooltip: { position: "absolute", padding: 10, ...chartTooltipStyle },

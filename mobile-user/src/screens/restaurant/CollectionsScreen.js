@@ -14,12 +14,12 @@ import { tw } from "../../theme/tokens";
 // Web gradient classes. Two of them use an invalid "to-#5E4710" class, so they fade to transparent.
 const GRADIENTS = [
   ["#ff6467", "#dc2626"],
-  ["#ff8904", "rgba(251,146,60,0)"],
-  ["#ad46ff", "#e60076"],
+  ["#D4AF37", "rgba(212,175,55,0)"],
+  ["#8A6634", "#6F5128"],
   ["#05df72", "#009966"],
-  ["#ff8904", "#fb2c36"],
+  ["#D4AF37", "#fb2c36"],
   ["#ffb900", "#d08700"],
-  ["#fb64b6", "#ec003f"],
+  ["#A8834A", "#8C6914"],
   ["#ffb900", "rgba(251,191,36,0)"],
 ];
 
@@ -45,7 +45,7 @@ function Illustration() {
           <Svg width="100%" height={8} style={{ position: "absolute", top: -2, left: 0, right: 0 }}>
             <Defs>
               <Pattern id="awning" width={8} height={8} patternUnits="userSpaceOnUse">
-                <Rect x={0} y={0} width={4} height={8} fill="#ff8904" />
+                <Rect x={0} y={0} width={4} height={8} fill="#D4AF37" />
                 <Rect x={4} y={0} width={4} height={8} fill="#ffffff" />
               </Pattern>
             </Defs>
