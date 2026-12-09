@@ -27,7 +27,7 @@ import { getAccessToken, loadTokens } from "../api/client";
 import { postLocationBatch } from "../api/duty";
 import { KEYS, store } from "../storage";
 
-export const LOCATION_TASK = "cityfood-delivery-location";
+export const LOCATION_TASK = "swaadexpress-delivery-location";
 export const BRAND_COLOR = "#8C6914";
 
 // Server defaults (deliveryTracking.service.js) before the first response.

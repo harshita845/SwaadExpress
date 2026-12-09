@@ -58,7 +58,7 @@ import {
   toPricingItems,
 } from "./cartUtils";
 
-const orderSound = require("../../../assets/sounds/zomato_sms.mp3");
+const orderSound = require("../../../assets/sounds/order_alert.mp3");
 
 const RECIPIENT_KEY = "food-cart-recipient-details-v1";
 const NOTE_KEY = "food-cart-order-note-v1";

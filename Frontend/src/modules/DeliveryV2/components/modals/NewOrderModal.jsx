@@ -9,7 +9,7 @@ import { getRestaurantDisplayInfo, getCustomerDisplayInfo, getOrderPaymentInfo }
 
 /**
  * NewOrderModal - Ported to Original 1:1 Theme with Slider Accept.
- * Matches the Zomato/Swiggy style Green Header + White Card.
+ * Green header + white card layout.
  */
 export const NewOrderModal = ({ order, queuedOrders = [], onSelectOrder, onAccept, onReject, onMinimize }) => {
   const { riderLocation } = useDeliveryStore();

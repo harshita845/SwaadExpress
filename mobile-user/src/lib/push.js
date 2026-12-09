@@ -29,7 +29,7 @@ async function ensureAndroidChannel() {
     // Re-exported via `export *` from a TS enum, which eslint-plugin-import can't resolve.
     // eslint-disable-next-line import/namespace
     importance: Notifications.AndroidImportance.HIGH,
-    sound: "zomato_sms.mp3",
+    sound: "order_alert.mp3",
     vibrationPattern: [200, 100, 200, 100, 300],
   });
 }

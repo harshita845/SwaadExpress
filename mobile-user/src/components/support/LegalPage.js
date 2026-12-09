@@ -48,7 +48,7 @@ export default function LegalPage({ pageKey, defaultTitle, tagline, EmptyIcon, o
     return (
       <Screen background={pageBg}>
         <View style={styles.loading}>
-          <Spinner size={40} color={brand.zomatoRed} />
+          <Spinner size={40} color={brand.brandAccent} />
           <Text style={styles.loadingText}>Loading...</Text>
         </View>
       </Screen>
@@ -102,7 +102,7 @@ export default function LegalPage({ pageKey, defaultTitle, tagline, EmptyIcon, o
                 html={page.content}
                 width={htmlWidth}
                 isDark={isDark}
-                linkColor={isDark ? colors.primary : brand.zomatoRed}
+                linkColor={isDark ? colors.primary : brand.brandAccent}
               />
             ) : (
               <View style={styles.empty}>

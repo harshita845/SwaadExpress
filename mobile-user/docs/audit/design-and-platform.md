@@ -1,6 +1,6 @@
-# CityFood Frontend: design and platform audit for the Expo port (customer app)
+# SwaadExpress Frontend: design and platform audit for the Expo port (customer app)
 
-Scope: `/home/ak/Public/projects/CityFood/Frontend` (Vite 7 + React 19 + Tailwind CSS v4), customer-facing code only:
+Scope: `/home/ak/Public/projects/SwaadExpress/Frontend` (Vite 7 + React 19 + Tailwind CSS v4), customer-facing code only:
 `src/modules/Food/pages/user/**`, `src/modules/Food/components/user/**`, `src/modules/auth/**`, plus the shared code they import (`src/modules/Food/{components/ui,hooks,utils,context}`, `src/shared/**`, `src/services/api`).
 That is 94 JS/JSX files and about 48.7k lines. The largest are RestaurantDetails (4261 lines), Cart (4014), Home (3688), OrderTracking (2510), Under250 (2024), CategoryPage (2013), Dining (1525), Profile (1420), Orders (1376), PageNavbar (1127) and AddressSelectorPage (1044).
 
@@ -18,7 +18,7 @@ This was a read-only audit. No repo files were modified, and no secret values we
    - `src/modules/Food/assets/bikelogo.png` (rider marker in DeliveryTrackingMap). **Alternative:** `public/MapRider.png`, a valid 408x612 RGBA image that is already used in the same map.
    - `src/modules/Food/assets/fssai.png` (RestaurantDetails)
    - `src/modules/Food/assets/collectionspagebanner.png` (Collections)
-   - Also corrupt but not used by user screens: `quicky-spicy-logo.png`, `quick-favicon.png`, `appzetologo.png`, `loginbanner.png`, `deliveryloginbanner.png`, `groumetpagebanner.png`, `top10pagebanner.png`, `offerpagebanner.png`, `referralbonuscardbg.png`, `tiptransfericon.png`, `circleicon.png`, `menu-items/*`, `restaurant/*`, `hub/**`, `Dashboard-icons/*`, `Transaction-report-icons/*`.
+   - Also corrupt but not used by user screens: `quicky-spicy-logo.png`, `quick-favicon.png`, `brandlogo.png`, `loginbanner.png`, `deliveryloginbanner.png`, `groumetpagebanner.png`, `top10pagebanner.png`, `offerpagebanner.png`, `referralbonuscardbg.png`, `tiptransfericon.png`, `circleicon.png`, `menu-items/*`, `restaurant/*`, `hub/**`, `Dashboard-icons/*`, `Transaction-report-icons/*`.
    - Valid images (checked with PIL): `logo.png`, `gourmet_new_banner.png`, `chef-mascot.png`, `out-of-zone-bg.png`, `category-icons/{combo,price,veg,discount}_promo.png`, `offerpagebanner.svg`, and everything under `public/` and `src/assets/`.
 2. **The brand color does not match the logo.** The CSS primary is plum `#7e3866`, while the logo is green, red and orange. The admin panel can also override primary, secondary, font and logo at runtime through `GET /app-config/user_app` (see 1.6). The RN theme should therefore be built from tokens that are fetched at runtime and fall back to static defaults.
 3. **The dark-mode default is inconsistent.** `src/index.jsx` reads the localStorage key `appTheme` and defaults the user app to dark. `ThemeContext` reads `userAppTheme`, defaults to light, and wins once it mounts. In practice users get light mode, with a Light/Dark toggle in Profile.
@@ -210,18 +210,18 @@ Dark mode exists. It is class-based (`.dark` on `<html>`) and toggled from **Pro
 
 | File | Size | Notes |
 |---|---|---|
-| `Frontend/src/assets/logo.png` | **640x640** PNG RGB (no alpha), 544 KB | Highest-resolution logo. Round illustrated badge: "City Food" wordmark (white "City", red "Food"), rider on a red scooter, food items, green ring, tagline "Good Food · Fast Delivery · Better Tomorrow", on a white background. |
+| `Frontend/src/assets/logo.png` | **640x640** PNG RGB (no alpha), 544 KB | Highest-resolution logo. Round illustrated badge: "SwaadExpress" wordmark (white "City", red "Food"), rider on a red scooter, food items, green ring, tagline "Good Food · Fast Delivery · Better Tomorrow", on a white background. |
 | `Frontend/public/logo.png` | 512x512 PNG RGB, 368 KB | Same artwork, byte-identical to `src/modules/Food/assets/logo.png`. Used in `manifest.json` (192 and 512 entries), as the apple-touch-icon, on the SignIn and Login screens, and as a fallback in RestaurantGrid and Restaurants. |
 | `Frontend/public/favicon.ico` | ICO with 16, 32, 48, 64, 128 and 256 frames | Same badge artwork. Note that `index.html` actually points to `/vite.svg` as the icon; business settings swap the favicon at runtime. |
 
 Recommendations:
 - **App icon:** use `src/assets/logo.png` (640px), upscaled or re-exported to 1024x1024 for `expo.icon`. Ideally request the vector or a 1024px master. The badge is detailed and loses legibility at small sizes, so ask design for a simplified mark or the wordmark for the adaptive icon foreground (432px safe zone, transparent PNG).
-- **Splash:** the same logo centered on `#ffffff`, which matches `manifest.json` `background_color` and `theme_color`. An alternative is the disabled web splash: a plum `bg-primary` screen with a white "CITYFOOD" wordmark in Outfit 900.
+- **Splash:** the same logo centered on `#ffffff`, which matches `manifest.json` `background_color` and `theme_color`. An alternative is the disabled web splash: a plum `bg-primary` screen with a white "SWAADEXPRESS" wordmark in Outfit 900.
 
 ### 2.2 Splash and loading screens on web
-- **`src/shared/components/SplashScreen.jsx`** is currently disabled (commented out in `src/app/App.jsx`). It shows a full-screen `bg-primary` with the animated "CITYFOOD" Outfit 900 wordmark, a shine sweep, and floating lucide food icons (framer-motion). It was gated by the session key `ui/splashShown`.
+- **`src/shared/components/SplashScreen.jsx`** is currently disabled (commented out in `src/app/App.jsx`). It shows a full-screen `bg-primary` with the animated "SWAADEXPRESS" Outfit 900 wordmark, a shine sweep, and floating lucide food icons (framer-motion). It was gated by the session key `ui/splashShown`.
 - **`src/modules/Food/components/user/AppIntroSplash.jsx`** is active and server-driven. It fetches `GET /food/app-intro-ads/public` and shows full-screen image or video slides with per-slide `duration`, a Skip button and a CTA. It runs once per session (sessionStorage `appIntroSeen`). Expo equivalent: an onboarding modal with `expo-video`/`expo-image`, persisted in AsyncStorage.
-- **`App.jsx` loader** (when `isLoading`): a spinning ring in primary plus an italic uppercase "CityFood" label.
+- **`App.jsx` loader** (when `isLoading`): a spinning ring in primary plus an italic uppercase "SwaadExpress" label.
 - **`src/shared/components/PageLoader.jsx`:** a route-change overlay with a `Loader2` spinner in a card.
 - **`src/modules/Food/components/Loader.jsx`:** renders `AppShellSkeleton` and is used as the Suspense fallback.
 - **`search/PremiumLoader.jsx`** and `MenuScanAnimation.jsx` (GSAP plus skeletons) are additional loaders.
@@ -253,7 +253,7 @@ Recommendations:
 Most real content (restaurant, dish, banner, ad, logo images) comes from the API. `@/shared/utils/media.js` `getMediaUrl()` resolves backend-relative `/uploads/...` paths; this must be ported so URLs resolve against `API_BASE_URL`. `OptimizedImage.jsx` (used by 11 screens) does lazy loading, `srcSet` and WebP; replace it with `expo-image`, which gives caching, placeholders and transitions.
 
 ### 2.4 Audio
-- `src/modules/Food/assets/audio/zomato_sms.mp3` plays on order placed (Cart, `new Audio`). It is identical to `public/zomato_sms.mp3` and is valid.
+- `src/modules/Food/assets/audio/order_alert.mp3` plays on order placed (Cart, `new Audio`). It is identical to `public/order_alert.mp3` and is valid.
 - `src/modules/Food/assets/audio/alert.mp3` is the fallback notification sound in `firebaseMessaging.js`.
 - For Expo, use `expo-audio`. Custom push sounds must be bundled through the `expo-notifications` plugin `sounds` config.
 

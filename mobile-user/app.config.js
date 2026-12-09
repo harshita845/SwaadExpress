@@ -28,13 +28,13 @@ module.exports = {
     slug: "swaadexpress-user",
     owner: "harshita412",
     scheme: "swaadexpress",
-    version: "1.0.0",
+    version: "1.0.1",
     orientation: "portrait",
     icon: "./assets/icon.png",
     userInterfaceStyle: "automatic",
     android: {
       package: ANDROID_PACKAGE,
-      versionCode: 1,
+      versionCode: 2,
       adaptiveIcon: {
         foregroundImage: "./assets/android-icon-foreground.png",
         backgroundImage: "./assets/android-icon-background.png",
@@ -99,7 +99,7 @@ module.exports = {
           icon: "./assets/notification-icon.png",
           color: "#8C6914",
           defaultChannel: "default",
-          sounds: ["./assets/sounds/zomato_sms.mp3"],
+          sounds: ["./assets/sounds/order_alert.mp3"],
         },
       ],
       [

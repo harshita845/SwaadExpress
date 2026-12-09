@@ -5,7 +5,7 @@ import { getModuleToken } from "@food/utils/auth";
 import { initializeApp, getApp, getApps } from "firebase/app";
 import fallbackNotificationSound from "@food/assets/audio/alert.mp3";
 import { getPublicConfig, loadPublicConfig } from "@/services/publicConfig";
-import pushNotificationSoundPath from "@food/assets/audio/zomato_sms.mp3";
+import pushNotificationSoundPath from "@food/assets/audio/order_alert.mp3";
 import restaurantOrderSound from "@food/assets/audio/restaurant-order-ring.wav";
 
 const DEFAULT_FIREBASE_CONFIG = {

@@ -793,7 +793,7 @@ export const updateAdminProfile = async (userId, body) => {
   if (body.phone !== undefined) admin.phone = String(body.phone || "").trim();
   if (body.profileImage !== undefined)
     admin.profileImage = String(body.profileImage || "").trim();
-  // Normalize servicesAccess so legacy values (e.g. 'zomato') don't fail schema validation on save
+  // Normalize servicesAccess so legacy values from older builds don't fail schema validation on save
   if (Array.isArray(admin.servicesAccess)) {
     const valid = admin.servicesAccess.filter((s) =>
       ADMIN_SERVICES_ALLOWED.includes(s),

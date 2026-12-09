@@ -22,7 +22,7 @@ import { useCompanyName } from "@food/hooks/useCompanyName"
 import { getRestaurantAvailabilityStatus } from "@food/utils/restaurantAvailability"
 import useAppBackNavigation from "@food/hooks/useAppBackNavigation"
 import { persistDeliveryAddressMode, readDeliveryAddressMode, readStoredUserLocation } from "@food/utils/locationPersistence"
-import zoopSound from "@food/assets/audio/zomato_sms.mp3"
+import zoopSound from "@food/assets/audio/order_alert.mp3"
 const debugLog = (...args) => { }
 const debugWarn = (...args) => { }
 const debugError = (...args) => { }
@@ -3655,7 +3655,7 @@ export default function Cart() {
                         {platformPricingSavings.savingsPercentage}% cheaper than other platforms
                       </p>
                       <p className="text-xs text-gray-500 dark:text-gray-500 mt-2">
-                        By ordering with us instead of Swiggy, Zomato, & others
+                        By ordering directly with SwaadExpress
                       </p>
                     </div>
                   </motion.div>

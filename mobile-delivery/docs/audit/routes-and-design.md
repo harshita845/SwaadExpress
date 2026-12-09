@@ -421,7 +421,7 @@ A "Mark as Delivered" shortcut opens verification with `skipOtp`, which sends ot
 - **Cards:** `rounded-2xl` and `rounded-3xl` get shadow `0 10px 28px -18px rgba(17,39,67,.24)`.
 - **Small screens:** below 640 px, `px-6`/`p-6` shrink to 1.1rem.
 
-**Runtime colour.** `GET https://cityfood.co.in/api/v1/app-config/delivery_app` (checked live with curl) returns **HTTP 404 `{"success":false,"message":"Config not found"}`**. So production uses the CSS defaults: **primary `#15498b`, strong `#000000`**. The admin ThemeSettings default for delivery is `#0ea5e9`/`#0284c7`, but nothing is saved. For RN, hard-code `#15498b`/`#000` and optionally fetch the same endpoint, ignoring a 404. `fontFamily` from that config would set `--main-font-family`, but it is absent.
+**Runtime colour.** `GET https://swaadexpres.in/api/v1/app-config/delivery_app` (checked live with curl) returns **HTTP 404 `{"success":false,"message":"Config not found"}`**. So production uses the CSS defaults: **primary `#15498b`, strong `#000000`**. The admin ThemeSettings default for delivery is `#0ea5e9`/`#0284c7`, but nothing is saved. For RN, hard-code `#15498b`/`#000` and optionally fetch the same endpoint, ignoring a 404. `fontFamily` from that config would set `--main-font-family`, but it is absent.
 
 Other literal colours in the JSX: the verify gradient `linear-gradient(33deg,#15498b,#000)`; the drop polyline `#3b82f6` and baseline `#9ca3af`; the zone `#22c55e`; the offline placeholder background `#f8f9fa`; SignIn headline colours `#1e293b` and `#0f766e` (teal, not remapped because they are arbitrary values); and PublicSupport `#1A2642`, `#E53935`, `#4CB8C4`.
 
@@ -470,7 +470,7 @@ Every image and sound the delivery module uses was checked with `file`. **All ar
 | `Frontend/public/logo.png` | SignIn logo fallback | PNG 512×512 (a different file from `src/assets/logo.png`) |
 | `Frontend/src/assets/logo.png` | SignIn import | PNG 640×640. Same bytes as `mobile-user/assets/images/logo.png` and `mobile-delivery/assets/images/logo.png` (already present). |
 | `Frontend/src/modules/Food/assets/audio/alert.mp3` | new-order alert (socket and FCM) | MP3 128 kbps 44.1 kHz, 449 KB. Also at `Frontend/public/alert.mp3`. |
-| `Food/assets/audio/zomato_sms.mp3` | generic push sound (user module) | valid; not needed for delivery |
+| `Food/assets/audio/order_alert.mp3` | generic push sound (user module) | valid; not needed for delivery |
 | Remote: `flagcdn.com/w40/in.png`, flaticon PNGs (restaurant 3170733, customer 1275302, rider 2950150) | SignIn flag, map marker fallbacks | Replace with bundled icons or emoji. |
 
 Unused in `public/`: `delivery-rider.png` and `delivery-hero-reference.png`. `mobile-delivery/assets/` already has icon, splash, android-icon-*, notification-icon and `images/logo.png`.

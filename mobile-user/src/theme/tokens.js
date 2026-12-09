@@ -48,7 +48,7 @@ export const brand = {
   navActive: "#F6EDCF",
   vegGreen: "#0A4D27",
   offerRed: "#E52E2E",
-  zomatoRed: "#8C6914",
+  brandAccent: "#8C6914",
 };
 
 export const light = {

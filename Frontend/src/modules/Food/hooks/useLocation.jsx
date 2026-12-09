@@ -498,7 +498,7 @@ export function useLocationEngine() {
 
         debugLog("?? Parsing formatted address for area:", { formattedAddress, addressParts, city, state, currentArea: area })
 
-        // ZOMATO-STYLE: If we have 3+ parts, first part is ALWAYS the area/locality
+        // If we have 3+ parts, first part is ALWAYS the area/locality
         // Format: "New Palasia, Indore, Madhya Pradesh" -> area = "New Palasia"
         if (addressParts.length >= 3) {
           const firstPart = addressParts[0]
@@ -631,7 +631,7 @@ export function useLocationEngine() {
       }
 
       // FINAL FALLBACK: If area is still empty, force extract from formatted_address
-      // This is the last resort - be very aggressive (ZOMATO-STYLE)
+      // This is the last resort - be very aggressive 
       // Even if formatted_address only has 2 parts (City, State), try to extract area
       if (!area && formattedAddress) {
         const parts = formattedAddress.split(',').map(p => p.trim()).filter(p => p.length > 0)
@@ -676,7 +676,7 @@ export function useLocationEngine() {
 
         // If we have 3+ parts, extract area from first part
         if (parts.length >= 3) {
-          // ZOMATO PATTERN: "New Palasia, Indore, Madhya Pradesh"
+          // Pattern: "New Palasia, Indore, Madhya Pradesh"
           // First part = Area, Second = City, Third = State
           const potentialArea = parts[0]
           // Validate it's not state, city, or generic names
@@ -688,7 +688,7 @@ export function useLocationEngine() {
             area = potentialArea
             if (!city && parts[1]) city = parts[1]
             if (!state && parts[2]) state = parts[2]
-            debugLog("??? ZOMATO-STYLE EXTRACTION:", { area, city, state })
+            debugLog("??? LOCALITY EXTRACTION:", { area, city, state })
           }
         } else if (parts.length === 2) {
           // Only 2 parts: "Indore, Madhya Pradesh" - area is missing

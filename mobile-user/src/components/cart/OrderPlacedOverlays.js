@@ -269,7 +269,7 @@ function SuccessBody({ addressCity, addressText, savingsAmount, platformSavings,
               {platformSavings.savingsPercentage}% cheaper than other platforms
             </Text>
             <Text style={{ fontSize: 12, color: tw.gray500, marginTop: 8, textAlign: "center" }}>
-              By ordering with us instead of Swiggy, Zomato, & others
+              By ordering directly with SwaadExpress
             </Text>
           </View>
         </Animated.View>

@@ -44,17 +44,17 @@ export default function MasterLandingPage() {
     appsSectionSubtitle: settings?.appsSectionSubtitle || "EVERYTHING YOU NEED, DELIVERED IN MINUTES",
     userAppTitle: settings?.userAppTitle || "SwaadExpress user",
     userAppDescription: settings?.userAppDesc || settings?.userAppDescription || "Get the app now to start ordering your favorite food & groceries!",
-    userAppIcon: settings?.userAppIcon || "/images/cityfood_user.png",
+    userAppIcon: settings?.userAppIcon || "/images/swaadexpress_user.png",
     userAppUrl: settings?.userAppLink || settings?.userAppUrl || "/food/user",
 
     restaurantAppTitle: settings?.restaurantAppTitle || "SwaadExpress restaurant",
     restaurantAppDescription: settings?.restaurantAppDesc || settings?.restaurantAppDescription || "Partner with us to grow your restaurant business & manage orders!",
-    restaurantAppIcon: settings?.restaurantAppIcon || "/images/cityfood_partner.png",
+    restaurantAppIcon: settings?.restaurantAppIcon || "/images/swaadexpress_partner.png",
     restaurantAppUrl: settings?.restaurantAppLink || settings?.restaurantAppUrl || "/res/landingpage",
 
     deliveryAppTitle: settings?.deliveryAppTitle || "SwaadExpress delivery",
     deliveryAppDescription: settings?.deliveryAppDesc || settings?.deliveryAppDescription || "Deliver with SwaadExpress & earn flexible daily income with zero hassle!",
-    deliveryAppIcon: settings?.deliveryAppIcon || "/images/cityfood_delivery.png",
+    deliveryAppIcon: settings?.deliveryAppIcon || "/images/swaadexpress_delivery.png",
     deliveryAppUrl: settings?.deliveryAppLink || settings?.deliveryAppUrl || "/deli/landingpage",
 
     qrCodeHeadline: settings?.qrCodeHeadline || "Download the app now!",
