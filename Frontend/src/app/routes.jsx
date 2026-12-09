@@ -51,6 +51,7 @@ const RedirectToFood = () => {
 const MasterLandingPage = lazy(() => import('./MasterLandingPage'))
 const AdminRouter = lazy(() => import('../modules/Food/components/admin/AdminRouter'))
 const PartnerLandingPage = lazy(() => import('./PartnerLandingPage'))
+const DeleteAccountPage = lazy(() => import('./DeleteAccountPage'))
 
 const AppRoutes = () => {
   const location = useLocation()
@@ -91,6 +92,9 @@ const AppRoutes = () => {
       {/* Public "partner with us" pages; their forms land in Admin > Manage Inquiry */}
       <Route path="/res/landingpage" element={<Suspense fallback={<PageLoader />}><PartnerLandingPage key="restaurant" type="restaurant" /></Suspense>} />
       <Route path="/deli/landingpage" element={<Suspense fallback={<PageLoader />}><PartnerLandingPage key="delivery" type="delivery" /></Suspense>} />
+
+      {/* Public account-deletion page (Google Play requirement) */}
+      <Route path="/delete-account" element={<Suspense fallback={<PageLoader />}><DeleteAccountPage /></Suspense>} />
 
       {/* Handle root and other paths via FoodAppWrapper */}
       <Route path="/" element={
