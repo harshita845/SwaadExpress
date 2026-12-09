@@ -11,7 +11,7 @@ export function toNativePath(webPath) {
     try {
       const u = new URL(p);
       // Only the SwaadExpress web app's own links map to screens.
-      if (!/(^|\.)swaadexpress?[\w-]*\.(vercel\.app|com|in|co\.in)$/i.test(u.hostname)) return null; // external link
+      if (!/(^|\.)swaadexpress?[\w-]*\.(com|in|co\.in)$/i.test(u.hostname)) return null; // external link
       p = `${u.pathname}${u.search}`;
     } catch {
       return null;
