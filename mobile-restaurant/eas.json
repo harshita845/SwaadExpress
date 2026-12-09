@@ -12,10 +12,16 @@
       "environment": "preview"
     },
     "production": {
+      "environment": "production",
+      "android": {
+        "buildType": "app-bundle"
+      }
+    },
+    "apk": {
+      "environment": "production",
       "android": {
         "buildType": "apk"
-      },
-      "environment": "production"
+      }
     }
   }
 }

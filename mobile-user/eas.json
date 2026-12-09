@@ -7,11 +7,21 @@
     "preview": {
       "distribution": "internal",
       "environment": "preview",
-      "android": { "buildType": "apk" }
+      "android": {
+        "buildType": "apk"
+      }
     },
     "production": {
       "environment": "production",
-      "android": { "buildType": "apk" }
+      "android": {
+        "buildType": "app-bundle"
+      }
+    },
+    "apk": {
+      "environment": "production",
+      "android": {
+        "buildType": "apk"
+      }
     }
   }
 }
