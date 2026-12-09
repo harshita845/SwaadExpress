@@ -7,7 +7,7 @@ import './shared/styles/global.css'
 
 const NATIVE_LAST_ROUTE_KEY = 'native_last_route'
 
-// ─── Quick-spicy Food Module Initialization ───────────────────────────────────
+// ─── Food Module Initialization ───────────────────────────────────
 
 // Load food module business settings (favicon, title) — non-critical
 import('./modules/Food/utils/businessSettings.js')

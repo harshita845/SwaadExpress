@@ -317,7 +317,7 @@ export default function DeliverySignIn() {
                   localStorage.setItem("delivery_draft_phone", val)
                 }}
                 maxLength={10}
-                placeholder="9755633147"
+                placeholder="Enter mobile number"
                 style={{ outline: "none", boxShadow: "none", border: "none" }}
                 className="flex-1 bg-transparent border-none outline-none focus:outline-none focus:ring-0 text-[#1e293b] font-bold text-base sm:text-[17px] tracking-wider placeholder:text-gray-300 placeholder:font-medium placeholder:tracking-normal min-w-0"
               />

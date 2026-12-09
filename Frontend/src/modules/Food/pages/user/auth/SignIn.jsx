@@ -289,7 +289,7 @@ export default function SignIn() {
                     inputMode="numeric"
                     pattern="[0-9]*"
                     maxLength={10}
-                    placeholder="9755633314"
+                    placeholder="Enter mobile number"
                     value={formData.phone}
                     onChange={handleChange}
                     className="w-full bg-transparent border-none outline-none text-[#111827] font-semibold text-[16px] tracking-wider placeholder:text-gray-400 placeholder:font-normal p-0"

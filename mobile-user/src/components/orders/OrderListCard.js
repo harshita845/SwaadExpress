@@ -2,6 +2,7 @@
 import { AlertCircle, ChevronRight, Clock, MoreVertical, Phone, RotateCcw, Star } from "lucide-react-native";
 import { memo } from "react";
 import { Linking, Pressable, StyleSheet, View } from "react-native";
+import { useSupportTelHref } from "../../context/AppSettingsContext";
 import { useTheme } from "../../theme/ThemeContext";
 import { shadow } from "../../theme/tokens";
 import { AppImage, Text } from "../ui";
@@ -28,6 +29,7 @@ function paymentLabel(method) {
 }
 
 function OrderListCard({ order, countdown, menuOpen, onToggleMenu, onShare, onViewDetails, onOpenRating, onReorder, onOpen, onViewMenu }) {
+  const supportTel = useSupportTelHref();
   const { colors, isDark } = useTheme();
   const c = {
     card: isDark ? "#121212" : "#ffffff",
@@ -94,7 +96,7 @@ function OrderListCard({ order, countdown, menuOpen, onToggleMenu, onShare, onVi
           We apologize, but your order could not be completed.
         </Text>
         <Pressable
-          onPress={() => Linking.openURL("tel:+919755633147").catch(() => {})}
+          onPress={() => Linking.openURL(supportTel).catch(() => {})}
           style={[
             styles.supportBtn,
             {

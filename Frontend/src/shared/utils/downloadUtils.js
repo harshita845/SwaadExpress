@@ -1,7 +1,7 @@
 import { toast } from "sonner";
 
 /**
- * Robust file download utility implemented based on working SwitcheatsV2 logic.
+ * Robust file download utility implemented based on a known-good approach.
  * This approach uses standard Blob URLs with specific MIME types which is 
  * proven to work in Flutter WebViews.
  */
@@ -23,7 +23,7 @@ export const downloadFile = ({ data, filename, type }) => {
     // 4. Set the download attribute with the filename
     link.setAttribute('download', filename);
     
-    // 5. Use visibility:hidden instead of display:none (matches SwitcheatsV2)
+    // 5. Use visibility:hidden instead of display:none
     link.style.visibility = 'hidden';
     link.style.position = 'absolute';
     

@@ -8,8 +8,8 @@ import { goTo } from "../../navigation/back";
 import { tw } from "../../theme/tokens";
 
 const RED = "#DC2626";
-const DEFAULT_EMAIL = "switcheatsofficial@gmail.com";
-const DEFAULT_PHONE = "8919142335";
+const DEFAULT_EMAIL = "care.swaadexpress@gmail.com";
+const DEFAULT_PHONE = "7357190567";
 const DEFAULT_HOURS = "Merchant support is available from 8 AM to 12 AM, 7 days a week.";
 
 const FAQS = [
@@ -128,7 +128,7 @@ function PublicSupportContent() {
 
         <View style={styles.footer}>
           <Text style={[styles.footerText, styles.mb4]}>LAST UPDATED: JUNE 2, 2026</Text>
-          <Text style={styles.footerText}>© 2026 SWITCHEATS. ALL RIGHTS RESERVED.</Text>
+          <Text style={styles.footerText}>© 2026 SWAADEXPRESS. ALL RIGHTS RESERVED.</Text>
         </View>
       </ScrollView>
     </Screen>

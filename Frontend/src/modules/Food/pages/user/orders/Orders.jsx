@@ -6,12 +6,14 @@ import { useCart } from "@food/context/CartContext"
 import { toast } from "sonner"
 import { getCompanyNameAsync } from "@food/utils/businessSettings"
 import { isModuleAuthenticated } from "@food/utils/auth"
+import { useSupportContact, telHref } from "@food/hooks/useSupportContact"
 const debugLog = (...args) => {}
 const debugWarn = (...args) => {}
 const debugError = (...args) => {}
 
 
 export default function Orders() {
+  const supportContact = useSupportContact()
   const navigate = useNavigate()
   const { replaceCart } = useCart()
   const isAuthenticated = isModuleAuthenticated("user")
@@ -1077,7 +1079,7 @@ Order again from this restaurant in the ${companyName} app.`
                         We apologize, but your order could not be completed.
                       </p>
                       <a 
-                        href="tel:+919755633147" 
+                        href={telHref(supportContact.supportPhone)} 
                         className="ml-7 inline-flex items-center gap-1.5 w-fit bg-red-50 dark:bg-red-900/10 text-red-600 dark:text-red-400 text-[10px] sm:text-xs font-medium py-1.5 px-3 rounded-md border border-red-100 dark:border-red-900/30 hover:bg-red-100 dark:hover:bg-red-900/30 transition-colors"
                       >
                         <Phone className="w-3 h-3" />

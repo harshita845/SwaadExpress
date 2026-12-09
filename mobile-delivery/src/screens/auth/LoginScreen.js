@@ -208,7 +208,7 @@ export default function LoginScreen() {
                 autoComplete="off"
                 autoCorrect={false}
                 spellCheck={false}
-                placeholder="9755633147"
+                placeholder="Enter mobile number"
                 placeholderTextColor={tw.gray300}
                 selectionColor={colors.primary}
                 returnKeyType="done"

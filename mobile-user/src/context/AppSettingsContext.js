@@ -128,3 +128,11 @@ export function useAppSettings() {
 // Web hook names, for 1:1 mapping.
 export const useCompanyName = () => useAppSettings().companyName;
 export const useAppLogo = () => useAppSettings().logo;
+
+// Support line from Admin > Business Settings, as a dialable tel: link.
+const FALLBACK_SUPPORT_PHONE = "7357190567";
+export function supportTelHref(phone) {
+  const digits = String(phone || FALLBACK_SUPPORT_PHONE).replace(/[^\d+]/g, "");
+  return /^\d{10}$/.test(digits) ? `tel:+91${digits}` : `tel:${digits}`;
+}
+export const useSupportTelHref = () => supportTelHref(useAppSettings().settings?.supportPhone);

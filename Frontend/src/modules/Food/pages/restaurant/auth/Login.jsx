@@ -27,6 +27,7 @@ import { restaurantAPI } from "@food/api"
 import { useAppLogo } from "@food/hooks/useAppLogo"
 import { useCompanyName } from "@food/hooks/useCompanyName"
 import logoNew from "@/assets/logo.png"
+import { useSupportContact, telHref } from "@food/hooks/useSupportContact"
 
 const DEFAULT_COUNTRY_CODE = "+91"
 const DEMO_PHONE = "9876543210"
@@ -67,6 +68,7 @@ const BotanicalLeaf = ({ className = "w-8 h-8", rotate = 0, opacity = 0.9 }) => 
 )
 
 export default function RestaurantLogin() {
+  const supportContact = useSupportContact()
   const logoUrl = useAppLogo("restaurant_app") || "/logo.png" || logoNew
   const companyName = useCompanyName() || "SwaadExpress"
   const navigate = useNavigate()
@@ -437,7 +439,7 @@ export default function RestaurantLogin() {
             {/* Direct Helpline Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <a
-                href="tel:18008894567"
+                href={telHref(supportContact.supportPhone)}
                 className="p-3 rounded-2xl bg-gray-50 hover:bg-gray-100 border border-gray-100 transition-colors flex items-center gap-2.5"
               >
                 <div className="w-8 h-8 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center shrink-0">
@@ -445,7 +447,7 @@ export default function RestaurantLogin() {
                 </div>
                 <div>
                   <p className="font-bold text-gray-900 text-xs">Partner Helpline</p>
-                  <p className="text-[11px] text-gray-500">1800-889-4567</p>
+                  <p className="text-[11px] text-gray-500">{supportContact.supportPhone}</p>
                 </div>
               </a>
 

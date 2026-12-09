@@ -1,8 +1,10 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Phone, Mail, MessageSquare, Clock } from 'lucide-react';
+import { useSupportContact, telHref } from "@food/hooks/useSupportContact"
 
 export const PublicSupportV2 = () => {
+  const supportContact = useSupportContact()
   const navigate = useNavigate();
 
   return (
@@ -21,22 +23,22 @@ export const PublicSupportV2 = () => {
       <div className="flex-1 p-4 flex flex-col gap-4 max-w-lg w-full mx-auto pb-8">
         
         {/* Email Support Card */}
-        <a href="mailto:care.swaadexpress@gmail.com" className="bg-white dark:bg-[#1a1a1a] rounded-[20px] p-6 flex flex-col items-center justify-center text-center shadow-sm hover:shadow-md transition-shadow">
+        <a href={`mailto:${supportContact.supportEmail}`} className="bg-white dark:bg-[#1a1a1a] rounded-[20px] p-6 flex flex-col items-center justify-center text-center shadow-sm hover:shadow-md transition-shadow">
           <div className="w-14 h-14 rounded-[18px] border-[1.5px] border-[#E53935] flex items-center justify-center mb-4">
             <Mail className="w-6 h-6 text-[#E53935]" strokeWidth={2} />
           </div>
           <h3 className="text-[13px] font-bold text-[#1A2642] dark:text-gray-200 tracking-wider mb-1.5 uppercase">DELIVERY SUPPORT</h3>
-          <p className="text-[15px] text-[#2c3e50] dark:text-gray-400 font-medium mb-3">care.swaadexpress@gmail.com</p>
+          <p className="text-[15px] text-[#2c3e50] dark:text-gray-400 font-medium mb-3">{supportContact.supportEmail}</p>
           <span className="text-[#E53935] text-[11px] font-bold tracking-wider uppercase">EMAIL SUPPORT</span>
         </a>
 
         {/* Phone Support Card */}
-        <a href="tel:+919917675609" className="bg-white dark:bg-[#1a1a1a] rounded-[20px] p-6 flex flex-col items-center justify-center text-center shadow-sm hover:shadow-md transition-shadow">
+        <a href={telHref(supportContact.supportPhone)} className="bg-white dark:bg-[#1a1a1a] rounded-[20px] p-6 flex flex-col items-center justify-center text-center shadow-sm hover:shadow-md transition-shadow">
           <div className="w-14 h-14 rounded-[18px] border-[1.5px] border-[#E53935] flex items-center justify-center mb-4">
             <Phone className="w-6 h-6 text-[#E53935]" strokeWidth={2} />
           </div>
           <h3 className="text-[13px] font-bold text-[#1A2642] dark:text-gray-200 tracking-wider mb-1.5 uppercase">DELIVERY HELPLINE</h3>
-          <p className="text-[15px] text-[#2c3e50] dark:text-gray-400 font-medium mb-3">9917675609</p>
+          <p className="text-[15px] text-[#2c3e50] dark:text-gray-400 font-medium mb-3">{supportContact.supportPhone}</p>
           <span className="text-[#E53935] text-[11px] font-bold tracking-wider uppercase">INSTANT CALL</span>
         </a>
 

@@ -45,7 +45,7 @@ import {
 } from "../../components/orders/orderUtils";
 import { AppImage, Button, ScalePressable, Screen, Text, toast } from "../../components/ui";
 import { ASSET_ORIGIN } from "../../config";
-import { useCompanyName } from "../../context/AppSettingsContext";
+import { useCompanyName, useSupportTelHref } from "../../context/AppSettingsContext";
 import { useAppLocation } from "../../context/LocationContext";
 import { useOrders } from "../../context/OrdersContext";
 import { useProfile } from "../../context/ProfileContext";
@@ -239,6 +239,7 @@ function getTimeRemaining(orderData) {
 }
 
 function OrderTrackingScreen() {
+  const supportTel = useSupportTelHref();
   const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const companyName = useCompanyName();
@@ -969,7 +970,7 @@ function OrderTrackingScreen() {
                       <Text style={{ fontSize: 14, fontWeight: "500", marginBottom: 8, color: isDark ? "#ffa2a2" : "#c10007" }}>
                         If your money was deducted, it will be automatically refunded. Please reach out to support for instant help.
                       </Text>
-                      <Pressable onPress={() => Linking.openURL("tel:+919755633147").catch(() => {})} style={styles.supportBtn}>
+                      <Pressable onPress={() => Linking.openURL(supportTel).catch(() => {})} style={styles.supportBtn}>
                         <Phone size={12} color="#ffffff" />
                         <Text style={{ fontSize: 12, fontWeight: "700", color: "#ffffff" }}>Contact Admin Support</Text>
                       </Pressable>
