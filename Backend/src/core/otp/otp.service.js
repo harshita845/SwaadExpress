@@ -20,7 +20,11 @@ const maskPhone = (phone) => {
     return digits.length >= 4 ? `******${digits.slice(-4)}` : 'unknown';
 };
 
-const DEFAULT_OTP_MESSAGE = 'Welcome to SwaadExpress, Your OTP is {otp} for Verification.';
+// The DLT-approved template (SMS India Hub, sender BGADPL, template 1077104580057767222):
+//   "Welcome to ##var##, powered by ##var##. Your OTP for registration ##var##. This OTP is valid for 10 minutes. Please do not share it with anyone.BGADPL"
+// The text sent must match it word for word with only the ##var## parts filled in.
+const DEFAULT_OTP_MESSAGE =
+    'Welcome to SwaadExpress, powered by BGADPL. Your OTP for registration {otp}. This OTP is valid for 10 minutes. Please do not share it with anyone.BGADPL';
 
 /** OTP text: SMS_INDIA_HUB_OTP_TEMPLATE (must match the DLT template word for word) with {otp}, {#var#} or ##OTP## replaced. */
 const buildOtpMessage = (template, otp) =>
@@ -61,7 +65,7 @@ const sendSmsViaSmsIndiaHub = async (phone, otp) => {
         route: process.env.SMS_INDIA_HUB_ROUTE || '1',
         DLTTemplateId: config.smsDltTemplateId,
     });
-    if (process.env.SMS_INDIA_HUB_PE_ID) params.set('PEID', process.env.SMS_INDIA_HUB_PE_ID);
+    if (config.smsPeId) params.set('PEID', config.smsPeId);
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 10000);

@@ -26,9 +26,9 @@ export function sendOTP(phone) {
  */
 export function verifyOTP(phone, otp, fcmToken = null, platform = "mobile") {
   const normalized = normalizePhone(phone);
-  const otpStr = String(otp ?? "").replace(/\D/g, "").slice(0, 6);
-  if (!normalized || otpStr.length < 6) {
-    return Promise.reject(new Error("Phone and 6-digit OTP are required"));
+  const otpStr = String(otp ?? "").replace(/\D/g, "").slice(0, 4);
+  if (!normalized || otpStr.length < 4) {
+    return Promise.reject(new Error("Phone and 4-digit OTP are required"));
   }
   return api.post(
     "/food/auth/restaurant/verify-otp",

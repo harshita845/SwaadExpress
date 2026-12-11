@@ -4,6 +4,7 @@ import { MapPin, ArrowLeft, Search } from "lucide-react"
 import { adminAPI } from "@food/api"
 import { getGoogleMapsApiKey } from "@food/utils/googleMapsApiKey"
 import { Loader } from "@googlemaps/js-api-loader"
+import { mapsClass } from "@/modules/Food/utils/mapsCompat"
 const debugLog = (...args) => {}
 const debugWarn = (...args) => {}
 const debugError = (...args) => {}
@@ -64,7 +65,7 @@ export default function AllZonesMap() {
 
   useEffect(() => {
     if (!mapLoading && mapInstanceRef.current && autocompleteInputRef.current && window.google?.maps?.places && !autocompleteRef.current) {
-      const autocomplete = new window.google.maps.places.Autocomplete(autocompleteInputRef.current, {
+      const autocomplete = new (mapsClass("places.Autocomplete"))(autocompleteInputRef.current, {
         componentRestrictions: { country: "in" },
       })
 

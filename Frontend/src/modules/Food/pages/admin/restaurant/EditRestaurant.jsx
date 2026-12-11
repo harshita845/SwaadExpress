@@ -6,6 +6,7 @@ import { Button } from "@food/components/ui/button"
 import { Label } from "@food/components/ui/label"
 import { getGoogleMapsApiKey } from "@food/utils/googleMapsApiKey"
 import { ArrowLeft, Loader2 } from "lucide-react"
+import { mapsClass } from "@/modules/Food/utils/mapsCompat"
 
 const debugError = (..._args) => {}
 
@@ -223,7 +224,7 @@ export default function EditRestaurant() {
         return
       }
 
-      placesAutocompleteRef.current = new window.google.maps.places.Autocomplete(
+      placesAutocompleteRef.current = new (mapsClass("places.Autocomplete"))(
         locationSearchInputRef.current,
         {
           fields: ["formatted_address", "address_components", "geometry"],

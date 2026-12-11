@@ -8,6 +8,7 @@ import { exportRestaurantsToPDF } from "@food/components/admin/restaurants/resta
 import { getGoogleMapsApiKey } from "@food/utils/googleMapsApiKey"
 import { getMediaUrl } from "@/shared/utils/media.js"
 import { getImageValidationError, getUploadErrorMessage } from '@/shared/utils/uploadErrors.js'
+import { mapsClass } from "@/modules/Food/utils/mapsCompat"
 
 // Import icons from Dashboard-icons
 const debugLog = (...args) => {}
@@ -559,7 +560,7 @@ export default function RestaurantsList() {
       return
     }
 
-    placesAutocompleteRef.current = new window.google.maps.places.Autocomplete(
+    placesAutocompleteRef.current = new (mapsClass("places.Autocomplete"))(
       locationSearchInputRef.current,
       {
         fields: ["formatted_address", "address_components", "geometry"],

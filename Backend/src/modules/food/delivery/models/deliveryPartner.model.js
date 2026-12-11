@@ -79,6 +79,7 @@ const deliveryPartnerSchema = new mongoose.Schema(
                 devicePlatform: { type: String, enum: ["ios", "android", "web", "unknown"], default: "unknown" },
                 appRole: { type: String, trim: true },
                 deviceId: { type: String, trim: true },
+                nativeAlert: { type: Boolean, default: false },
                 lastSeenAt: { type: Date, default: Date.now }
             }],
             default: []

@@ -1,0 +1,7 @@
+{
+  "name": "order-alert",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SwaadExpress ringing order alerts (Android): FCM data message -> looping ring + overlay card, even when the app is closed.",
+  "main": "index.js"
+}

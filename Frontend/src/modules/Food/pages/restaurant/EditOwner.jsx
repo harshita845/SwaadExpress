@@ -42,6 +42,7 @@ import { ImageSourcePicker } from "@food/components/ImageSourcePicker"
 import { isFlutterBridgeAvailable } from "@food/utils/imageUploadUtils"
 import { toast } from "sonner"
 import { getImageValidationError, getUploadErrorMessage } from '@/shared/utils/uploadErrors.js'
+import { mapsClass } from "@/modules/Food/utils/mapsCompat"
 const debugLog = (...args) => {}
 const debugWarn = (...args) => {}
 const debugError = (...args) => {}
@@ -284,7 +285,7 @@ export default function EditOwner() {
       const ok = await loadMaps()
       if (!ok || cancelled) return
 
-      const autocomplete = new window.google.maps.places.Autocomplete(inputElement, {
+      const autocomplete = new (mapsClass("places.Autocomplete"))(inputElement, {
         componentRestrictions: { country: "in" },
         fields: ["address_components", "geometry", "formatted_address"],
       })

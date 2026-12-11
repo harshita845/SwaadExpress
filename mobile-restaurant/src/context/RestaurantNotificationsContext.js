@@ -146,7 +146,7 @@ export function RestaurantNotificationsProvider({ children }) {
     // Socket events always ring (a "Resend" from the backend rings again); polls/pushes dedupe.
     if (deduped && source !== "socket") return;
     activeOrderRef.current = order || { id: now };
-    if (!mutedRef.current) startRing(key || null);
+    if (!mutedRef.current) startRing(key || null, order);
   }, []);
 
   const removeOrderFromQueue = useCallback(
@@ -200,7 +200,7 @@ export function RestaurantNotificationsProvider({ children }) {
       // close stopped the loop, as web clearNewOrder does). Same 6 s / 120 s loop.
       if (!mutedRef.current && !(activeOrderRef.current && sameOrder(activeOrderRef.current, newOrder))) {
         activeOrderRef.current = newOrder;
-        startRing(primaryKey(newOrder) || null);
+        startRing(primaryKey(newOrder) || null, newOrder);
       }
     }
     emit({ type: "orders_refresh" });
@@ -490,7 +490,7 @@ export function RestaurantNotificationsProvider({ children }) {
     mutedRef.current = value;
     setMutedState(value);
     if (value) stopRing();
-    else if (activeOrderRef.current) startRing(primaryKey(activeOrderRef.current) || null);
+    else if (activeOrderRef.current) startRing(primaryKey(activeOrderRef.current) || null, activeOrderRef.current);
   }, []);
 
   const subscribe = useCallback((fn) => {

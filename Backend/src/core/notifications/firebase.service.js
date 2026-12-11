@@ -168,6 +168,20 @@ const buildMessagePayload = (payload = {}, token) => {
     // This prevents FCM from auto-displaying while allowing app code to show a 'Local Notification'.
     const message = { token };
 
+    // Native ringing alerts (orderAlert.service.js): a pure data message, so Android hands it to
+    // the app even when the app is closed. No notification block anywhere, high priority, and a
+    // TTL equal to the alert window so a late delivery never rings for a stale order.
+    if (payload.androidDataOnly) {
+        if (!data.title) data.title = notification.title;
+        if (!data.body) data.body = notification.body;
+        message.data = data;
+        message.android = {
+            priority: 'high',
+            ...(payload.androidTtlSeconds ? { ttl: `${Math.max(1, Math.round(Number(payload.androidTtlSeconds)))}s` } : {}),
+        };
+        return message;
+    }
+
     if (!payload.dataOnly) {
         message.notification = notification;
         if (image) {
@@ -316,6 +330,8 @@ export const upsertOwnerPushDevice = async ({
     voipToken,
     pushPlatform = 'mobile',
     devicePlatform = 'unknown',
+    deviceId = '',
+    nativeAlert,
 } = {}) => {
     const normalizedFcmToken = sanitizeString(fcmToken);
     const normalizedVoipToken = sanitizeString(voipToken);
@@ -349,6 +365,10 @@ export const upsertOwnerPushDevice = async ({
         ...(normalizedVoipToken ? { voipToken: normalizedVoipToken } : {}),
         pushPlatform: normalizedPushPlatform,
         devicePlatform: normalizedDevicePlatform,
+        ...(sanitizeString(deviceId) ? { deviceId: sanitizeString(deviceId) } : {}),
+        // Set on every save, so a device that moves back to an app build without the native
+        // ringing module gets normal notification messages again.
+        ...(nativeAlert !== undefined ? { nativeAlert: Boolean(nativeAlert) } : {}),
         lastSeenAt: new Date(),
     };
 

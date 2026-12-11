@@ -28,13 +28,13 @@ module.exports = {
     slug: "swaadexpress-delivery",
     owner: "harshita412",
     scheme: "swaadexpress-delivery",
-    version: "1.0.2",
+    version: "1.0.4",
     orientation: "portrait",
     icon: "./assets/icon.png",
     userInterfaceStyle: "automatic",
     android: {
       package: ANDROID_PACKAGE,
-      versionCode: 3,
+      versionCode: 5,
       adaptiveIcon: {
         foregroundImage: "./assets/android-icon-foreground.png",
         backgroundImage: "./assets/android-icon-background.png",
@@ -51,7 +51,7 @@ module.exports = {
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.VIBRATE",
       ],
-      blockedPermissions: ["android.permission.SYSTEM_ALERT_WINDOW", "android.permission.RECORD_AUDIO"],
+      blockedPermissions: ["android.permission.RECORD_AUDIO"],
     },
     plugins: [
       [
@@ -78,7 +78,7 @@ module.exports = {
           image: "./assets/splash-native.png",
           imageWidth: 288,
           resizeMode: "contain",
-          backgroundColor: "#0B0B0B",
+          backgroundColor: "#000000",
         },
       ],
       [
@@ -108,8 +108,10 @@ module.exports = {
           sounds: ["./assets/sounds/delivery_alert.mp3"],
         },
       ],
+      // Ringing new-order alerts while the app is closed (modules/order-alert).
+      ["./modules/order-alert/app.plugin.js", { scheme: "swaadexpress-delivery", sound: "delivery_alert" }],
       "@react-native-community/datetimepicker",
-      ["expo-audio", { microphonePermission: false }],
+      ["expo-audio", { microphonePermission: false, enableBackgroundPlayback: false }],
       "expo-video",
     ],
     experiments: {

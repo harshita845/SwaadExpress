@@ -2,6 +2,7 @@
 // (the web calls Google straight from the browser too). The key is the runtime one (lib/publicConfig). Resolves to the formatted address or null,
 // matching the web's "status OK && results[0]" check; callers fall back to "lat, lng".
 import { getGoogleMapsApiKey } from "../../lib/publicConfig";
+import { detailsNew } from "../auth/onboarding/places";
 
 export async function reverseGeocode(lat, lng) {
   const key = await getGoogleMapsApiKey();
@@ -21,6 +22,10 @@ export async function reverseGeocode(lat, lng) {
 export async function getPlaceLocation(placeId) {
   const key = await getGoogleMapsApiKey();
   if (!key) return null;
+  // Places API (New) first (keys created after March 2025 have no legacy Places API).
+  const modern = await detailsNew(placeId, key);
+  const modernLoc = modern?.geometry?.location;
+  if (modernLoc) return { lat: Number(modernLoc.lat), lng: Number(modernLoc.lng), address: modern.formatted_address || "" };
   try {
     const url = `https://maps.googleapis.com/maps/api/place/details/json?place_id=${encodeURIComponent(placeId)}&fields=formatted_address,name,geometry&key=${key}`;
     const res = await fetch(url);

@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { buildDeliveryAlertFields } from '../../../../core/notifications/orderAlert.service.js';
 import { FoodOrder, FoodSettings } from '../models/order.model.js';
 import { FoodRestaurant } from '../../restaurant/models/restaurant.model.js';
 import { FoodDeliveryPartner } from '../../delivery/models/deliveryPartner.model.js';
@@ -421,6 +422,8 @@ export async function tryAutoAssign(orderId, options = {}) {
             orderMongoId: order._id?.toString?.() || '',
             link: `/delivery/orders/${order._id?.toString?.() || ''}`,
           },
+          // Native app card: NEW FOOD DELIVERY, earning, drop km, collect cash, pickup, drop.
+          alert: buildDeliveryAlertFields(payload),
         },
       );
       logger.info(`[FCM-Dispatch] new_order push results for order ${order._id}: ${JSON.stringify(fcmResults?.map?.(r => ({ success: r?.successCount, fail: r?.failureCount })) || 'void')}`);

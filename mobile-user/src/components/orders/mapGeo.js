@@ -122,13 +122,55 @@ export function resolveRiderHeading(dataHeading, prevPos, newLat, newLng, routeP
   return head ?? prevPos?.heading ?? 0;
 }
 
+// Routes API (computeRoutes): keys created after March 2025 have no legacy Directions API.
+// Resolves {encoded, durationSeconds} or null.
+async function computeRouteViaRoutesApi(origin, destination, key) {
+  try {
+    const res = await fetch("https://routes.googleapis.com/directions/v2:computeRoutes", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Goog-Api-Key": key,
+        "X-Goog-FieldMask": "routes.polyline.encodedPolyline,routes.duration",
+      },
+      body: JSON.stringify({
+        origin: { location: { latLng: { latitude: Number(origin.lat), longitude: Number(origin.lng) } } },
+        destination: { location: { latLng: { latitude: Number(destination.lat), longitude: Number(destination.lng) } } },
+        travelMode: "DRIVE",
+        routingPreference: "TRAFFIC_UNAWARE",
+      }),
+    });
+    const json = await res.json();
+    const route = json?.routes?.[0];
+    const encoded = route?.polyline?.encodedPolyline;
+    if (!encoded) return null;
+    const durationSeconds = Number(String(route.duration || "0s").replace(/s$/, "")) || 0;
+    return { encoded, durationSeconds };
+  } catch {
+    return null;
+  }
+}
+
+function durationTextOf(seconds) {
+  const mins = Math.max(1, Math.round(seconds / 60));
+  if (mins < 60) return `${mins} min${mins === 1 ? "" : "s"}`;
+  const h = Math.floor(mins / 60);
+  const rest = mins % 60;
+  return `${h} hour${h === 1 ? "" : "s"}${rest ? ` ${rest} min${rest === 1 ? "" : "s"}` : ""}`;
+}
+
 /**
- * Driving route between two points (the web's DirectionsService, via the Directions REST API).
+ * Driving route between two points (the web's DirectionsService, via the Routes API; legacy
+ * Directions REST API as fallback).
  * Resolves to {path: [{lat, lng}], durationText} or null.
  */
 export async function fetchDrivingRoute(origin, destination) {
   const key = getGoogleMapsApiKey();
   if (!key || !origin || !destination) return null;
+  const routed = await computeRouteViaRoutesApi(origin, destination, key);
+  if (routed) {
+    return { path: decodePolyline(routed.encoded), durationText: durationTextOf(routed.durationSeconds) };
+  }
   const url =
     "https://maps.googleapis.com/maps/api/directions/json" +
     `?origin=${origin.lat},${origin.lng}&destination=${destination.lat},${destination.lng}` +

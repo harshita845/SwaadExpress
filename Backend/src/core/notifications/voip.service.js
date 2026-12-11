@@ -9,6 +9,7 @@ import { FoodAdmin } from '../admin/admin.model.js';
 import { config } from '../../config/env.js';
 import { logger } from '../../utils/logger.js';
 import { sendPushNotification, withPushAudience } from './firebase.service.js';
+import { nativeAlertTokensOf, sendNativeOrderAlert } from './orderAlert.service.js';
 
 const OWNER_MODELS = {
     USER: FoodUser,
@@ -204,6 +205,7 @@ export const listOwnerUrgentPushTargets = async ({ ownerType, ownerId } = {}) =>
         iosFcmTokens,
         androidFcmTokens: allAndroidFcmTokens,
         fcmTokens: allAndroidFcmTokens,
+        nativeAlertTokens: nativeAlertTokensOf(pushDevices),
     };
 };
 
@@ -332,7 +334,7 @@ export const sendVoipNotificationToOwner = async ({ ownerType, ownerId, payload 
 };
 
 export const sendUrgentOrderNotificationToOwner = async ({ ownerType, ownerId, payload } = {}) => {
-    const { iosVoipTokens, iosFcmTokens, androidFcmTokens, fcmTokens } = await listOwnerUrgentPushTargets({ ownerType, ownerId });
+    const { iosVoipTokens, iosFcmTokens, androidFcmTokens, fcmTokens, nativeAlertTokens = [] } = await listOwnerUrgentPushTargets({ ownerType, ownerId });
     const responses = {
         voip: { successCount: 0, failureCount: 0, results: [] },
         iosFcm: { successCount: 0, failureCount: 0, results: [] },
@@ -349,7 +351,20 @@ export const sendUrgentOrderNotificationToOwner = async ({ ownerType, ownerId, p
         }
     }
 
-    const standardFcmTokens = androidFcmTokens && androidFcmTokens.length > 0 ? androidFcmTokens : fcmTokens;
+    // Devices with the native ringing module get a data-only alert (rings while the app is closed);
+    // every other token (web panel, older app builds) keeps the normal notification message.
+    const nativeTokens = payload?.alert ? nativeAlertTokens : [];
+    if (nativeTokens.length > 0) {
+        try {
+            responses.native = await sendNativeOrderAlert(nativeTokens, withPushAudience(payload, ownerType), payload.alert);
+            logger.info(`[OrderAlert] ringing alert to ${ownerType}:${ownerId} native=${nativeTokens.length} ok=${responses.native.successCount}`);
+        } catch (error) {
+            logger.warn(`Native order alert failed for ${ownerType}:${ownerId} - ${error?.message || error}`);
+        }
+    }
+    const nativeSet = new Set(nativeTokens);
+    const standardFcmTokens = (androidFcmTokens && androidFcmTokens.length > 0 ? androidFcmTokens : fcmTokens || [])
+        .filter((token) => !nativeSet.has(token));
     if (standardFcmTokens && standardFcmTokens.length > 0) {
         try {
             responses.fcm = await sendPushNotification(standardFcmTokens, withPushAudience(payload, ownerType));

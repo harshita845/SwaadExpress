@@ -10,6 +10,7 @@ import { adminAPI, uploadAPI, zoneAPI } from "@food/api"
 import { toast } from "sonner"
 import { getImageValidationError, getUploadErrorMessage } from '@/shared/utils/uploadErrors.js'
 import { EMAIL_REGEX } from "@/shared/utils/emailValidation"
+import { mapsClass } from "@/modules/Food/utils/mapsCompat"
 const debugLog = (...args) => {}
 const debugWarn = (...args) => { console.warn(...args) }
 const debugError = (...args) => { console.error(...args) }
@@ -761,7 +762,7 @@ export default function AddRestaurant() {
       if (inputElement.hasAttribute('data-google-places-initialized')) return
 
       try {
-        autocomplete = new window.google.maps.places.Autocomplete(
+        autocomplete = new (mapsClass("places.Autocomplete"))(
           inputElement,
           {
             fields: ["formatted_address", "address_components", "geometry"],

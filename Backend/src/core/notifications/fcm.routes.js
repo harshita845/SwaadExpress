@@ -171,6 +171,7 @@ router.post('/device/save', authMiddleware, async (req, res, next) => {
             pushPlatform,
             devicePlatform,
             deviceId,
+            nativeAlert: req.body?.nativeAlert === true || req.body?.nativeAlert === 'true',
         });
 
         return res.status(200).json({

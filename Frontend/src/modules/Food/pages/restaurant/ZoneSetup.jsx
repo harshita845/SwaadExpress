@@ -4,6 +4,7 @@ import useRestaurantBackNavigation from "@food/hooks/useRestaurantBackNavigation
 import { MapPin, Search, Save, Loader2, ArrowLeft, Navigation } from "lucide-react"
 import { restaurantAPI, zoneAPI } from "@food/api"
 import { loadGoogleMaps as loadGoogleMapsScript } from "@food/utils/googleMapsLoader"
+import { mapsClass } from "@/modules/Food/utils/mapsCompat"
 const debugLog = (...args) => {}
 const debugWarn = (...args) => {}
 const debugError = (...args) => {}
@@ -131,7 +132,7 @@ export default function ZoneSetup() {
   // Initialize Places Autocomplete when map is loaded
   useEffect(() => {
     if (!mapLoading && mapInstanceRef.current && autocompleteInputRef.current && window.google?.maps?.places && !autocompleteRef.current) {
-      const autocomplete = new window.google.maps.places.Autocomplete(autocompleteInputRef.current, {
+      const autocomplete = new (mapsClass("places.Autocomplete"))(autocompleteInputRef.current, {
         componentRestrictions: { country: 'in' } // Restrict to India
       })
       

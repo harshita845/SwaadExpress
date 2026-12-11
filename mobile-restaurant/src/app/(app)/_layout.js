@@ -3,6 +3,7 @@
 // screen. The four bottom-nav screens live in the (tabs) group; the rest are stack screens here.
 // GlobalPickupOtpModal is mounted outside the guard, as the web's RestaurantRouter does.
 import { Redirect, Stack, usePathname } from "expo-router";
+import OrderAlertSetup from "../../components/shell/OrderAlertSetup";
 import { useEffect } from "react";
 import { View } from "react-native";
 import GlobalPickupOtpModal from "../../components/shell/GlobalPickupOtpModal";
@@ -47,6 +48,7 @@ export default function ProtectedLayout() {
         </RestaurantLayout>
       </RestaurantBlockGuard>
       <GlobalPickupOtpModal />
+      <OrderAlertSetup />
     </View>
   );
 }

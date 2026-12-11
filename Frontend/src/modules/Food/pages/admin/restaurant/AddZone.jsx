@@ -4,6 +4,7 @@ import { MapPin, ArrowLeft, Save, X, Shapes, Search, LocateFixed } from "lucide-
 import { adminAPI } from "@food/api"
 import { getGoogleMapsApiKey } from "@food/utils/googleMapsApiKey"
 import { Loader } from "@googlemaps/js-api-loader"
+import { mapsClass } from "@/modules/Food/utils/mapsCompat"
 
 const MIN_POINTS = 3
 const MAX_POINTS = 10
@@ -134,7 +135,7 @@ export default function AddZone() {
         window.google?.maps?.places &&
         !autocompleteRef.current
       ) {
-        const autocomplete = new window.google.maps.places.Autocomplete(
+        const autocomplete = new (mapsClass("places.Autocomplete"))(
           autocompleteInputRef.current,
           {
             componentRestrictions: { country: "in" },

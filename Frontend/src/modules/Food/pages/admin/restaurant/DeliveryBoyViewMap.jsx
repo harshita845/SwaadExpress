@@ -5,6 +5,7 @@ import { adminAPI } from "@food/api"
 import { getGoogleMapsApiKey } from "@food/utils/googleMapsApiKey"
 import { Loader } from "@googlemaps/js-api-loader"
 import { subscribeAllDeliveryLocations } from "@food/realtimeTracking"
+import { mapsClass } from "@/modules/Food/utils/mapsCompat"
 
 const API_REFRESH_MS = 10000 // main source of rider positions (Firebase RTDB is locked to the backend)
 
@@ -578,7 +579,7 @@ export default function DeliveryBoyViewMap() {
 
   useEffect(() => {
     if (!mapLoading && mapInstanceRef.current && window.google?.maps?.places && autocompleteInputRef.current && !autocompleteRef.current) {
-      const autocomplete = new window.google.maps.places.Autocomplete(autocompleteInputRef.current, {
+      const autocomplete = new (mapsClass("places.Autocomplete"))(autocompleteInputRef.current, {
         componentRestrictions: { country: "in" },
       })
 

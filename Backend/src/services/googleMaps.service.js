@@ -58,6 +58,21 @@ export async function getDrivingDistances(origin, destinations) {
     const CHUNK_SIZE = 25;
     for (let i = 0; i < destinationsToFetch.length; i += CHUNK_SIZE) {
         const chunk = destinationsToFetch.slice(i, i + CHUNK_SIZE);
+        // Routes API route matrix first (new keys have no legacy Distance Matrix API).
+        const matrix = await fetchRouteMatrix(origin, chunk, apiKey);
+        if (matrix) {
+            for (const [destIndex, distanceInfo] of matrix) {
+                const dest = chunk[destIndex];
+                if (!dest) continue;
+                resultMap.set(String(dest.id), distanceInfo);
+                if (redisClient) {
+                    const cacheKey = `distance:${originKey}:${dest.lat},${dest.lng}`;
+                    await redisClient.set(cacheKey, JSON.stringify(distanceInfo), 'EX', 86400).catch(() => {});
+                }
+            }
+            continue;
+        }
+
         const destStrings = chunk.map(d => `${d.lat},${d.lng}`).join('|');
         const url = `https://maps.googleapis.com/maps/api/distancematrix/json?origins=${originKey}&destinations=${destStrings}&key=${apiKey}&mode=driving`;
 
@@ -99,4 +114,64 @@ export async function getDrivingDistances(origin, destinations) {
     }
 
     return resultMap;
+}
+
+const formatDistanceText = (meters) => (meters >= 1000 ? `${(meters / 1000).toFixed(1)} km` : `${Math.round(meters)} m`);
+const formatDurationText = (seconds) => {
+    const mins = Math.max(1, Math.round(seconds / 60));
+    if (mins < 60) return `${mins} min${mins === 1 ? '' : 's'}`;
+    const h = Math.floor(mins / 60);
+    const rest = mins % 60;
+    return `${h} hour${h === 1 ? '' : 's'}${rest ? ` ${rest} min${rest === 1 ? '' : 's'}` : ''}`;
+};
+
+/**
+ * Routes API computeRouteMatrix for one origin and up to 25 destinations.
+ * Resolves to Map<destinationIndex, {distanceText, distanceValue, durationText, durationValue}>,
+ * or null when the Routes API is unavailable (the caller then uses the legacy Distance Matrix).
+ */
+async function fetchRouteMatrix(origin, destinations, apiKey) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 6000);
+    const waypoint = (p) => ({ waypoint: { location: { latLng: { latitude: Number(p.lat), longitude: Number(p.lng) } } } });
+    try {
+        const res = await fetch('https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix', {
+            method: 'POST',
+            signal: controller.signal,
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Goog-Api-Key': apiKey,
+                'X-Goog-FieldMask': 'originIndex,destinationIndex,distanceMeters,duration,condition,status',
+            },
+            body: JSON.stringify({
+                origins: [waypoint(origin)],
+                destinations: destinations.map(waypoint),
+                travelMode: 'DRIVE',
+                routingPreference: 'TRAFFIC_UNAWARE',
+            }),
+        });
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !Array.isArray(data)) {
+            logger.warn(`Google Routes API matrix: ${res.status} ${String(data?.error?.message || data?.[0]?.error?.message || '').slice(0, 160)}`);
+            return null;
+        }
+        const out = new Map();
+        for (const el of data) {
+            if (el?.condition !== 'ROUTE_EXISTS' || el.distanceMeters == null) continue;
+            const seconds = Number(String(el.duration || '0s').replace(/s$/, '')) || 0;
+            const meters = Number(el.distanceMeters) || 0;
+            out.set(Number(el.destinationIndex) || 0, {
+                distanceText: formatDistanceText(meters),
+                distanceValue: meters,
+                durationText: formatDurationText(seconds),
+                durationValue: Math.round(seconds),
+            });
+        }
+        return out;
+    } catch (err) {
+        logger.warn(`Google Routes API matrix failed: ${err.message}`);
+        return null;
+    } finally {
+        clearTimeout(timeout);
+    }
 }

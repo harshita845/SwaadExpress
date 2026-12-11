@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { buildRestaurantAlertFields } from "../../../../core/notifications/orderAlert.service.js";
 import { logger } from '../../../../utils/logger.js';
 import {
   sendNotificationToOwner,
@@ -489,6 +490,8 @@ export async function notifyRestaurantNewOrder(orderDoc) {
           orderMongoId: orderDoc._id?.toString?.() || "",
           link: `/restaurant/orders/${orderDoc._id?.toString?.() || ""}`,
         },
+        // Native app card: NEW FOOD ORDER, amount, #order · items · customer, item list.
+        alert: buildRestaurantAlertFields(orderDoc),
       },
     );
     const { scheduleRestaurantResponseDelayAlert } = await import('../../admin/services/restaurantDelayAlert.service.js');

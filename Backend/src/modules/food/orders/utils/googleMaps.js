@@ -15,6 +15,10 @@ export async function fetchPolyline(origin, destination) {
         return '';
     }
 
+    // Routes API first (keys created after March 2025 have no legacy Directions API), then legacy.
+    const routesPolyline = await fetchPolylineFromRoutesApi(origin, destination, apiKey);
+    if (routesPolyline) return routesPolyline;
+
     try {
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), 5000);
@@ -36,4 +40,38 @@ export async function fetchPolyline(origin, destination) {
     }
 
     return '';
+}
+
+/** Encoded overview polyline from the Routes API (computeRoutes), or '' when unavailable. */
+async function fetchPolylineFromRoutesApi(origin, destination, apiKey) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
+    try {
+        const res = await fetch('https://routes.googleapis.com/directions/v2:computeRoutes', {
+            method: 'POST',
+            signal: controller.signal,
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Goog-Api-Key': apiKey,
+                'X-Goog-FieldMask': 'routes.polyline.encodedPolyline',
+            },
+            body: JSON.stringify({
+                origin: { location: { latLng: { latitude: Number(origin.lat), longitude: Number(origin.lng) } } },
+                destination: { location: { latLng: { latitude: Number(destination.lat), longitude: Number(destination.lng) } } },
+                travelMode: 'DRIVE',
+                routingPreference: 'TRAFFIC_UNAWARE',
+            }),
+        });
+        const data = await res.json().catch(() => ({}));
+        const polyline = data?.routes?.[0]?.polyline?.encodedPolyline || '';
+        if (!polyline && data?.error) {
+            logger.warn(`Google Routes API: ${data.error.status || res.status} ${String(data.error.message || '').slice(0, 160)}`);
+        }
+        return polyline;
+    } catch (err) {
+        logger.warn(`Google Routes API polyline failed: ${err.message}`);
+        return '';
+    } finally {
+        clearTimeout(timeout);
+    }
 }

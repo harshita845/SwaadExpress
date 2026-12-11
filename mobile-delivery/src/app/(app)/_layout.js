@@ -5,6 +5,7 @@
 import { Redirect, Stack, usePathname } from "expo-router";
 import { useTheme } from "../../theme/ThemeContext";
 import { useAuth } from "../../context/AuthContext";
+import OrderAlertSetup from "../../components/shell/OrderAlertSetup";
 
 // A deep link straight into a stack screen still gets the shell underneath it.
 // Web DeliveryErrorBoundary: a render error shows a retry card instead of a blank screen.
@@ -24,14 +25,17 @@ export default function ProtectedLayout() {
   }
 
   return (
-    <Stack
-      screenOptions={{
-        headerShown: false,
-        animation: "slide_from_right",
-        contentStyle: { backgroundColor: colors.background },
-      }}
-    >
-      <Stack.Screen name="(tabs)" />
-    </Stack>
+    <>
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          animation: "slide_from_right",
+          contentStyle: { backgroundColor: colors.background },
+        }}
+      >
+        <Stack.Screen name="(tabs)" />
+      </Stack>
+      <OrderAlertSetup />
+    </>
   );
 }

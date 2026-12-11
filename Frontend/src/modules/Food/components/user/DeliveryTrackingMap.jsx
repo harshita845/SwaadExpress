@@ -12,6 +12,7 @@ import { useGoogleMapsApiKey } from '@food/utils/googleMapsApiKey';
 import { subscribeLocationUpdates } from '@food/utils/userSocketManager';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Navigation } from 'lucide-react';
+import { installMapsCompat } from "@/modules/Food/utils/mapsCompat"
 
 const MAP_LIBRARIES = Object.freeze(['geometry', 'places']);
 
@@ -566,6 +567,8 @@ const DeliveryTrackingMapInner = ({
   }, [isOrderPickedUp, restaurantCoords, customerCoords]);
 
   if (!isLoaded) return <div className="w-full h-full bg-gray-100 animate-pulse" />;
+  // Legacy DirectionsService -> Routes API for keys without the legacy APIs (utils/mapsCompat).
+  installMapsCompat();
 
   return (
     <div className="relative w-full h-full overflow-hidden rounded-2xl shadow-inner border border-gray-100">

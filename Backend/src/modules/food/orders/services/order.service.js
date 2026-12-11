@@ -1307,40 +1307,43 @@ export async function updateOrderStatusRestaurant(
       }
     }
 
-    const notifyList = [
-      { ownerType: "USER", ownerId: order.userId },
-      { ownerType: "RESTAURANT", ownerId: restaurantId },
-    ];
-
-    const assignedRiderId = order.dispatch?.deliveryPartnerId;
-    if (assignedRiderId) {
-      notifyList.push({ ownerType: "DELIVERY_PARTNER", ownerId: assignedRiderId });
-    }
-
-    let riderTitle = `Order #${order.order_id || order._id} updated`;
-    let riderBody = `The order status is now ${String(orderStatus).replace(/_/g, " ")}.`;
-
-    if (String(orderStatus).includes("cancel")) {
-      riderTitle = "Order Cancelled ❌";
-      riderBody = `Order #${order.order_id || order._id} has been cancelled. Please stop your current task.`;
-      
-    }
+    // The restaurant made this change itself, so it gets no push. The customer gets the customer
+    // wording; the assigned rider gets rider wording (customer text like "Your food is being
+    // prepared" used to reach the restaurant and rider too).
+    const statusData = {
+      type: "order_status_update",
+      orderId: order._id.toString(),
+      orderMongoId: order._id?.toString?.() || "",
+      orderStatus: String(orderStatus || ""),
+    };
+    const displayId = order.order_id || order.orderId || order._id;
 
     await notifyOwnersSafely(
-      notifyList,
+      [{ ownerType: "USER", ownerId: order.userId }],
       {
         title: title,
         body: body,
         image: "https://res.cloudinary.com/h9xxu89s/image/upload/v1796283428/swaadexpress/brand/icon-512.png",
-        data: {
-          type: "order_status_update",
-          orderId: order._id.toString(),
-          orderMongoId: order._id?.toString?.() || "",
-          orderStatus: String(orderStatus || ""),
-          link: `/food/user/orders/${order._id?.toString?.() || ""}`,
-        },
+        data: { ...statusData, link: `/food/user/orders/${order._id?.toString?.() || ""}` },
       },
     );
+
+    const assignedRiderId = order.dispatch?.deliveryPartnerId;
+    if (assignedRiderId) {
+      let riderTitle = `Order #${displayId} updated`;
+      let riderBody = `The order status is now ${String(orderStatus).replace(/_/g, " ")}.`;
+      if (String(orderStatus) === "ready_for_pickup") {
+        riderTitle = "Order ready for pickup 🛍️";
+        riderBody = `Order #${displayId} is packed and waiting at the restaurant.`;
+      } else if (String(orderStatus).includes("cancel")) {
+        riderTitle = "Order Cancelled ❌";
+        riderBody = `Order #${displayId} has been cancelled. Please stop your current task.`;
+      }
+      await notifyOwnersSafely(
+        [{ ownerType: "DELIVERY_PARTNER", ownerId: assignedRiderId }],
+        { title: riderTitle, body: riderBody, data: statusData },
+      );
+    }
   } catch (err) {
     console.error("[DEBUG] Error emitting status update to restaurant:", err);
   }

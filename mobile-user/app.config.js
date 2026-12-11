@@ -28,13 +28,13 @@ module.exports = {
     slug: "swaadexpress-user",
     owner: "harshita412",
     scheme: "swaadexpress",
-    version: "1.0.2",
+    version: "1.0.3",
     orientation: "portrait",
     icon: "./assets/icon.png",
     userInterfaceStyle: "automatic",
     android: {
       package: ANDROID_PACKAGE,
-      versionCode: 3,
+      versionCode: 4,
       adaptiveIcon: {
         foregroundImage: "./assets/android-icon-foreground.png",
         backgroundImage: "./assets/android-icon-background.png",
@@ -75,7 +75,7 @@ module.exports = {
           image: "./assets/splash-native.png",
           imageWidth: 288,
           resizeMode: "contain",
-          backgroundColor: "#0B0B0B",
+          backgroundColor: "#090909",
         },
       ],
       [
@@ -107,7 +107,7 @@ module.exports = {
         { microphonePermission: "Allow SwaadExpress to use the microphone for voice search." },
       ],
       "@react-native-community/datetimepicker",
-      ["expo-audio", { microphonePermission: false }],
+      ["expo-audio", { microphonePermission: false, enableBackgroundPlayback: false }],
       "expo-video",
     ],
     experiments: {

@@ -8,6 +8,7 @@ import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 import { removeFcmToken, removePushDevice, savePushDevice } from "../api/push";
 import { KEYS, store } from "../storage";
+import { isOrderAlertSupported } from "../../modules/order-alert";
 
 const devicePlatform = Platform.OS === "ios" ? "ios" : "android";
 export const ORDER_CHANNEL_ID = "default";
@@ -50,6 +51,11 @@ export function configureNotificationHandler() {
           newOrderPushHandler?.(data);
         } catch {
           // never block presentation
+        }
+        // The native order alert already rings and shows the "NEW FOOD ORDER" notification with
+        // Mute / View / Accept for this push: don't add a second banner.
+        if (String(data?.alert || "") === "ring" && isOrderAlertSupported()) {
+          return { shouldShowBanner: false, shouldShowList: false, shouldPlaySound: false, shouldSetBadge: false };
         }
         return { shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false };
       }
@@ -111,6 +117,9 @@ function saveDevice(token) {
     pushPlatform: "mobile",
     devicePlatform,
     deviceId: deviceIdFor(token) || undefined,
+    // This build rings natively for new orders while closed (modules/order-alert): the backend
+    // then sends new orders to this device as data-only ringing alerts.
+    nativeAlert: isOrderAlertSupported(),
   });
 }
 

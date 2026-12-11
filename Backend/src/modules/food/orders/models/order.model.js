@@ -385,6 +385,39 @@ orderSchema.pre('save', async function (next) {
     next();
 });
 
+// ---- Native ringing alerts: tell phones to stop ringing once an order no longer needs them ----
+const idOf = (v) => String(v?._id || v || '');
+const alertSnapshot = (doc) => ({
+    status: doc.orderStatus,
+    partnerId: idOf(doc.dispatch?.deliveryPartnerId),
+});
+orderSchema.post('init', function (doc) {
+    doc.$locals.alertBaseline = alertSnapshot(doc);
+});
+orderSchema.post('save', function (doc) {
+    const before = doc.$locals?.alertBaseline;
+    const now = alertSnapshot(doc);
+    doc.$locals.alertBaseline = now;
+    if (!before) return;
+    const orderId = idOf(doc._id);
+    const cancelled = String(now.status || '').startsWith('cancelled') || now.status === 'dead';
+    const wasCancelled = String(before.status || '').startsWith('cancelled') || before.status === 'dead';
+    const restaurantDone = before.status === 'created' && now.status !== 'created';
+    const offered = (doc.dispatch?.offeredTo || []).map((o) => idOf(o?.partnerId)).filter(Boolean);
+    const riderDone = offered.length > 0 && ((!before.partnerId && now.partnerId) || (cancelled && !wasCancelled));
+    if (!restaurantDone && !riderDone) return;
+    import('../../../../core/notifications/orderAlert.service.js')
+        .then(({ cancelNativeOrderAlert }) => {
+            if (restaurantDone) {
+                void cancelNativeOrderAlert({ ownerType: 'RESTAURANT', ownerIds: [idOf(doc.restaurantId)], orderId, reason: now.status });
+            }
+            if (riderDone) {
+                void cancelNativeOrderAlert({ ownerType: 'DELIVERY_PARTNER', ownerIds: offered, orderId, reason: cancelled ? now.status : 'claimed' });
+            }
+        })
+        .catch(() => {});
+});
+
 export const FoodOrder = mongoose.model('FoodOrder', orderSchema);
 
 const settingsSchema = new mongoose.Schema(

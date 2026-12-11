@@ -1,0 +1,33 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'in.swaadexpres'
+version = '1.0.0'
+
+android {
+  namespace "expo.modules.orderalert"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}
+
+// OrderAlertMessagingService extends expo-notifications' FCM service. Expo links expo-notifications
+// either as a prebuilt artifact (default, from its local-maven-repo) or as a source project.
+def notificationsSource = rootProject.findProject(':expo-notifications')
+def notificationsVersion = {
+  def pkg = new File(rootProject.projectDir, "../node_modules/expo-notifications/package.json")
+  return pkg.exists() ? new groovy.json.JsonSlurper().parse(pkg).version : null
+}()
+
+dependencies {
+  implementation "androidx.core:core-ktx:1.17.0"
+  if (notificationsSource != null) {
+    implementation notificationsSource
+  } else {
+    implementation "host.exp.exponent:expo.modules.notifications:${notificationsVersion}"
+  }
+  implementation 'com.google.firebase:firebase-messaging:25.0.1'
+}

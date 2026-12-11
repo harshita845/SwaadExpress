@@ -8,8 +8,17 @@
 // shouldPlayInBackground is false: when the app is backgrounded the FCM new_order notification (channel
 // "default", sound delivery_alert.mp3) is the alert; background JS audio would need the expo-audio
 // background-playback plugin (not configured).
+//
+// Builds with the native order-alert module ring natively instead, in the app too: alarm stream
+// (heard even at media volume 0), looping until accept / pass / taken / the offer window ends, plus the
+// "NEW FOOD DELIVERY" notification with Reject / Accept — the same alert as when the app is closed.
+// Older builds keep the expo-audio loop below.
 import { createAudioPlayer, setAudioModeAsync } from "expo-audio";
 import { Vibration } from "react-native";
+import { isOrderAlertSupported, startNativeOrderAlert, stopNativeOrderAlerts } from "../../modules/order-alert";
+import { getHaversineDistance } from "./delivery/geo";
+import { getCustomerDisplayInfo, getOrderPaymentInfo, getRestaurantDisplayInfo } from "./delivery/orderLocation";
+import { getOrderDisplayId, getOrderMongoId } from "./delivery/orders";
 
 export const OFFER_WINDOW_MS = 60000;
 export const ALERT_MAX_MS = OFFER_WINDOW_MS;
@@ -68,16 +77,60 @@ export function prepareRing() {
   }
 }
 
+const toMoney = (v) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? String(Math.round(n * 100) / 100) : "";
+};
+
+// Offer -> native alert fields, as the backend's buildDeliveryAlertFields.
+export function deliveryAlertFieldsOf(order = {}, seconds = OFFER_WINDOW_MS / 1000) {
+  const restaurant = getRestaurantDisplayInfo(order) || {};
+  const customer = getCustomerDisplayInfo(order) || {};
+  const payment = getOrderPaymentInfo(order) || {};
+  let dropKm = Number(order.dropDistanceKm ?? order.deliveryDistanceKm);
+  if (!Number.isFinite(dropKm) && restaurant.coords && customer.coords) {
+    dropKm =
+      getHaversineDistance(restaurant.coords.lat, restaurant.coords.lng, customer.coords.lat, customer.coords.lng) / 1000;
+  }
+  const earning = Number(order.riderEarning) || Number(order.earnings) || Number(order.deliveryFee) || 0;
+  const known = (text, placeholder) => (text && text !== placeholder ? String(text) : "");
+  return {
+    orderMongoId: String(getOrderMongoId(order) || order._id || ""),
+    alertKind: "delivery_offer",
+    ringSeconds: String(Math.max(10, Math.round(seconds))),
+    amount: toMoney(earning),
+    displayOrderId: String(getOrderDisplayId(order) || ""),
+    dropKm: Number.isFinite(dropKm) ? (Math.round(dropKm * 10) / 10).toFixed(1) : "",
+    collectCash: payment.isCod ? "1" : "0",
+    pickupName: known(restaurant.name, "Restaurant"),
+    pickupAddress: known(restaurant.address, "Address not available").slice(0, 160),
+    dropAddress: known(customer.address, "Location not available").slice(0, 160),
+  };
+}
+
+const nativeRingAvailable = () => isOrderAlertSupported();
+
 /**
  * Start (or restart) ringing for an offer key. Restarting with a new key resets the window, like the
  * web's startAlertLoop for each new alert. Same key while ringing = no-op. maxMs defaults to the
  * offer's remaining window (pass the time left on its countdown).
  */
-export async function startRing(key = null, { maxMs = ALERT_MAX_MS } = {}) {
+export async function startRing(key = null, { maxMs = ALERT_MAX_MS, order = null } = {}) {
   if (ringing && key !== null && key === ringingKey) return;
   clearTimeout(stopTimer);
   ringingKey = key;
   ringing = true;
+  const windowMs = Math.max(1000, Math.min(maxMs, ALERT_MAX_MS));
+  if (nativeRingAvailable() && order) {
+    const fields = deliveryAlertFieldsOf(order, windowMs / 1000);
+    if (!fields.orderMongoId) fields.orderMongoId = String(key || "");
+    if (fields.orderMongoId && startNativeOrderAlert(fields)) {
+      // The native service rings; this timer only keeps isRinging() / subscribers in step.
+      stopTimer = setTimeout(stopRing, windowMs);
+      notify();
+      return;
+    }
+  }
   Vibration.vibrate(VIBRATION_PATTERN, true);
   stopTimer = setTimeout(stopRing, Math.max(1000, Math.min(maxMs, ALERT_MAX_MS)));
   notify();
@@ -105,6 +158,7 @@ export function stopRing() {
   stopTimer = null;
   ringing = false;
   ringingKey = null;
+  if (nativeRingAvailable()) stopNativeOrderAlerts();
   Vibration.cancel();
   if (player) {
     try {

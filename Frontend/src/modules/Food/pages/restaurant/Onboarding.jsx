@@ -26,6 +26,7 @@ import { getGoogleMapsApiKey } from "@food/utils/googleMapsApiKey"
 import { clearModuleAuth, clearAuthData } from "@food/utils/auth"
 import { ImageSourcePicker } from "@food/components/ImageSourcePicker"
 import { EMAIL_REGEX } from "@/shared/utils/emailValidation"
+import { mapsClass } from "@/modules/Food/utils/mapsCompat"
 const debugLog = (...args) => {}
 const debugWarn = (...args) => {}
 const debugError = (...args) => {}
@@ -1901,7 +1902,7 @@ export default function RestaurantOnboarding() {
                         // Fetch details from Google Places API
                         try {
                           const dummyNode = document.createElement("div")
-                          const service = new window.google.maps.places.PlacesService(dummyNode)
+                          const service = new (mapsClass("places.PlacesService"))(dummyNode)
                           service.getDetails(
                             { placeId: s.id, fields: ["formatted_address", "address_components", "geometry"] },
                             (place, status) => {
@@ -2155,7 +2156,7 @@ export default function RestaurantOnboarding() {
       // Try Google Places AutocompleteService first
       if (googleMapsReadyRef.current && window.google?.maps?.places?.AutocompleteService) {
         try {
-          const service = new window.google.maps.places.AutocompleteService()
+          const service = new (mapsClass("places.AutocompleteService"))()
           service.getPlacePredictions(
             { input: q, componentRestrictions: { country: "in" } },
             (predictions, status) => {

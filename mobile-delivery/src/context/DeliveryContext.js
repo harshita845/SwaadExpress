@@ -1131,6 +1131,7 @@ export function DeliveryProvider({ children }) {
     [incomingOrders, orderCapacity.canAcceptMore, selectedIncomingId],
   );
   const visibleKey = visibleOffer ? keyOf(visibleOffer) : null;
+  const visibleOfferRef = useLatest(visibleOffer);
 
   useEffect(() => subscribeRing((ringing) => setIsRinging(ringing)), []);
   useEffect(() => {
@@ -1149,12 +1150,11 @@ export function DeliveryProvider({ children }) {
       offerFirstShownRef.current.set(visibleKey, deadline);
     }
     setOfferDeadline(deadline);
-    startRing(visibleKey, { maxMs: deadline - Date.now() });
+    startRing(visibleKey, { maxMs: deadline - Date.now(), order: visibleOfferRef.current });
     return undefined;
-  }, [isOnline, visibleKey]);
+  }, [isOnline, visibleKey, visibleOfferRef]);
 
   // 1 s tick; at 0 the offer is auto-passed (web NewOrderModal onReject).
-  const visibleOfferRef = useLatest(visibleOffer);
   useEffect(() => {
     if (!offerDeadline) return undefined;
     const tick = () => {
