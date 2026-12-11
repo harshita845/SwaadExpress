@@ -43,3 +43,8 @@ yarn-error.*
 # local env (public client values; uploaded to EAS via .easignore)
 
 .reference/
+
+# Signing keystore backup (never upload)
+keystores-backup/
+*.jks
+*.keystore

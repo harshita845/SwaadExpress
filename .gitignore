@@ -24,3 +24,8 @@ releases/*.zip
 # throwaway scripts with local secrets
 Backend/scratch_token.js
 *.log
+
+# Android signing keystores + passwords (local backup only, never commit)
+/keystores-backup/
+*.jks
+*.keystore
