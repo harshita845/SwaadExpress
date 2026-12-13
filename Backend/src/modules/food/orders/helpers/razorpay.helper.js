@@ -68,10 +68,20 @@ export async function createRazorpayQrCode({ amountPaise, closeBy, description, 
             notes
         });
     } catch (err) {
-        const errorMsg = err?.error?.description || err?.description || err?.message || 'Razorpay QR creation failed';
+        const rawMsg = err?.error?.description || err?.description || err?.message || 'Razorpay QR creation failed';
+        // Razorpay answers "The requested URL was not found on the server." when the QR Codes
+        // feature is not activated on the account (it must be enabled by Razorpay, per account and mode).
+        const qrFeatureMissing = err?.statusCode === 404 || /requested URL was not found/i.test(rawMsg);
+        const errorMsg = qrFeatureMissing
+            ? 'UPI QR payments are not activated on the Razorpay account yet. Please collect cash from the customer.'
+            : rawMsg;
         const error = new Error(errorMsg);
-        error.statusCode = err?.statusCode || 400;
-        error.error = err?.error || err;
+        error.statusCode = qrFeatureMissing ? 400 : (err?.statusCode || 400);
+        if (qrFeatureMissing) error.code = 'RAZORPAY_QR_NOT_ENABLED';
+        // errorHandler prefers error.error.description, so keep the raw Razorpay error elsewhere
+        // when we replaced its message.
+        if (qrFeatureMissing) error.razorpayError = err?.error || err;
+        else error.error = err?.error || err;
         throw error;
     }
 }
