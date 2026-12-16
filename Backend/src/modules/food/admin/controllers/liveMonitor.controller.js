@@ -1,6 +1,7 @@
 import { FoodRestaurant } from '../../restaurant/models/restaurant.model.js';
 import { FoodDeliveryPartner } from '../../delivery/models/deliveryPartner.model.js';
 import { FoodOrder } from '../../orders/models/order.model.js';
+import { resolveWeeklyTimings, toTimingsList } from '../../restaurant/services/outletTimings.service.js';
 
 export async function getLiveMonitorStatus(req, res, next) {
     try {
@@ -23,7 +24,7 @@ export async function getLiveMonitorStatus(req, res, next) {
 
         // Attach timings
         restaurants.forEach(r => {
-            r.outletTimings = timingsMap[r._id.toString()];
+            r.outletTimings = { timings: toTimingsList(resolveWeeklyTimings(timingsMap[r._id.toString()]?.timings, r)) };
         });
 
         // Get orders for restaurants today

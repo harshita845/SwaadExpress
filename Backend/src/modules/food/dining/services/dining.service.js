@@ -5,6 +5,7 @@ import { FoodDiningCategory } from '../models/diningCategory.model.js';
 import { FoodDiningRestaurant } from '../models/diningRestaurant.model.js';
 import { FoodDiningRequest } from '../models/diningRequest.model.js';
 import { FoodDiningBooking } from '../models/diningBooking.model.js';
+import { getWeeklyTimingsByRestaurant, toTimingsList } from '../../restaurant/services/outletTimings.service.js';
 import { notifyOwnerSafely } from '../../../../core/notifications/firebase.service.js';
 import { createInboxNotifications } from '../../../../core/notifications/notification.service.js';
 import { normalizeStoredUploadPath } from '../../../../services/upload.service.js';
@@ -389,10 +390,13 @@ export async function listDiningRestaurantsPublic(query = {}) {
         .populate('categoryIds', 'name slug imageUrl')
         .lean();
 
-    return diningDocs
-        .filter((doc) => doc.restaurantId)
+    const listedDocs = diningDocs.filter((doc) => doc.restaurantId);
+    const weeklyById = await getWeeklyTimingsByRestaurant(listedDocs.map((doc) => doc.restaurantId));
+
+    return listedDocs
         .map((doc) => ({
             ...doc.restaurantId,
+            outletTimings: toTimingsList(weeklyById.get(String(doc.restaurantId._id))),
             restaurant: doc.restaurantId,
             categories: doc.categoryIds || [],
             diningSettings: {

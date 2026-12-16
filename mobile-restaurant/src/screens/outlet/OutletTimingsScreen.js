@@ -1,6 +1,6 @@
 // Port of pages/restaurant/OutletTimings.jsx (/outlet-timings): Mon–Sun accordion with an
 // open/closed switch and opening/closing times (MUI MobileTimePicker -> the native time dialog).
-// Every user change auto-saves 500 ms later with PUT /outlet-timings; errors are swallowed as on web.
+// Every user change auto-saves 500 ms later with PUT /outlet-timings; a failed save shows a toast.
 import { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { ChevronDown, ChevronUp, Clock } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
@@ -9,7 +9,7 @@ import { WEEK_DAYS, getOutletTimings, saveOutletTimings } from "../../api";
 import { PageHeader, ShadSwitch } from "../../components/outlet/common";
 import { useShellBottomInset } from "../../components/shell/BottomNavOrders";
 import { useBusinessSettings } from "../../components/shell/stores";
-import { Text } from "../../components/ui";
+import { Text, toast } from "../../components/ui";
 import { useAppBack } from "../../navigation/back";
 import { tw } from "../../theme/tokens";
 
@@ -18,7 +18,7 @@ const BLUE = tw.blue600;
 const getDefaultDays = () =>
   Object.fromEntries(WEEK_DAYS.map((d) => [d, { isOpen: true, openingTime: "09:00", closingTime: "22:00" }]));
 
-// stringToTime: "HH:mm" -> Date (hour 0 falls back to 9 on web: `hours || 9`).
+// stringToTime: "HH:mm" -> Date (hour 0 is midnight, not a missing value).
 function stringToTime(timeString) {
   const d = new Date();
   d.setSeconds(0, 0);
@@ -27,7 +27,7 @@ function stringToTime(timeString) {
     return d;
   }
   const [h, m] = timeString.split(":").map(Number);
-  d.setHours(h || 9, m || 0);
+  d.setHours(Number.isFinite(h) ? h : 9, m || 0);
   return d;
 }
 
@@ -129,6 +129,7 @@ export default function OutletTimingsScreen() {
   const [days, setDays] = useState(getDefaultDays);
   const [loading, setLoading] = useState(true);
   const isInternalUpdate = useRef(false);
+  const unsavedDays = useRef(null); // set while a change waits for the debounce
 
   useEffect(() => {
     let mounted = true;
@@ -154,11 +155,23 @@ export default function OutletTimingsScreen() {
   // Debounced save, only after a user change.
   useEffect(() => {
     if (loading || !isInternalUpdate.current) return undefined;
+    unsavedDays.current = days;
     const t = setTimeout(() => {
-      saveOutletTimings(days).catch(() => {});
+      unsavedDays.current = null;
+      saveOutletTimings(days).catch(() => {
+        toast.error("Timings were not saved. Please check your internet and try again.");
+      });
     }, 500);
     return () => clearTimeout(t);
   }, [days, loading]);
+
+  // Leaving the screen within the debounce must not lose the last change.
+  useEffect(
+    () => () => {
+      if (unsavedDays.current) saveOutletTimings(unsavedDays.current).catch(() => {});
+    },
+    [],
+  );
 
   const toggleDayOpen = (day) => {
     isInternalUpdate.current = true;

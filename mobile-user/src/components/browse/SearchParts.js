@@ -20,6 +20,7 @@ import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppImage, BottomSheet, ScalePressable, Text } from "../ui";
+import { getRestaurantAvailabilityStatus } from "../restaurant-cards/restaurantAvailability";
 import { useTheme } from "../../theme/ThemeContext";
 import { shadow, tw } from "../../theme/tokens";
 
@@ -393,11 +394,20 @@ function cardColors(isDark) {
   return { backgroundColor: isDark ? zinc[900] : "#ffffff", borderColor: isDark ? zinc[800] : LINE };
 }
 
+function OfflineChip() {
+  return (
+    <View style={styles.offlineChip}>
+      <Text style={styles.offlineChipText}>OFFLINE</Text>
+    </View>
+  );
+}
+
 export function DishResultCard({ r, query, imageUrl, onPress }) {
   const { isDark } = useTheme();
   const price = r.matchedDishPrice || r.price;
+  const isOffline = !getRestaurantAvailabilityStatus(r).isOpen;
   return (
-    <ScalePressable scaleTo={0.98} onPress={onPress} style={[styles.card, shadow.base, cardColors(isDark)]}>
+    <ScalePressable scaleTo={0.98} onPress={onPress} style={[styles.card, shadow.base, cardColors(isDark), isOffline && styles.offlineCard]}>
       <View style={[styles.dishImage, { backgroundColor: isDark ? zinc[800] : tw.gray100 }]}>
         <ShimmerBox color={isDark ? zinc[700] : tw.gray200} />
         <AppImage src={imageUrl} width={96} placeholderType="none" style={[StyleSheet.absoluteFill, styles.clearBg]} />
@@ -405,8 +415,11 @@ export function DishResultCard({ r, query, imageUrl, onPress }) {
       </View>
       <View style={{ flex: 1, minWidth: 0, paddingVertical: 4, justifyContent: "space-between" }}>
         <View>
-          <View style={styles.restPill}>
-            <Text style={styles.restPillText}>{String(r.restaurantName || "").toUpperCase()}</Text>
+          <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 6 }}>
+            <View style={[styles.restPill, { flexShrink: 1 }]}>
+              <Text style={styles.restPillText}>{String(r.restaurantName || "").toUpperCase()}</Text>
+            </View>
+            {isOffline ? <OfflineChip /> : null}
           </View>
           <Text numberOfLines={1} style={{ fontSize: 16, lineHeight: 24, fontWeight: "900", color: isDark ? "#ffffff" : tw.gray900 }}>
             {r.matchedDish || query}
@@ -448,10 +461,11 @@ export function DishResultCard({ r, query, imageUrl, onPress }) {
 export function RestaurantResultCard({ r, imageUrl, area, distanceKm, matchedDish, onPress }) {
   const { isDark } = useTheme();
   const rating = Number(r.rating);
+  const isOffline = !getRestaurantAvailabilityStatus(r).isOpen;
   const sub = isDark ? tw.gray400 : tw.gray500;
   const meta = [styles.metaText, { color: isDark ? tw.gray300 : tw.gray700 }];
   return (
-    <ScalePressable scaleTo={0.98} onPress={onPress} style={[styles.card, shadow.base, cardColors(isDark)]}>
+    <ScalePressable scaleTo={0.98} onPress={onPress} style={[styles.card, shadow.base, cardColors(isDark), isOffline && styles.offlineCard]}>
       <View style={[styles.restImage, { backgroundColor: isDark ? zinc[800] : tw.gray100 }]}>
         <ShimmerBox color={isDark ? zinc[700] : tw.gray200} />
         <AppImage src={imageUrl} width={170} placeholderType="shop" style={StyleSheet.absoluteFill} />
@@ -508,6 +522,7 @@ export function RestaurantResultCard({ r, imageUrl, area, distanceKm, matchedDis
               <Text style={[meta, { color: tw.gray500 }]}>{distanceKm.toFixed(1)} km</Text>
             </View>
           ) : null}
+          {isOffline ? <OfflineChip /> : null}
         </View>
       </View>
     </ScalePressable>
@@ -711,6 +726,9 @@ export function VoiceListeningOverlay({ visible, onClose }) {
 }
 
 const styles = StyleSheet.create({
+  offlineCard: { opacity: 0.75 },
+  offlineChip: { backgroundColor: tw.gray400, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, alignSelf: "flex-start" },
+  offlineChipText: { fontSize: 9, lineHeight: 14, fontWeight: "800", letterSpacing: 0.5, color: "#ffffff" },
   loaderCircle: { width: 64, height: 64, borderRadius: 999, borderWidth: 4, alignItems: "center", justifyContent: "center" },
   loaderDot: { position: "absolute", top: -8, width: 16, height: 16, borderRadius: 999 },
   placeholder: { ...StyleSheet.absoluteFill, flexDirection: "row", alignItems: "center", overflow: "hidden" },

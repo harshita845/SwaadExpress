@@ -492,6 +492,7 @@ export async function updateRestaurantById(req, res, next) {
         }
         await invalidateCache('restaurants:*');
         await invalidateCache('restaurant_detail:*');
+        await invalidateCache('restaurant_timings:*');
         await invalidateCache('restaurant_menu:*');
         await invalidateCache('restaurant:*');
         res.status(200).json({ success: true, message: 'Restaurant updated successfully', data: { restaurant: updated } });

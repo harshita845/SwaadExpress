@@ -84,6 +84,8 @@ before(async () => {
     await mongoose.model('FoodRestaurant').collection.insertOne({
         _id: ids.restaurant, restaurantName: 'Test Kitchen', status: 'approved', isAcceptingOrders: true,
         zoneId: ids.zone, location: { type: 'Point', coordinates: [REST.lng, REST.lat] },
+        // Equal times = open 24 hours, so this suite passes at any time of day.
+        openingTime: '00:00', closingTime: '00:00',
     });
     await mongoose.model('FoodDeliveryPartner').collection.insertOne({
         _id: ids.rider, name: 'Rider', phone: '9000000001', status: 'approved', availabilityStatus: 'online',

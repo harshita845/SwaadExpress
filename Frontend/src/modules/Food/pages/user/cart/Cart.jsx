@@ -291,13 +291,15 @@ export default function Cart() {
     try {
       const targetDate = new Date(scheduledDate)
       const status = getRestaurantAvailabilityStatus(restaurantData, targetDate)
+      // Closed the whole day: nothing to offer (the server refuses such orders).
+      if (status.reason === "day-closed" || status.reason === "closed-day") return []
 
       let openingHour = 9
       let closingHour = 22
 
       if (status.openingTime) {
-        const [h] = status.openingTime.split(':')
-        openingHour = parseInt(h, 10)
+        const [h, m] = status.openingTime.split(':')
+        openingHour = parseInt(h, 10) + (parseInt(m, 10) > 0 ? 1 : 0) // opens 9:30 -> first slot 10:00
       }
 
       if (status.closingTime) {

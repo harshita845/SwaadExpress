@@ -157,9 +157,9 @@ function getOpeningWindow(restaurant, now) {
   const openDays = Array.isArray(restaurant.openDays) ? restaurant.openDays : [];
   if (!todayTiming && openDays.length > 0) {
     const normalized = new Set(openDays.map((d) => normalizeDay(d)).filter(Boolean));
-    if (normalized.size > 0 && !normalized.has(dayName)) return {};
+    if (normalized.size > 0 && !normalized.has(dayName)) return { closedAllDay: true };
   }
-  if (todayTiming?.isOpen === false) return {};
+  if (todayTiming?.isOpen === false) return { closedAllDay: true };
   return {
     openingTime: todayTiming?.openingTime || restaurant?.deliveryTimings?.openingTime || restaurant?.openingTime || null,
     closingTime: todayTiming?.closingTime || restaurant?.deliveryTimings?.closingTime || restaurant?.closingTime || null,
@@ -171,9 +171,14 @@ export function buildTimeSlots(restaurant, scheduledDate) {
   if (!scheduledDate || !restaurant) return [];
   try {
     const status = getOpeningWindow(restaurant, new Date(scheduledDate));
+    // Closed the whole day: nothing to offer (the server refuses such orders).
+    if (status.closedAllDay) return [];
     let openingHour = 9;
     let closingHour = 22;
-    if (status.openingTime) openingHour = parseInt(status.openingTime.split(":")[0], 10);
+    if (status.openingTime) {
+      const [h, m] = status.openingTime.split(":");
+      openingHour = parseInt(h, 10) + (parseInt(m, 10) > 0 ? 1 : 0); // opens 9:30 -> first slot 10:00
+    }
     if (status.closingTime) closingHour = parseInt(status.closingTime.split(":")[0], 10);
     if (closingHour < openingHour) closingHour += 24;
     const slots = [];

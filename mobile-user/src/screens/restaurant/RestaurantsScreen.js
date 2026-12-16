@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { RestaurantGridSkeleton } from "../../components/restaurant/Skeletons";
 import { AppImage, GrayscaleLayer, ScalePressable, Screen, Text, grayscaleFilter, useDelayedLoading } from "../../components/ui";
 import { getRestaurants } from "../../api";
+import { getRestaurantAvailabilityStatus } from "../../components/restaurant-cards/restaurantAvailability";
 import { useAppLogo } from "../../context/AppSettingsContext";
 import { useAppLocation } from "../../context/LocationContext";
 import { useProfile } from "../../context/ProfileContext";
@@ -59,8 +60,8 @@ function RestaurantRow({ restaurant }) {
         styles.card,
         { backgroundColor: isDark ? "#1a1a1a" : "#ffffff", borderColor: isDark ? tw.gray800 : "#ECE5D3" },
         pressed && { transform: [{ scale: 0.99 }] },
-        restaurant.isBanned && { opacity: 0.75 },
-        restaurant.isBanned && grayscaleFilter(),
+        restaurant.isOffline && { opacity: 0.75 },
+        restaurant.isOffline && grayscaleFilter(),
       ]}
     >
       <View style={styles.row}>
@@ -120,7 +121,7 @@ function RestaurantRow({ restaurant }) {
             ) : null}
           </View>
           <View style={styles.ctaWrap}>
-            {restaurant.isBanned ? (
+            {restaurant.isOffline ? (
               <View style={styles.offline}>
                 <Text style={styles.offlineText}>Offline</Text>
               </View>
@@ -132,8 +133,8 @@ function RestaurantRow({ restaurant }) {
           </View>
         </View>
       </View>
-      {/* The web's "grayscale opacity-75" for a banned restaurant. */}
-      {restaurant.isBanned ? <GrayscaleLayer color={isDark ? "#1a1a1a" : "#ffffff"} /> : null}
+      {/* The web's "grayscale opacity-75" for a banned or closed restaurant. */}
+      {restaurant.isOffline ? <GrayscaleLayer color={isDark ? "#1a1a1a" : "#ffffff"} /> : null}
     </Pressable>
   );
 }
@@ -208,6 +209,7 @@ export default function RestaurantsScreen() {
           return {
             id: r?._id || r?.restaurantId || slug,
             isBanned,
+            isOffline: isBanned || !getRestaurantAvailabilityStatus(r).isOpen,
             slug,
             name: r?.name || "Unknown Restaurant",
             cuisine,
@@ -221,7 +223,7 @@ export default function RestaurantsScreen() {
             image: pickRestaurantImage(r),
           };
         });
-        transformed.sort((a, b) => (a.isBanned === b.isBanned ? 0 : a.isBanned ? 1 : -1));
+        transformed.sort((a, b) => Number(a.isOffline) - Number(b.isOffline));
         setRestaurants(transformed);
       } catch {
         if (!cancelled) setRestaurants([]);

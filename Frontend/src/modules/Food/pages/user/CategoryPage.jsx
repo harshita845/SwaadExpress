@@ -894,6 +894,12 @@ export default function CategoryPage() {
                 offer: offer,
                 slug: restaurant.slug || (restaurant.restaurantName || restaurant.name)?.toLowerCase().replace(/\s+/g, '-'),
                 restaurantId: restaurantId,
+                // Opening hours and on/off switch: without them a closed restaurant looks open here.
+                isAcceptingOrders: restaurant.isAcceptingOrders !== false,
+                outletTimings: restaurant.outletTimings || null,
+                openDays: Array.isArray(restaurant.openDays) ? restaurant.openDays : [],
+                openingTime: restaurant.openingTime || null,
+                closingTime: restaurant.closingTime || null,
                 pureVegRestaurant: restaurant.pureVegRestaurant || false,
                 hasPaneer: false,
                 category: 'all',

@@ -214,6 +214,12 @@ export default function CategoryScreen() {
               offer,
               slug: r.slug || (r.restaurantName || r.name)?.toLowerCase().replace(/\s+/g, "-"),
               restaurantId,
+              // Opening hours and on/off switch: without them a closed restaurant looks open here.
+              isAcceptingOrders: r.isAcceptingOrders !== false,
+              outletTimings: r.outletTimings || null,
+              openDays: Array.isArray(r.openDays) ? r.openDays : [],
+              openingTime: r.openingTime || null,
+              closingTime: r.closingTime || null,
               pureVegRestaurant: r.pureVegRestaurant || false,
               hasPaneer: false,
               category: "all",

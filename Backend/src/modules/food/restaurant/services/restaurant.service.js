@@ -6,7 +6,13 @@ import { FoodZone } from '../../admin/models/zone.model.js';
 import { FoodOffer } from '../../admin/models/offer.model.js';
 import { FoodDiningRestaurant } from '../../dining/models/diningRestaurant.model.js';
 import Promocode from '../../../../models/Promocode.js';
-import { upsertOutletTimingsForRestaurant } from './outletTimings.service.js';
+import {
+    getOutletTimingsForRestaurant,
+    invalidateRestaurantAvailabilityCache,
+    resolveWeeklyTimings,
+    toTimingsList,
+    upsertOutletTimingsForRestaurant
+} from './outletTimings.service.js';
 import { getDrivingDistances } from '../../../../services/googleMaps.service.js';
 import { parseQueryLimit, parseQueryPage } from '../../../../utils/helpers.js';
 
@@ -733,6 +739,7 @@ export const updateRestaurantAcceptingOrders = async (restaurantId, isAcceptingO
             ].join(' ')
         }
     ).lean();
+    await invalidateRestaurantAvailabilityCache();
     return toRestaurantProfile(doc);
 };
 
@@ -1704,6 +1711,7 @@ export const listApprovedRestaurants = async (query = {}) => {
                 openingTime: r.openingTime || null,
                 closingTime: r.closingTime || null,
                 openDays: Array.isArray(r.openDays) ? r.openDays : [],
+                outletTimings: toTimingsList(resolveWeeklyTimings(r.outletTimings, r)),
                 menuImages: Array.isArray(r.menuImages) ? r.menuImages : [],
                 recommendedItems: recommendedMap.get(String(r._id)) || [],
                 previewItems: previewMap.get(String(r._id)) || [],
@@ -1843,6 +1851,7 @@ export const listApprovedRestaurants = async (query = {}) => {
             openingTime: r.openingTime || null,
             closingTime: r.closingTime || null,
             openDays: Array.isArray(r.openDays) ? r.openDays : [],
+            outletTimings: toTimingsList(resolveWeeklyTimings(r.outletTimings, r)),
             // Keep menuImages as an array for fallbacks; allow both string and {url} on client.
             menuImages: Array.isArray(r.menuImages) ? r.menuImages : [],
             recommendedItems: recommendedMap.get(String(r._id)) || [],
@@ -1954,13 +1963,15 @@ export const getApprovedRestaurantByIdOrSlug = async (idOrSlug, query = {}) => {
         }
     }
 
-    const [offers, singleRecMap] = await Promise.all([
+    const [offers, singleRecMap, { outletTimings }] = await Promise.all([
         fetchOffers(doc._id),
-        populateRecommendedItems([doc])
+        populateRecommendedItems([doc]),
+        getOutletTimingsForRestaurant(doc._id)
     ]);
 
     return {
         ...doc,
+        outletTimings: toTimingsList(outletTimings),
         offers,
         restaurantOffers: {
             ...(doc.restaurantOffers || {}),

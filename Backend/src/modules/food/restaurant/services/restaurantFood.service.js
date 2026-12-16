@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { ValidationError } from '../../../../core/auth/errors.js';
+import { getWeeklyTimingsByRestaurant, isOpenAt } from './outletTimings.service.js';
 import { FoodItem } from '../../admin/models/food.model.js';
 import { FoodCategory } from '../../admin/models/category.model.js';
 import { FoodRestaurant } from '../models/restaurant.model.js';
@@ -589,6 +590,14 @@ export async function listPublicApprovedFoods(query = {}) {
     const hasMaxPrice = Number.isFinite(maxPrice) && maxPrice > 0;
     if (hasMaxPrice) {
         filter.$or = [{ price: { $lte: maxPrice } }, { 'variants.price': { $lte: maxPrice } }];
+        // "Meals under ₹X" on the home page adds straight to the cart: offer only restaurants open now.
+        const candidates = await FoodRestaurant.find({
+            status: 'approved',
+            isAcceptingOrders: { $ne: false },
+            ...(filter.restaurantId ? { _id: filter.restaurantId } : {})
+        }).select('openDays openingTime closingTime').lean();
+        const weeklyById = await getWeeklyTimingsByRestaurant(candidates);
+        filter.restaurantId = { $in: candidates.filter((r) => isOpenAt(weeklyById.get(String(r._id)))).map((r) => r._id) };
     }
 
     const [rawList, total] = await Promise.all([

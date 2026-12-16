@@ -2,6 +2,7 @@ import { FoodRestaurant } from '../../restaurant/models/restaurant.model.js';
 import { FoodItem } from '../../admin/models/food.model.js';
 import { FoodCategory } from '../../admin/models/category.model.js';
 import { getDrivingDistances } from '../../../../services/googleMaps.service.js';
+import { getWeeklyTimingsByRestaurant, toTimingsList } from '../../restaurant/services/outletTimings.service.js';
 import mongoose from 'mongoose';
 
 /**
@@ -296,11 +297,18 @@ export const searchUnified = async (query = {}, options = {}) => {
         }
     }
 
-    // ... (rest of logic up to result formation)
+    // Weekly hours, so result cards can show open / offline like every other page.
+    const pageResults = results.slice(skip, skip + limit);
+    const withRealIds = pageResults.map((r) => ({ ...r, _id: r.originalRestaurantId || r._id }));
+    const weeklyById = await getWeeklyTimingsByRestaurant(withRealIds);
+    pageResults.forEach((r) => {
+        r.outletTimings = toTimingsList(weeklyById.get(String(r.originalRestaurantId || r._id)));
+    });
+
     const finalResult = {
         success: true,
         data: {
-            restaurants: results.slice(skip, skip + limit),
+            restaurants: pageResults,
             total: results.length,
             page: parseInt(page),
             limit: parseInt(limit),

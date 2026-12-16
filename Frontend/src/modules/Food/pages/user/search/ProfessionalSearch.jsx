@@ -17,6 +17,7 @@ import { useVoiceSearch } from "@food/hooks/useVoiceSearch"
 import PremiumLoader from "./PremiumLoader"
 import HeroMediaStrip from "@food/components/user/home/HeroMediaStrip"
 import { calculateDistance } from "@food/utils/common"
+import { getRestaurantAvailabilityStatus } from "@food/utils/restaurantAvailability"
 import { readScopedValue, writeScopedValue } from "@food/utils/appStorage"
 
 // Simple in-memory session cache to provide instant loads on re-visits
@@ -550,6 +551,7 @@ export default function ProfessionalSearch() {
                       {Number.isFinite(distanceOf(r)) && (
                         <span className="flex items-center gap-1 text-gray-500"><MapPin className="w-3.5 h-3.5" />{distanceOf(r).toFixed(1)} km</span>
                       )}
+                      {!getRestaurantAvailabilityStatus(r).isOpen && <span className="shrink-0 rounded-full bg-gray-400 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-white">Offline</span>}
                     </div>
                   </div>
                 </Link>
@@ -582,8 +584,11 @@ export default function ProfessionalSearch() {
                 </div>
                 <div className="flex-1 min-w-0 py-1 flex flex-col justify-between">
                   <div>
-                    <div className="text-[#8C6914] text-[9px] font-black uppercase tracking-wider mb-1 px-2 py-0.5 bg-[#F6EDCF] rounded-full w-fit">
-                      {r.restaurantName}
+                    <div className="mb-1 flex items-center gap-1.5">
+                      <div className="text-[#8C6914] text-[9px] font-black uppercase tracking-wider px-2 py-0.5 bg-[#F6EDCF] rounded-full w-fit">
+                        {r.restaurantName}
+                      </div>
+                      {!getRestaurantAvailabilityStatus(r).isOpen && <span className="shrink-0 rounded-full bg-gray-400 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-white">Offline</span>}
                     </div>
                     <h3 className="text-base font-black text-gray-900 dark:text-white line-clamp-1 group-hover:text-[#8C6914] transition-colors">{r.matchedDish || query}</h3>
                   </div>

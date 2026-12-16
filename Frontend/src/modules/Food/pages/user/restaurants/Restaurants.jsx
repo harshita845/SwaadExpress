@@ -15,6 +15,7 @@ import { API_BASE_URL } from "@food/api/config"
 import { useDelayedLoading } from "@food/hooks/useDelayedLoading"
 import { getPlaceholderImage } from "@/shared/utils/media.js"
 import { calculateDistance } from "@food/utils/common"
+import { getRestaurantAvailabilityStatus } from "@food/utils/restaurantAvailability"
 import { useAppLogo } from "@food/hooks/useAppLogo"
 import useAppBackNavigation from "@food/hooks/useAppBackNavigation"
 
@@ -100,6 +101,7 @@ export default function Restaurants() {
           return {
             id: restaurant?._id || restaurant?.restaurantId || slug,
             isBanned,
+            isOffline: isBanned || !getRestaurantAvailabilityStatus(restaurant).isOpen,
             slug,
             name: restaurant?.name || "Unknown Restaurant",
             cuisine,
@@ -115,10 +117,7 @@ export default function Restaurants() {
         })
 
         transformed.sort((a, b) => {
-          const aBanned = Boolean(a.isBanned);
-          const bBanned = Boolean(b.isBanned);
-          if (aBanned !== bBanned) return aBanned ? 1 : -1;
-          return 0;
+          return Number(a.isOffline) - Number(b.isOffline);
         });
         setRestaurants(transformed)
       } catch (error) {
@@ -200,8 +199,8 @@ export default function Restaurants() {
                   <ScrollReveal key={restaurant.id} delay={index * 0.05}>
                     <CardWrapper {...cardWrapperProps}>
                       <Card className={`w-full overflow-hidden rounded-[24px] border border-[#ECE5D3] dark:border-gray-800 bg-white dark:bg-[#1a1a1a] p-3 transition-all duration-300 group ${
-                        restaurant.isBanned
-                          ? "grayscale opacity-75 cursor-not-allowed select-none"
+                        restaurant.isOffline
+                          ? `grayscale opacity-75 ${restaurant.isBanned ? "cursor-not-allowed select-none" : "cursor-pointer"}`
                           : "cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_18px_34px_-22px_rgba(140,105,20,0.6)] active:scale-[0.99]"
                       }`}>
                         <div className="flex gap-3.5 md:flex-col">
@@ -251,7 +250,7 @@ export default function Restaurants() {
                               )}
                             </div>
                             <div className="pt-2.5">
-                              {restaurant.isBanned ? (
+                              {restaurant.isOffline ? (
                                 <span className="inline-block bg-gray-400 text-white text-xs font-semibold px-3 py-1 rounded-md">
                                   Offline
                                 </span>

@@ -10,6 +10,7 @@ import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs"
 import dayjs from "dayjs"
 import { useCompanyName } from "@food/hooks/useCompanyName"
 import { restaurantAPI } from "@food/api"
+import { toast } from "sonner"
 const debugLog = (...args) => {}
 const debugWarn = (...args) => {}
 const debugError = (...args) => {}
@@ -20,7 +21,7 @@ const stringToTime = (timeString) => {
     return dayjs().hour(9).minute(0)
   }
   const [hours, minutes] = timeString.split(":").map(Number)
-  return dayjs().hour(hours || 9).minute(minutes || 0)
+  return dayjs().hour(Number.isFinite(hours) ? hours : 9).minute(minutes || 0)
 }
 
 // Helper function to convert Date object to "HH:mm" string
@@ -59,6 +60,7 @@ export default function OutletTimings() {
   const [days, setDays] = useState(getDefaultDays)
   const [loading, setLoading] = useState(true)
   const saveTimerRef = useRef(null)
+  const unsavedDaysRef = useRef(null) // set while a change waits for the debounce
 
   // Load from backend on mount.
   useEffect(() => {
@@ -88,18 +90,26 @@ export default function OutletTimings() {
     if (!isInternalUpdate.current) return // Only save if the user made a change
     
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current)
+    unsavedDaysRef.current = days
     saveTimerRef.current = setTimeout(async () => {
+      unsavedDaysRef.current = null
       try {
         await restaurantAPI.saveOutletTimings(days)
         window.dispatchEvent(new Event("outletTimingsUpdated"))
       } catch (error) {
         debugError("Error saving outlet timings to backend:", error)
+        toast.error("Timings were not saved. Please check your internet and try again.")
       }
     }, 500)
     return () => {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current)
     }
   }, [days, loading])
+
+  // Leaving within the debounce must not lose the last change.
+  useEffect(() => () => {
+    if (unsavedDaysRef.current) restaurantAPI.saveOutletTimings(unsavedDaysRef.current).catch(() => {})
+  }, [])
 
   // Lenis smooth scrolling
   useEffect(() => {
