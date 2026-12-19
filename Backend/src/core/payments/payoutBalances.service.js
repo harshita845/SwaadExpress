@@ -6,6 +6,7 @@ import { FoodDeliveryWithdrawal } from '../../modules/food/delivery/models/foodD
 import { FoodDeliveryCashDeposit } from '../../modules/food/delivery/models/foodDeliveryCashDeposit.model.js';
 import { DeliveryBonusTransaction } from '../../modules/food/admin/models/deliveryBonusTransaction.model.js';
 import { FoodRestaurantAdjustment } from '../../modules/food/restaurant/models/foodRestaurantAdjustment.model.js';
+import { getGroceryRiderMoney } from '../../modules/quickCommerce/adapters/riderLoad.js';
 import { addMoney, subMoney, round2 } from '../../utils/money.js';
 
 /**
@@ -74,7 +75,7 @@ export async function getRestaurantBalances(restaurantId) {
 export async function getRiderBalances(partnerId) {
     const pid = oid(partnerId);
 
-    const [earnedRows, bonusRows, withdrawalRows, cashRows, depositRows] = await Promise.all([
+    const [earnedRows, bonusRows, withdrawalRows, cashRows, depositRows, grocery] = await Promise.all([
         FoodOrder.aggregate([
             { $match: { 'dispatch.deliveryPartnerId': pid, orderStatus: 'delivered' } },
             { $group: { _id: null, total: { $sum: { $ifNull: ['$riderEarning', 0] } } } }
@@ -100,14 +101,16 @@ export async function getRiderBalances(partnerId) {
         FoodDeliveryCashDeposit.aggregate([
             { $match: { deliveryPartnerId: pid, status: 'Completed' } },
             { $group: { _id: null, total: { $sum: { $ifNull: ['$amount', 0] } } } }
-        ])
+        ]),
+        // The same riders deliver grocery: its pay and its cash belong to the same totals
+        getGroceryRiderMoney(pid)
     ]);
 
-    const totalEarned = round2(pick(earnedRows));
+    const totalEarned = addMoney(pick(earnedRows), grocery.earned);
     const totalBonus = round2(pick(bonusRows));
     const approvedWithdrawals = round2(pick(withdrawalRows, 'approved'));
     const pendingWithdrawals = round2(pick(withdrawalRows, 'pending'));
-    const cashCollected = round2(pick(cashRows));
+    const cashCollected = addMoney(pick(cashRows), grocery.cashCollected);
     const depositedCash = round2(pick(depositRows));
 
     const gross = addMoney(totalEarned, totalBonus);

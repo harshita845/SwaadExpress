@@ -24,6 +24,7 @@ import envSettingRoutes from './admin/envSettingRoutes.js';
 import { getPublicConfig } from '../core/publicConfig/publicConfig.controller.js';
 import { submitInquiryController } from '../modules/food/inquiry/controllers/partnerInquiry.controller.js';
 import { authRateLimiter } from '../middleware/rateLimit.js';
+import groceryRoutes from '../modules/quickCommerce/routes/index.js';
 
 const router = express.Router();
 
@@ -75,6 +76,7 @@ router.use('/v1/food/admin', authMiddleware, requireRoles('ADMIN', 'SUPER_ADMIN'
 router.use('/v1/food/user', authMiddleware, requireRoles('USER'), userRoutes);
 router.use('/v1/food/notifications', authMiddleware, requireRoles('USER', 'RESTAURANT', 'DELIVERY_PARTNER'), notificationRoutes);
 router.use('/v1/food/orders', authMiddleware, requireRoles('USER'), orderUserRoutes);
+router.use('/v1/grocery', groceryRoutes);
 router.use('/v1/payments/webhook', webhookRoutes);
 router.use('/v1/fcm-tokens', fcmRoutes);
 router.use('/fcm-tokens', fcmRoutes);

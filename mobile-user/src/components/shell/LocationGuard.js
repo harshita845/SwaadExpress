@@ -10,6 +10,7 @@ import { Image } from "expo-image";
 import { Pressable, StyleSheet, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import Text from "../ui/Text";
+import ServiceSwitch from "../grocery/ServiceSwitch";
 
 export default function LocationGuard({ children }) {
   return children;
@@ -46,6 +47,7 @@ export function OutOfZoneScreen({ onChangeLocation }) {
         >
           <Text style={styles.buttonText}>Change Location</Text>
         </Pressable>
+        <ServiceSwitch side="food" style={{ marginTop: 20, width: "100%", maxWidth: 280 }} />
       </View>
     </View>
   );

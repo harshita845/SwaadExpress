@@ -4,6 +4,7 @@
 import { Tabs } from "expo-router";
 import { View } from "react-native";
 import DeliveryTabBar from "../../../components/shell/DeliveryTabBar";
+import GroceryJobs from "../../../components/grocery/GroceryJobs";
 import ShellOverlays from "../../../components/shell/ShellOverlays";
 
 export default function HomeShellLayout() {
@@ -24,6 +25,8 @@ export default function HomeShellLayout() {
         <Tabs.Screen name="history" />
       </Tabs>
       <ShellOverlays />
+      {/* Grocery offers and jobs (same riders as food); nothing shows when there is no grocery work. */}
+      <GroceryJobs />
     </View>
   );
 }

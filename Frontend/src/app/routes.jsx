@@ -7,6 +7,7 @@ const NATIVE_LAST_ROUTE_KEY = 'native_last_route'
 
 // Lazy load the Food service module (food app)
 const FoodApp = lazy(() => import('../modules/Food/routes'))
+const SellerApp = lazy(() => import('../modules/Seller'))
 const AuthApp = lazy(() => import('../modules/auth/routes'))
 import ProtectedRoute from '@food/components/ProtectedRoute'
 
@@ -85,6 +86,9 @@ const AppRoutes = () => {
 
       {/* Food Module - Handle both /food and root / for the user app */}
       <Route path="/food/*" element={<FoodAppWrapper />} />
+
+      {/* Grocery seller panel: its own app with its own login */}
+      <Route path="/seller/*" element={<Suspense fallback={<PageLoader />}><SellerApp /></Suspense>} />
 
       {/* Global Admin Portal - AdminRouter handles its own protection for sub-routes */}
       <Route path="/admin/*" element={<Suspense fallback={<PageLoader />}><AdminRouter /></Suspense>} />

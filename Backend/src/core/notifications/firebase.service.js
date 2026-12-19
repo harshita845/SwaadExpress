@@ -4,6 +4,7 @@ import { resolve } from 'path';
 import { FoodUser } from '../users/user.model.js';
 import { FoodRestaurant } from '../../modules/food/restaurant/models/restaurant.model.js';
 import { FoodDeliveryPartner } from '../../modules/food/delivery/models/deliveryPartner.model.js';
+import { GrocerySeller } from '../../modules/quickCommerce/models/seller.model.js';
 import { FoodAdmin } from '../admin/admin.model.js';
 import { config } from '../../config/env.js';
 import { logger } from '../../utils/logger.js';
@@ -17,6 +18,7 @@ const OWNER_MODELS = {
     USER: FoodUser,
     RESTAURANT: FoodRestaurant,
     DELIVERY_PARTNER: FoodDeliveryPartner,
+    SELLER: GrocerySeller,
     ADMIN: FoodAdmin
 };
 const OWNER_TOKEN_FIELDS = {
@@ -499,7 +501,7 @@ export const removeOwnerPushDevice = async ({ ownerType, ownerId, fcmToken, voip
  * All apps can share one browser origin and thus one FCM token, so the receiving app uses this
  * to ignore pushes meant for another app (e.g. a restaurant's "New order" in the customer app).
  */
-const AUDIENCE_BY_OWNER_TYPE = { USER: 'user', RESTAURANT: 'restaurant', DELIVERY_PARTNER: 'delivery', DELIVERY: 'delivery', ADMIN: 'admin' };
+const AUDIENCE_BY_OWNER_TYPE = { USER: 'user', RESTAURANT: 'restaurant', DELIVERY_PARTNER: 'delivery', DELIVERY: 'delivery', SELLER: 'seller', ADMIN: 'admin' };
 export const withPushAudience = (payload = {}, ownerType) => {
     const audience = AUDIENCE_BY_OWNER_TYPE[String(ownerType || '').toUpperCase()];
     if (!audience) return payload;

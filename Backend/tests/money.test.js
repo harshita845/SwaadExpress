@@ -33,3 +33,13 @@ test('comparisons are paise-exact', () => {
     assert.ok(!isPositiveMoney(0));
     assert.equal(fromPaise(12345), 123.45);
 });
+
+test('grocery bill parts stay in whole rupees and always add up', async () => {
+    const { splitMoney } = await import('../src/modules/quickCommerce/services/pricing.service.js');
+    assert.deepEqual(splitMoney(100, [520, 150]), [78, 22]);
+    assert.deepEqual(splitMoney(200, [100, 100, 1]), [100, 99, 1]); // no part is larger than its weight
+    assert.deepEqual(splitMoney(10, [1, 1, 1]), [4, 3, 3]);
+    assert.deepEqual(splitMoney(0.05, [1, 1]), [0.03, 0.02]);
+    assert.deepEqual(splitMoney(27.5, [27.5, 0]), [27.5, 0]);
+    assert.deepEqual(splitMoney(5, [0, 0]), [5, 0]);
+});

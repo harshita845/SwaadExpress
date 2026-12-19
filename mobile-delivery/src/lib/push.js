@@ -127,7 +127,8 @@ export function configureNotificationHandler() {
           // never block presentation
         }
       }
-      if (typeOf(data) === "new_order") {
+      // A grocery offer rings in the app like a food offer (components/grocery/GroceryJobs).
+      if (typeOf(data) === "new_order" || typeOf(data) === "grocery_offer") {
         // The native order alert already rings and shows "NEW FOOD DELIVERY" with Reject / Accept for
         // this push: don't add a second banner.
         if (String(data?.alert || "") === "ring" && isOrderAlertSupported()) {

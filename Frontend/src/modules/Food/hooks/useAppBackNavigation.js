@@ -20,6 +20,8 @@ const getNormalizedUserPath = (pathname) => {
 }
 
 const resolveBackPath = ({ pathname, search, state }) => {
+  // The address page is also used by grocery checkout and has to lead back there.
+  if (pathname.startsWith("/grocery")) return state?.backTo || "/grocery"
   const normalizedPath = getNormalizedUserPath(pathname)
   const explicitBackPath = toFoodPath(state?.backTo) || toFoodPath(state?.from) || toFoodPath(state?.returnTo)
   const searchParams = new URLSearchParams(search || "")

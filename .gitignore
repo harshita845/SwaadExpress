@@ -29,3 +29,6 @@ Backend/scratch_token.js
 /keystores-backup/
 *.jks
 *.keystore
+
+# build output of the local native modules
+mobile-*/modules/*/android/build/

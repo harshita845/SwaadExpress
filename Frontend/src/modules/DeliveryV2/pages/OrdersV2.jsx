@@ -1,6 +1,8 @@
 import React from 'react';
 import { CheckCircle2, Clock3, MapPin, Package, Store, X, ExternalLink, Banknote, CreditCard } from 'lucide-react';
 import { getOrderAcceptId, getOrderMongoId } from '@food/utils/orderDispatchId';
+import { GroceryActive, GroceryOffers } from '@/modules/Grocery/delivery/JobLists';
+import { useGroceryJobs } from '@/modules/Grocery/delivery/store';
 import { getRestaurantDisplayInfo, getCustomerDisplayInfo, getOrderPaymentInfo } from '@/modules/DeliveryV2/utils/orderLocation';
 
 const money = (value) => `₹${Number(value || 0).toFixed(0)}`;
@@ -141,6 +143,7 @@ function OrderInfo({ order }) {
 export default function OrdersV2({ incomingOrders = [], acceptedOrders = [], capacity = {}, onAccept, onPass, onOpen, onMarkDelivered }) {
   const limit = Number(capacity.effectiveLimit || 1);
   const activeCount = Number(capacity.activeOrderCount ?? acceptedOrders.length);
+  const grocery = useGroceryJobs();
   const canAccept = capacity.canAcceptMore !== false && activeCount < limit;
 
   return (
@@ -156,7 +159,8 @@ export default function OrdersV2({ incomingOrders = [], acceptedOrders = [], cap
       <section>
         <div className="mb-3 flex items-center gap-2"><Clock3 className="h-5 w-5 text-orange-500" /><h2 className="font-black text-gray-900">New offers</h2></div>
         <div className="space-y-3">
-          {incomingOrders.length === 0 && <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-6 text-center text-sm text-gray-500">No new offers right now.</div>}
+          <GroceryOffers canAccept={canAccept} />
+          {incomingOrders.length + grocery.offers.length === 0 && <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-6 text-center text-sm text-gray-500">No new offers right now.</div>}
           {incomingOrders.map((order) => {
             const id = getOrderMongoId(order) || getOrderAcceptId(order);
             return (
@@ -175,7 +179,8 @@ export default function OrdersV2({ incomingOrders = [], acceptedOrders = [], cap
       <section className="mt-7">
         <div className="mb-3 flex items-center gap-2"><Package className="h-5 w-5 text-green-600" /><h2 className="font-black text-gray-900">Accepted orders</h2></div>
         <div className="space-y-3">
-          {acceptedOrders.length === 0 && <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-6 text-center text-sm text-gray-500">No active deliveries.</div>}
+          <GroceryActive />
+          {acceptedOrders.length + grocery.active.length === 0 && <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-6 text-center text-sm text-gray-500">No active deliveries.</div>}
           {acceptedOrders.map((order) => {
             const id = getOrderMongoId(order) || getOrderAcceptId(order);
             return (

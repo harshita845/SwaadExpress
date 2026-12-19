@@ -10,6 +10,8 @@ import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getTripHistory, getWalletTransactions } from "../../api";
 import Spinner from "../../components/content/Spinner";
+import GroceryHistory from "../../components/grocery/GroceryHistory";
+import { groceryJobs, useGroceryJobs } from "../../components/grocery/store";
 import BonusSheet from "../../components/orders/BonusSheet";
 import { dvCard } from "../../components/pocket/common";
 import { Screen, Text, toast } from "../../components/ui";
@@ -128,12 +130,16 @@ export default function HistoryScreen() {
   const [bonusTransactions, setBonusTransactions] = useState([]);
   const [bonusLoading, setBonusLoading] = useState(false);
   const [focusKey, setFocusKey] = useState(0);
+  const groceryOn = useGroceryJobs((s) => s.enabled);
+  const [service, setService] = useState("food");
 
   // Mount on focus, reset on blur (the web unmounts HistoryV2 when the tab changes).
   useFocusEffect(
     useCallback(() => {
       setFocusKey((k) => k + 1);
+      groceryJobs.loadSettings();
       return () => {
+        setService("food");
         setActiveTab("daily");
         setSelectedDate(new Date());
         setSelectedTripType("ALL TRIPS");
@@ -332,6 +338,27 @@ export default function HistoryScreen() {
           )}
         </View>
 
+        {groceryOn && (
+          <View style={styles.serviceRow} accessibilityRole="tablist" accessibilityLabel="Food or grocery">
+            {[
+              ["food", "Food"],
+              ["grocery", "Grocery"],
+            ].map(([key, label]) => (
+              <Pressable
+                key={key}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: service === key }}
+                onPress={() => setService(key)}
+                style={[styles.serviceTab, service === key && styles.serviceTabOn]}
+              >
+                <Text style={[styles.serviceText, { color: service === key ? "#17130B" : tw.gray500 }]}>{label}</Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
+        {service === "grocery" && groceryOn ? (
+          <GroceryHistory period={activeTab} date={selectedDate} bottomInset={insets.bottom} />
+        ) : (
         <FlatList
           data={loading ? [] : trips}
           keyExtractor={(trip, idx) => String(trip.orderId || idx)}
@@ -364,6 +391,7 @@ export default function HistoryScreen() {
             )
           }
         />
+        )}
       </View>
 
       <BonusSheet visible={showBonusModal} onClose={closeBonus} loading={bonusLoading} transactions={bonusTransactions} />
@@ -372,6 +400,10 @@ export default function HistoryScreen() {
 }
 
 const styles = StyleSheet.create({
+  serviceRow: { marginHorizontal: 16, marginBottom: 8, flexDirection: "row", borderRadius: 12, backgroundColor: "#f8f9fa", padding: 4 },
+  serviceTab: { flex: 1, alignItems: "center", borderRadius: 8, paddingVertical: 10 },
+  serviceTabOn: { backgroundColor: "#D4AF37" },
+  serviceText: { fontSize: 14, fontWeight: "700" },
   header: {
     backgroundColor: HEADER_BG,
     borderBottomWidth: 1,

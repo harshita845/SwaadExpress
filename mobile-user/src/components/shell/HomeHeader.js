@@ -18,6 +18,8 @@ import {
 } from "lucide-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import ServiceSwitch from "../grocery/ServiceSwitch";
+import { useGrocerySettings } from "../grocery/settings";
 import { useUserNotifications } from "../../context/UserNotificationContext";
 import { useTheme } from "../../theme/ThemeContext";
 import { ScalePressable } from "../ui/primitives";
@@ -237,6 +239,7 @@ export function HomeHeaderLocationRow({ location, handleLocationClick, style }) 
           <NotificationsBell />
         </View>
       </View>
+      <ServiceSwitch side="food" style={{ marginTop: 10 }} />
     </View>
   );
 }
@@ -284,6 +287,7 @@ export function HomeHeaderSearchRow({
   style,
 }) {
   const { isDark } = useTheme();
+  const groceryOn = Boolean(useGrocerySettings()?.isEnabled);
   const onSearch = handleSearchFocus || (() => router.push("/search"));
   const onVoice = handleVoiceSearchClick || (() => router.push({ pathname: "/search", params: { voice: "true" } }));
   const [knob] = useState(() => new Animated.Value(vegMode ? 20 : 0));
@@ -300,7 +304,7 @@ export function HomeHeaderSearchRow({
     <View
       style={[
         styles.searchRow,
-        { marginTop: pushSearchDown ? 252 : 8 },
+        { marginTop: pushSearchDown ? (groceryOn ? 200 : 252) : 8 },
         isCategoryStuck && { backgroundColor: isDark ? "rgba(10,10,10,0.95)" : "rgba(250,248,243,0.95)" },
         style,
       ]}

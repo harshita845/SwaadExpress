@@ -400,3 +400,14 @@ html.admin-compact body {
 }
 
 @keyframes sx-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(212,175,55,0.55); } 50% { box-shadow: 0 0 0 8px rgba(212,175,55,0); } }
+
+/* Grocery: small answers to a tap */
+@keyframes grocery-pop { 0% { transform: scale(.6); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
+.grocery-pop { animation: grocery-pop .28s cubic-bezier(.2,.8,.2,1); }
+@keyframes grocery-slide-up { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+.grocery-slide-up { animation: grocery-slide-up .35s cubic-bezier(.2,.8,.2,1) both; }
+
+/* Grocery windows and the shade behind them sit above the admin sidebar. */
+[data-slot="dialog-overlay"]:has(+ .grocery-window) {
+  z-index: 90;
+}

@@ -28,10 +28,8 @@ export default function BackgroundLocationDialog({ visible, onAllow, onSkip }) {
         notification while location is shared, and it stops when you go offline.
       </Text>
       <View style={styles.row}>
-        <Button variant="outline" onPress={onSkip}>
-          Not now
-        </Button>
-        <Button onPress={onAllow}>Continue</Button>
+        <Button variant="outline" onPress={onSkip} title="Not now" />
+        <Button onPress={onAllow} title="Continue" />
       </View>
     </Dialog>
   );

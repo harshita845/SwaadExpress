@@ -257,6 +257,7 @@ export const userClient = createModuleClient("user");
 export const restaurantClient = createModuleClient("restaurant");
 export const deliveryClient = createModuleClient("delivery");
 export const adminClient = createModuleClient("admin");
+export const sellerClient = createModuleClient("seller");
 
 /**
  * Legacy Smart Client

@@ -115,14 +115,17 @@ const nativeRingAvailable = () => isOrderAlertSupported();
  * web's startAlertLoop for each new alert. Same key while ringing = no-op. maxMs defaults to the
  * offer's remaining window (pass the time left on its countdown).
  */
-export async function startRing(key = null, { maxMs = ALERT_MAX_MS, order = null } = {}) {
+// `alert` (grocery offers): ready-made native alert fields instead of a food `order`.
+export async function startRing(key = null, { maxMs = ALERT_MAX_MS, order = null, alert = null } = {}) {
   if (ringing && key !== null && key === ringingKey) return;
   clearTimeout(stopTimer);
   ringingKey = key;
   ringing = true;
   const windowMs = Math.max(1000, Math.min(maxMs, ALERT_MAX_MS));
-  if (nativeRingAvailable() && order) {
-    const fields = deliveryAlertFieldsOf(order, windowMs / 1000);
+  if (nativeRingAvailable() && (order || alert)) {
+    const fields = alert
+      ? { ...alert, ringSeconds: String(Math.max(10, Math.round(windowMs / 1000))) }
+      : deliveryAlertFieldsOf(order, windowMs / 1000);
     if (!fields.orderMongoId) fields.orderMongoId = String(key || "");
     if (fields.orderMongoId && startNativeOrderAlert(fields)) {
       // The native service rings; this timer only keeps isRinging() / subscribers in step.

@@ -118,7 +118,8 @@ export const cancelNativeOrderAlert = async ({ ownerType, ownerIds = [], orderId
         if (!ids.length || !orderId) return;
         const { FoodRestaurant } = await import('../../modules/food/restaurant/models/restaurant.model.js');
         const { FoodDeliveryPartner } = await import('../../modules/food/delivery/models/deliveryPartner.model.js');
-        const model = ownerType === 'RESTAURANT' ? FoodRestaurant : FoodDeliveryPartner;
+        const { GrocerySeller } = await import('../../modules/quickCommerce/models/seller.model.js');
+        const model = ownerType === 'RESTAURANT' ? FoodRestaurant : ownerType === 'SELLER' ? GrocerySeller : FoodDeliveryPartner;
         const docs = await model.find({ _id: { $in: ids } }).select('pushDevices').lean();
         const tokens = [...new Set(docs.flatMap((d) => nativeAlertTokensOf(d.pushDevices)))];
         if (!tokens.length) return;

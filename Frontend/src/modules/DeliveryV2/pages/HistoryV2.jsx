@@ -7,6 +7,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { deliveryAPI } from '@food/api';
 import { toast } from 'sonner';
 import useDeliveryBackNavigation from '../hooks/useDeliveryBackNavigation';
+import GroceryHistory from '@/modules/Grocery/delivery/GroceryHistory';
+import { useGrocerySettings } from '@/modules/Grocery/user/api';
 
 /**
  * HistoryV2 - EXACT 1:1 Match with User Screenshot.
@@ -17,6 +19,8 @@ import useDeliveryBackNavigation from '../hooks/useDeliveryBackNavigation';
 export const HistoryV2 = () => {
   const goBack = useDeliveryBackNavigation();
   const [activeTab, setActiveTab] = useState("daily");
+  const groceryOn = Boolean(useGrocerySettings()?.isEnabled);
+  const [service, setService] = useState("food");
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [selectedTripType, setSelectedTripType] = useState("ALL TRIPS");
   const [showDatePicker, setShowDatePicker] = useState(false);
@@ -204,6 +208,14 @@ export const HistoryV2 = () => {
        </AnimatePresence>
 
        {/* 4. Page Content */}
+       {groceryOn && (
+          <div className="mx-4 mb-2 flex rounded-xl bg-[#f8f9fa] p-1" role="tablist" aria-label="Food or grocery">
+             {[["food", "Food"], ["grocery", "Grocery"]].map(([key, label]) => (
+                <button key={key} type="button" role="tab" aria-selected={service === key} onClick={() => setService(key)} className={`flex-1 rounded-lg py-2.5 text-sm font-bold ${service === key ? 'bg-gold-gradient text-[#17130B]' : 'text-gray-500'}`}>{label}</button>
+             ))}
+          </div>
+       )}
+       {service === 'grocery' ? <div className="px-4 py-2"><GroceryHistory period={activeTab} date={selectedDate} /></div> : (
        <div className="px-4 py-2 space-y-5">
           {/* Performance Summary Banner (Matched to Image) */}
           <div className="bg-[#E9F9F4] rounded-2xl p-6 border border-[#D1F2E8] flex justify-between items-center">
@@ -278,6 +290,8 @@ export const HistoryV2 = () => {
              </div>
           )}
        </div>
+
+       )}
 
        {/* Bonus Drawer (The Gift Modal) */}
        <AnimatePresence>

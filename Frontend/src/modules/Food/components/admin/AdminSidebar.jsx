@@ -55,6 +55,9 @@ import { Input } from "@food/components/ui/input"
 import { adminSidebarMenu } from "@food/utils/adminSidebarMenu"
 import { getCachedSettings, loadBusinessSettings } from "@food/utils/businessSettings"
 import { adminAPI } from "@food/api"
+import { adminApi as groceryApi } from "@/modules/Grocery/shared/api"
+import { GROCERY_ADMIN, GROCERY_EVENT, adminSide, firstGroceryPath, groceryBadges, grocerySidebarMenu, mayOpen, mayUseGrocery } from "@/modules/Grocery/admin/menu"
+import ServiceToggle from "@/modules/Grocery/admin/ServiceToggle"
 const debugLog = (...args) => { }
 const debugWarn = (...args) => { }
 const debugError = (...args) => { }
@@ -113,6 +116,9 @@ export default function AdminSidebar({ isOpen = false, onClose, onCollapseChange
   const [searchQuery, setSearchQuery] = useState("")
   const [badges, setBadges] = useState({})
   const [adminUser, setAdminUser] = useState(null)
+  // Food | Grocery: the address decides which half of the menu is shown
+  const side = adminSide(location.pathname)
+  const [groceryCounts, setGroceryCounts] = useState({})
 
   useEffect(() => {
     const loadAdminUser = () => {
@@ -156,7 +162,21 @@ export default function AdminSidebar({ isOpen = false, onClose, onCollapseChange
     }
   }, [])
 
+  const canUseGrocery = Boolean(adminUser) && mayUseGrocery(adminUser)
+  useEffect(() => {
+    if (!canUseGrocery) return undefined
+    const load = () => groceryApi.get("/waiting").then((waiting) => setGroceryCounts(groceryBadges(waiting))).catch((error) => debugError("Error fetching grocery badges:", error))
+    load()
+    const timer = setInterval(load, 60000)
+    window.addEventListener(GROCERY_EVENT, load)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener(GROCERY_EVENT, load)
+    }
+  }, [canUseGrocery])
+
   const getBadgeCount = (label = "", path = "") => {
+    if (path?.startsWith(GROCERY_ADMIN)) return groceryCounts[path] || 0
     const l = label.toLowerCase()
     const p = path?.toLowerCase() || ""
     const isCurrentCashLimitPage = location.pathname?.toLowerCase().includes("cash-limit-settlement")
@@ -341,7 +361,7 @@ export default function AdminSidebar({ isOpen = false, onClose, onCollapseChange
 
   // Filter menu items based on search query and sub-admin permissions
   const filteredMenuData = useMemo(() => {
-    const roleMenu = adminSidebarMenu
+    const roleMenu = side === "grocery" ? grocerySidebarMenu : adminSidebarMenu
     let sourceMenu = roleMenu
 
     if (adminUser?.role === 'SUB_ADMIN') {
@@ -361,7 +381,7 @@ export default function AdminSidebar({ isOpen = false, onClose, onCollapseChange
                 // If no specific sub-items allowed but parent is allowed, show all (backwards compatibility)
                 acc.push(subItem)
               }
-            } else if (allowed.includes(subItem.label)) {
+            } else if (mayOpen(adminUser, subItem)) {
               acc.push(subItem)
             }
             return acc
@@ -370,7 +390,7 @@ export default function AdminSidebar({ isOpen = false, onClose, onCollapseChange
             sourceMenu.push({ ...item, items: filteredItems })
           }
         } else if (item.type === "link" || item.type === "expandable") {
-          if (allowed.includes(item.label)) {
+          if (mayOpen(adminUser, item)) {
             sourceMenu.push(item)
           }
         }
@@ -422,7 +442,16 @@ export default function AdminSidebar({ isOpen = false, onClose, onCollapseChange
     })
 
     return filtered
-  }, [searchQuery, adminUser])
+  }, [searchQuery, adminUser, side])
+
+  // A sub-admin without any food page gets no Food button
+  const firstFoodPath = useMemo(() => {
+    if (adminUser?.role !== "SUB_ADMIN") return "/admin/food"
+    const pages = adminSidebarMenu.flatMap((item) => item.items || [item]).flatMap((item) => (item.subItems || [item]).map((page) => ({
+      path: page.path, permissions: [item.label, page.label],
+    })))
+    return pages.find((page) => mayOpen(adminUser, page))?.path
+  }, [adminUser])
 
   // Auto-expand sections with matches when searching
   useEffect(() => {
@@ -485,7 +514,7 @@ export default function AdminSidebar({ isOpen = false, onClose, onCollapseChange
     const matchesPath = (candidatePath) =>
       currentPath === candidatePath || currentPath.startsWith(`${candidatePath}/`)
 
-    if (["/admin", "/admin/food"].includes(targetPath)) {
+    if (["/admin", "/admin/food", GROCERY_ADMIN].includes(targetPath)) {
       return currentPath === targetPath
     }
 
@@ -842,6 +871,15 @@ export default function AdminSidebar({ isOpen = false, onClose, onCollapseChange
               </h2>
             </div>
           )}
+
+          <ServiceToggle
+            side={side}
+            foodPath={firstFoodPath}
+            groceryPath={canUseGrocery ? firstGroceryPath(adminUser) : ""}
+            collapsed={isVisuallyCollapsed}
+            badge={Object.values(groceryCounts).reduce((sum, n) => sum + (n || 0), 0)}
+            onPick={() => setSearchQuery("")}
+          />
 
           {/* Search Bar */}
           {!isVisuallyCollapsed && (

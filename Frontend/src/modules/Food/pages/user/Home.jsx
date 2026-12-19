@@ -112,6 +112,7 @@ import exploreOffers from "@food/assets/explore more icons/offers.png";
 import exploreGourmet from "@food/assets/explore more icons/gourmet.png";
 import exploreTop10 from "@food/assets/explore more icons/top 10.png";
 import exploreCollection from "@food/assets/explore more icons/collection.png";
+import ServiceSwitch from "@/modules/Grocery/user/ServiceSwitch";
 
 // Animated placeholder for search - moved outside component to prevent recreation
 const placeholders = [
@@ -2088,6 +2089,7 @@ export default function Home() {
           >
             Change Location
           </Button>
+          <ServiceSwitch side="food" className="mt-5 w-full max-w-[280px]" />
         </div>
       </div>
     );

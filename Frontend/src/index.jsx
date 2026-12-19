@@ -21,7 +21,7 @@ import('./modules/Food/utils/themeSettings.js')
   .catch(() => { /* Silently fail */ })
 
 // Apply saved theme (Default to dark for User App)
-const isUserApp = !window.location.pathname.includes('/admin') && !window.location.pathname.includes('/restaurant') && !window.location.pathname.includes('/delivery');
+const isUserApp = !window.location.pathname.startsWith('/seller') && !window.location.pathname.includes('/admin') && !window.location.pathname.includes('/restaurant') && !window.location.pathname.includes('/delivery');
 if (isUserApp) {
   document.documentElement.classList.add('user-app');
 }

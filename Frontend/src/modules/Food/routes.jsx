@@ -19,6 +19,9 @@ const AdminLogin = lazy(() => import("@food/pages/admin/auth/AdminLogin"))
 const AdminSignup = lazy(() => import("@food/pages/admin/auth/AdminSignup"))
 const AdminForgotPassword = lazy(() => import("@food/pages/admin/auth/AdminForgotPassword"))
 
+// Grocery Module (customer pages at /grocery)
+const GroceryUserApp = lazy(() => import("../Grocery/user"))
+
 // Delivery Module
 const DeliveryRouter = lazy(() => import("../DeliveryV2"))
 
@@ -96,6 +99,8 @@ export default function App() {
               path="user/*"
               element={<UserRouter />}
             />
+
+            <Route path="grocery/*" element={<GroceryUserApp />} />
 
             {/* Make UserRouter the default for all other paths to handle / and /food/ as user home */}
             <Route path="/*" element={<UserRouter />} />

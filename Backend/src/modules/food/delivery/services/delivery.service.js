@@ -6,6 +6,7 @@ import { getRiderBalances } from '../../../../core/payments/payoutBalances.servi
 import { FoodEarningAddon } from '../../admin/models/earningAddon.model.js';
 import { FoodOrder } from '../../orders/models/order.model.js';
 import { FoodZone } from '../../admin/models/zone.model.js';
+import { getGroceryRiderEarningsInRange } from '../../../quickCommerce/adapters/riderLoad.js';
 import { uploadDeliveryImage } from '../../../../services/upload.service.js';
 import { ValidationError } from '../../../../core/auth/errors.js';
 import { getDeliveryCashLimitSettings } from '../../admin/services/admin.service.js';
@@ -528,7 +529,7 @@ export const getDeliveryPartnerEarnings = async (deliveryPartnerId, query = {}) 
         match['deliveryState.deliveredAt'] = { $gte: range.start, $lte: range.end };
     }
 
-    const [totalOrders, agg] = await Promise.all([
+    const [foodOrders, agg, grocery] = await Promise.all([
         FoodOrder.countDocuments(match),
         FoodOrder.aggregate([
             { $match: match },
@@ -538,10 +539,13 @@ export const getDeliveryPartnerEarnings = async (deliveryPartnerId, query = {}) 
                     totalEarnings: { $sum: { $ifNull: ['$riderEarning', 0] } }
                 }
             }
-        ])
+        ]),
+        // Grocery trips by the same rider in the same period (zero when there are none).
+        getGroceryRiderEarningsInRange(partnerId, range)
     ]);
 
-    const totalEarnings = Number(agg?.[0]?.totalEarnings) || 0;
+    const totalOrders = foodOrders + grocery.jobs;
+    const totalEarnings = Math.round(((Number(agg?.[0]?.totalEarnings) || 0) + grocery.earned) * 100) / 100;
 
     // Frontend only strongly relies on totalEarnings + totalOrders.
     const summary = {

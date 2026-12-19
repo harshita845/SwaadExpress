@@ -32,6 +32,11 @@ export const DELIVERY_SOCKET_EVENTS = [
   "order_claimed",
   "admin_notification",
   "admin_force_status",
+  // Grocery jobs (same riders as food): new offer, a change to an accepted job, a job taken away.
+  "grocery_offer",
+  "grocery_job_update",
+  "grocery_job_cancelled",
+  "grocery_offer_closed",
 ];
 // Connection-level events, forwarded too: connect, disconnect, connect_error, reconnect, reconnect_attempt.
 export const DELIVERY_CONNECTION_EVENTS = ["connect", "disconnect", "connect_error", "reconnect", "reconnect_attempt"];

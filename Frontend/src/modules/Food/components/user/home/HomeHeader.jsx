@@ -14,6 +14,8 @@ import quickIcon from "@food/assets/category-icons/quick.png";
 import taxiIcon from "@food/assets/category-icons/taxi.png";
 import hotelIcon from "@food/assets/category-icons/hotel.png";
 import useNotificationInbox from "@food/hooks/useNotificationInbox";
+import ServiceSwitch from "../../../../Grocery/user/ServiceSwitch";
+import { useGrocerySettings } from "../../../../Grocery/user/api";
 
 const ICON_MAP = {
   CheckCircle2,
@@ -37,6 +39,7 @@ export default function HomeHeader({
   handleVoiceSearchClick,
   pushSearchDown = false
 }) {
+  const groceryOn = Boolean(useGrocerySettings()?.isEnabled);
   const [notifications, setNotifications] = useState(() => {
     const saved = localStorage.getItem('food_user_notifications');
     return saved ? JSON.parse(saved) : [];
@@ -233,11 +236,12 @@ export default function HomeHeader({
           </div>
         </div>
 
+        <ServiceSwitch side="food" />
         </div>
       </div>
 
       {/* Sticky Search Bar and Veg Toggle */}
-      <div id="home-header-search-row" className={`relative sticky z-[60] px-1 pb-2 transition-all duration-300 pointer-events-none ${pushSearchDown ? 'mt-[252px] sm:mt-[258px]' : 'mt-2 sm:mt-3'} ${isCategoryStuck ? 'top-0 pt-2 bg-[#FAF8F3]/95 dark:bg-[#0a0a0a]/95 backdrop-blur-2xl' : 'top-2 pt-2 bg-transparent'}`}>
+      <div id="home-header-search-row" className={`relative sticky z-[60] px-1 pb-2 transition-all duration-300 pointer-events-none ${pushSearchDown ? (groceryOn ? 'mt-[200px] sm:mt-[206px]' : 'mt-[252px] sm:mt-[258px]') : 'mt-2 sm:mt-3'} ${isCategoryStuck ? 'top-0 pt-2 bg-[#FAF8F3]/95 dark:bg-[#0a0a0a]/95 backdrop-blur-2xl' : 'top-2 pt-2 bg-transparent'}`}>
         <div className="flex items-center gap-2.5 w-[96%] mx-auto pointer-events-auto">
           {/* Search Bar */}
           <div

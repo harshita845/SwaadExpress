@@ -1,0 +1,81 @@
+// Data hooks shared by the grocery screens (web: Grocery/shared/hooks.js).
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AppState } from "react-native";
+import { toast } from "../ui/Toast";
+
+/** Order changes heard on the live connection; screens showing orders reload on them. */
+const orderListeners = new Set();
+export const onOrderEvent = (fn) => {
+  orderListeners.add(fn);
+  return () => orderListeners.delete(fn);
+};
+export const emitOrderEvent = (data) => orderListeners.forEach((fn) => fn(data));
+
+/**
+ * Loads data and keeps it fresh. `load` runs again when `deps` change, every `every` ms while the
+ * app is in front, and on order events when `orders` is set. Answers that arrive out of order are dropped.
+ */
+export function useQuery(load, deps = [], { every = 0, orders = false } = {}) {
+  const [state, setState] = useState({ data: null, loading: true, error: "" });
+  const latest = useRef(0);
+  const loader = useRef(load);
+  useEffect(() => {
+    loader.current = load;
+  });
+
+  const run = useCallback(async (quiet = false) => {
+    const turn = ++latest.current;
+    if (!quiet) setState((s) => ({ ...s, loading: true, error: "" }));
+    try {
+      const data = await loader.current();
+      if (turn === latest.current) setState({ data, loading: false, error: "" });
+    } catch (err) {
+      // A failed background refresh keeps what is on screen.
+      if (turn === latest.current) {
+        setState((s) => (quiet && s.data ? { ...s, loading: false } : { ...s, loading: false, error: err.message || "Something went wrong" }));
+      }
+    }
+  }, []);
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the caller lists what the request depends on
+  useEffect(() => { run(); }, deps);
+  useEffect(() => () => { latest.current += 1; }, []);
+  useEffect(() => {
+    const refresh = () => {
+      if (AppState.currentState === "active") run(true);
+    };
+    const timer = every ? setInterval(refresh, every) : null;
+    const off = orders ? onOrderEvent(refresh) : null;
+    return () => {
+      if (timer) clearInterval(timer);
+      off?.();
+    };
+  }, [every, orders, run]);
+
+  const reload = useCallback(() => run(true), [run]);
+  const setData = useCallback((data) => setState({ data, loading: false, error: "" }), []);
+  return { ...state, reload, retry: () => run(false), setData };
+}
+
+/** Runs a save or a tap: one at a time, with a message for success and failure. */
+export function useAction() {
+  const [busy, setBusy] = useState("");
+  const running = useRef(false);
+  const run = async (work, { done, key = "busy" } = {}) => {
+    if (running.current) return undefined;
+    running.current = true;
+    setBusy(key);
+    try {
+      const result = await work();
+      if (done) toast.success(done);
+      return result ?? true;
+    } catch (err) {
+      toast.error(err?.message || "Something went wrong");
+      return false;
+    } finally {
+      running.current = false;
+      setBusy("");
+    }
+  };
+  return { busy, run };
+}

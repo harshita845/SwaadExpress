@@ -10,6 +10,7 @@ import { cancelNativeOrderAlert } from "../../modules/order-alert";
 import { toast } from "../components/ui/Toast";
 import { useAuth } from "../context/AuthContext";
 import { useDelivery } from "../context/DeliveryContext";
+import { groceryJobs } from "../components/grocery/store";
 
 const OFFER_WAIT_MS = 8000;
 
@@ -18,7 +19,48 @@ function isOrder(order, id) {
   return [order._id, order.id, order.orderMongoId, order.orderId, order.order_id].some((v) => v && String(v) === String(id));
 }
 
+// Grocery offers ring with the same card (kind grocery_offer / grocery_return); they live in the
+// grocery store, not in DeliveryContext.
+function GroceryAlertRoute({ action, orderId }) {
+  const { ready, isAuthenticated } = useAuth();
+  const done = useRef(false);
+  useEffect(() => {
+    if (!ready || done.current) return;
+    done.current = true;
+    (async () => {
+      if (isAuthenticated && (action === "accept" || action === "reject")) {
+        await groceryJobs.load();
+        const offer = groceryJobs.get().offers.find((job) => String(job.orderId) === String(orderId));
+        if (!offer) {
+          if (action === "accept") toast.error("This order is no longer available");
+          cancelNativeOrderAlert(String(orderId));
+        } else if (action === "accept") {
+          // Opens the job screen once accepted.
+          await groceryJobs.accept(offer).then(
+            () => toast.success("Order accepted"),
+            (err) => toast.error(err?.message || "This order is no longer available"),
+          );
+        } else {
+          await groceryJobs.pass(offer);
+        }
+      }
+      router.replace("/");
+    })();
+  }, [ready, isAuthenticated, action, orderId]);
+  return (
+    <View style={styles.fill}>
+      <ActivityIndicator size="large" color="#8C6914" />
+    </View>
+  );
+}
+
 export default function OrderAlertRoute() {
+  const params = useLocalSearchParams();
+  if (String(params.kind || "").startsWith("grocery_")) return <GroceryAlertRoute action={params.action} orderId={params.orderId} />;
+  return <FoodAlertRoute />;
+}
+
+function FoodAlertRoute() {
   const { action, orderId } = useLocalSearchParams();
   const { ready, isAuthenticated } = useAuth();
   const { incomingOrders, visibleOffer, selectIncomingOrder, acceptOffer, passOffer } = useDelivery();

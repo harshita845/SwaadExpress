@@ -2,10 +2,11 @@ import { useState, useEffect } from "react"
 import { Navigate, useLocation } from "react-router-dom"
 import { isModuleAuthenticated } from "@food/utils/auth"
 import { adminSidebarMenu } from "../../utils/adminSidebarMenu.js"
+import { groceryPathPermissions } from "@/modules/Grocery/admin/menu"
 
 // Flatten menu to map paths to required permissions
 const buildPathPermissions = () => {
-  const map = []; // { path: string, permissions: string[] }
+  const map = [...groceryPathPermissions]; // { path: string, permissions: string[] }
 
   adminSidebarMenu.forEach(item => {
     if (item.type === "link") {

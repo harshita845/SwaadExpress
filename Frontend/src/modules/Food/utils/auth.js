@@ -20,6 +20,7 @@ const MODULE_TOKEN_ROLES = {
   restaurant: new Set(["RESTAURANT"]),
   delivery: new Set(["DELIVERY_PARTNER"]),
   user: new Set(["USER"]),
+  seller: new Set(["SELLER", "SELLER_STAFF"]),
 };
 
 function tokenCanAccessModule(token, module) {

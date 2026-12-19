@@ -4,6 +4,7 @@ import {
   FoodDeliveryMultiOrderSettings,
 } from '../../admin/models/deliveryMultiOrderSettings.model.js';
 import { FoodOrder } from '../../orders/models/order.model.js';
+import { countActiveGroceryJobs } from '../../../quickCommerce/adapters/riderLoad.js';
 
 export const ACTIVE_DELIVERY_ORDER_STATUSES = [
   'confirmed',
@@ -38,11 +39,16 @@ export async function updateDeliveryMultiOrderSettings({ enabled, maxConcurrentO
 export async function getDeliveryPartnerOrderCapacity(deliveryPartnerId) {
   const settings = await getDeliveryMultiOrderSettings();
   const effectiveLimit = settings.enabled ? settings.maxConcurrentOrders : 1;
-  const activeOrderCount = await FoodOrder.countDocuments({
-    'dispatch.deliveryPartnerId': deliveryPartnerId,
-    'dispatch.status': 'accepted',
-    orderStatus: { $in: ACTIVE_DELIVERY_ORDER_STATUSES },
-  });
+  // Riders deliver both food and grocery, so both count towards one limit.
+  const [foodOrderCount, groceryJobCount] = await Promise.all([
+    FoodOrder.countDocuments({
+      'dispatch.deliveryPartnerId': deliveryPartnerId,
+      'dispatch.status': 'accepted',
+      orderStatus: { $in: ACTIVE_DELIVERY_ORDER_STATUSES },
+    }),
+    countActiveGroceryJobs(deliveryPartnerId),
+  ]);
+  const activeOrderCount = foodOrderCount + groceryJobCount;
   return {
     ...settings,
     effectiveLimit,

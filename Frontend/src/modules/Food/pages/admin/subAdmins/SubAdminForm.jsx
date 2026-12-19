@@ -3,6 +3,7 @@ import { ArrowLeft, Save, Eye, EyeOff } from "lucide-react";
 import { adminAPI } from "../../../../../services/api/index.js";
 import { toast } from "sonner";
 import { adminSidebarMenu } from "../../../utils/adminSidebarMenu.js";
+import { GROCERY_PERMISSIONS } from "@/modules/Grocery/admin/menu";
 
 export default function SubAdminForm({ subAdmin, onClose }) {
   const isEditing = !!subAdmin;
@@ -54,6 +55,8 @@ export default function SubAdminForm({ subAdmin, onClose }) {
         labels.push({ type: "item", label: item.label });
       }
     });
+    labels.push({ type: "section", label: "GROCERY" });
+    GROCERY_PERMISSIONS.forEach((label) => labels.push({ type: "item", label }));
     return labels;
   };
 

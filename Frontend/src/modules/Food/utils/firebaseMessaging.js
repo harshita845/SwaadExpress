@@ -1,5 +1,6 @@
 import { toast } from "sonner";
 import { userAPI, restaurantAPI, deliveryAPI, adminAPI } from "@food/api";
+import { sellerClient } from "@/services/api/axios.js";
 import apiClient from "@/services/api/axios.js";
 import { getModuleToken } from "@food/utils/auth";
 import { initializeApp, getApp, getApps } from "firebase/app";
@@ -38,6 +39,7 @@ function normalizeModuleFromPath(pathname = window.location.pathname) {
   // Admin routes can contain words such as "restaurant" and "delivery" in
   // their settings URLs, so admin must be resolved before those modules.
   if (pathname.includes("/admin")) return "admin";
+  if (pathname.startsWith("/seller")) return "seller";
   if (pathname.includes("/restaurant") && !pathname.includes("/restaurants")) return "restaurant";
   if (pathname.includes("/delivery")) return "delivery";
   return "user";
@@ -525,6 +527,9 @@ async function saveTokenByModule(moduleName, token, platform = "web") {
   if (moduleName === "admin") {
     await adminAPI.saveFcmToken(token, platform);
   }
+  if (moduleName === "seller") {
+    await sellerClient.post("/grocery/seller/push-token", { token, platform });
+  }
 }
 
 async function savePushDeviceByModule(moduleName, payload = {}) {
@@ -632,7 +637,7 @@ function showForegroundNotification(payload = {}, options = {}) {
   // Do not start the legacy generic FCM sound inside the restaurant panel.
   // The restaurant order popup/socket owns its ringtone lifecycle; otherwise a
   // delayed foreground push can start the old tone after Accept/Reject.
-  if (moduleName !== "restaurant") {
+  if (moduleName !== "restaurant" && moduleName !== "seller") {
     playPushSound(payload);
   }
 
@@ -826,10 +831,11 @@ function attachServiceWorkerMessageListener() {
 function getPushAudience(payload = {}) {
   const data = isRecord(payload?.data) ? payload.data : {};
   const explicit = String(data.audience || "").trim().toLowerCase();
-  if (["user", "restaurant", "delivery", "admin"].includes(explicit)) return explicit;
+  if (["user", "restaurant", "delivery", "admin", "seller"].includes(explicit)) return explicit;
   const link = String(data.link || data.targetUrl || data.click_action || payload?.fcmOptions?.link || "");
   const path = link.replace(/^https?:\/\/[^/]+/i, "").replace(/^#/, "");
   if (/^\/(food\/)?admin(\/|$)/i.test(path)) return "admin";
+  if (/^\/seller(\/|$)/i.test(path)) return "seller";
   if (/^\/(food\/)?restaurant(\/|$)/i.test(path)) return "restaurant";
   if (/^\/(food\/)?delivery(\/|$)/i.test(path)) return "delivery";
   if (/^\/(food\/)?user(\/|$)/i.test(path)) return "user";

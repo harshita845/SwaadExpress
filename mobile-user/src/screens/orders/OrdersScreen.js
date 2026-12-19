@@ -17,6 +17,7 @@ import { withProtected } from "../../navigation/Protected";
 import { store } from "../../storage";
 import { useTheme } from "../../theme/ThemeContext";
 import { shadow } from "../../theme/tokens";
+import ServiceSwitch from "../../components/grocery/ServiceSwitch";
 
 const FETCH_LIMIT = 100;
 const POLL_MS = 60000;
@@ -317,6 +318,7 @@ Order again from this restaurant in the ${companyName} app.`;
         <ArrowLeft size={24} color={isDark ? "#d1d5dc" : "#364153"} />
       </Pressable>
       <Text style={[styles.title, { color: isDark ? "#f3f4f6" : "#1e2939" }]}>Your Orders</Text>
+      <ServiceSwitch side="food" labels="icons" foodPath="/orders" groceryPath="/grocery/orders" style={{ marginLeft: "auto" }} />
     </View>
   );
 

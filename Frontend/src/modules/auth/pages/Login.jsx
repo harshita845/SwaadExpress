@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef } from "react"
 import { motion, AnimatePresence } from "framer-motion"
-import { Link, useNavigate } from "react-router-dom"
+import { Link, useLocation, useNavigate } from "react-router-dom"
 import {
   Smartphone,
   ArrowRight,
@@ -73,6 +73,9 @@ export default function UnifiedOTPFastLogin() {
   const [tempAuth, setTempAuth] = useState(null)
   const [pendingVerify, setPendingVerify] = useState(null)
   const navigate = useNavigate()
+  // Grocery sends people here from its cart and takes them back afterwards.
+  const from = useLocation().state?.from
+  const homePath = String(from || "").startsWith("/grocery") ? from : "/food/user"
   const submitting = useRef(false)
   const normalizedPhone = () => {
     const digits = String(phoneNumber).replace(/\D/g, "").slice(-15)
@@ -199,7 +202,7 @@ export default function UnifiedOTPFastLogin() {
 
       setAuthData("user", accessToken, user, refreshToken)
       toast.success("Welcome back!")
-      navigate("/food/user", { replace: true })
+      navigate(homePath, { replace: true })
     } catch (err) {
       const status = err?.response?.status
       let msg = err?.response?.data?.message || err?.response?.data?.error || err?.message || "Invalid OTP. Please try again."
@@ -254,7 +257,7 @@ export default function UnifiedOTPFastLogin() {
         setPendingVerify(null)
         toast.success(`Welcome, ${newName.trim()}!`)
         setShowNameModal(false)
-        navigate("/food/user", { replace: true })
+        navigate(homePath, { replace: true })
         return
       }
 
@@ -264,7 +267,7 @@ export default function UnifiedOTPFastLogin() {
 
       toast.success(`Welcome, ${newName.trim()}!`)
       setShowNameModal(false)
-      navigate("/food/user", { replace: true })
+      navigate(homePath, { replace: true })
     } catch (err) {
       toast.error("Failed to update name. You can skip this for now or try again.")
       console.error(err)

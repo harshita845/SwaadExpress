@@ -1,3 +1,4 @@
+import { getActiveGroceryJobCounts } from '../../../quickCommerce/adapters/riderLoad.js';
 import mongoose from 'mongoose';
 import { buildDeliveryAlertFields } from '../../../../core/notifications/orderAlert.service.js';
 import { FoodOrder, FoodSettings } from '../models/order.model.js';
@@ -44,19 +45,26 @@ function isPointInPolygon(lat, lng, polygon) {
   return inside;
 }
 
-async function getCapacityFullDeliveryPartnerIds() {
+export async function getCapacityFullDeliveryPartnerIds() {
   const settings = await getDeliveryMultiOrderSettings();
   const effectiveLimit = settings.enabled ? settings.maxConcurrentOrders : 1;
-  const activeCounts = await FoodOrder.aggregate([
+  const [activeCounts, groceryCounts] = await Promise.all([
+    FoodOrder.aggregate([
     { $match: {
     'dispatch.status': 'accepted',
     'dispatch.deliveryPartnerId': { $ne: null },
       orderStatus: { $in: ACTIVE_DELIVERY_ORDER_STATUSES },
     } },
     { $group: { _id: '$dispatch.deliveryPartnerId', count: { $sum: 1 } } },
-    { $match: { count: { $gte: effectiveLimit } } },
+    ]),
+    getActiveGroceryJobCounts(),
   ]);
-  return new Set(activeCounts.map((row) => String(row._id)));
+  // Food and grocery orders share one limit per rider.
+  const counts = new Map(groceryCounts);
+  for (const { _id, count } of activeCounts) {
+    counts.set(String(_id), (counts.get(String(_id)) || 0) + count);
+  }
+  return new Set([...counts].filter(([, count]) => count >= effectiveLimit).map(([id]) => id));
 }
 
 function upsertPartnerOffer(order, entry) {

@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react"
-import { Outlet, useLocation } from "react-router-dom"
+import { Outlet, useLocation, useNavigate } from "react-router-dom"
 import AdminSidebar from "./AdminSidebar"
 import AdminNavbar from "./AdminNavbar"
 import { API_BASE_URL } from "@food/api/config"
@@ -8,6 +8,8 @@ import { resolveSocketOrigin } from "@food/utils/socketOrigin"
 import { getModuleToken } from "@food/utils/auth"
 import io from "socket.io-client"
 import { toast } from "sonner"
+import { GROCERY_ADMIN, GROCERY_EVENT, mayUseGrocery, savedAdmin } from "@/modules/Grocery/admin/menu"
+import groceryOrderSound from "@food/assets/audio/order_alert.mp3"
 const debugLog = (...args) => {}
 const debugWarn = (...args) => {}
 const debugError = (...args) => {}
@@ -17,6 +19,7 @@ export default function AdminLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   // Smaller admin type: turns on the "admin-compact" text scale (see shared/styles/global.css)
   useEffect(() => {
     document.documentElement.classList.add("admin-compact")
@@ -58,7 +61,7 @@ export default function AdminLayout() {
 
     // New orders: the Orders page rings and shows its own toast; elsewhere show one here.
     socket.on("admin_new_order", (payload = {}) => {
-      if (!/\/orders/.test(window.location.pathname)) {
+      if (!/\/food\/orders/.test(window.location.pathname)) {
         toast.info("New order received", {
           description: payload?.restaurantName
             ? `${payload.restaurantName} • ${payload.orderId || ""}`
@@ -68,6 +71,21 @@ export default function AdminLayout() {
       }
       window.dispatchEvent(new Event("sidebar_badges_update"));
       window.dispatchEvent(new Event("adminNotificationsUpdated"));
+    });
+
+    // Grocery alerts: an application, a return, an order without a rider...
+    socket.on("grocery_admin_alert", (payload = {}) => {
+      if (!mayUseGrocery(savedAdmin())) return;
+      // A new grocery order sounds the same alert as a new food order (browsers allow it after a click).
+      if (payload.ring) new Audio(groceryOrderSound).play().catch(() => {});
+      toast.info(payload.title || "Grocery", {
+        description: payload.body,
+        duration: 8000,
+        ...(payload.orderId
+          ? { action: { label: "Open", onClick: () => navigate(`${GROCERY_ADMIN}/orders/${payload.orderId}`) } }
+          : {}),
+      });
+      window.dispatchEvent(new Event(GROCERY_EVENT));
     });
 
     socket.on("sidebar_badges_update", () => {

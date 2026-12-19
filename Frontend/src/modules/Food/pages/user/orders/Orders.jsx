@@ -1,3 +1,4 @@
+import ServiceSwitch from "../../../../Grocery/user/ServiceSwitch"
 import { useState, useEffect } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import { ArrowLeft, Search, MoreVertical, ChevronRight, Star, RotateCcw, AlertCircle, Loader2, Clock, X, Share2, MessageCircle, Send, Copy, Mail, MessagesSquare, Link2, Phone } from "lucide-react"
@@ -711,6 +712,7 @@ Order again from this restaurant in the ${companyName} app.`
             <ArrowLeft className="w-6 h-6 text-gray-700 dark:text-gray-300 cursor-pointer" />
           </Link>
           <h1 className="ml-4 text-xl font-semibold text-gray-800 dark:text-gray-100">Your Orders</h1>
+          <ServiceSwitch side="food" labels="wide" foodPath="/food/user/orders" groceryPath="/grocery/orders" className="ml-auto" />
         </div>
         <div className="flex items-center justify-center py-20">
           <Loader2 className="w-8 h-8 text-primary animate-spin" />
@@ -727,6 +729,7 @@ Order again from this restaurant in the ${companyName} app.`
             <ArrowLeft className="w-6 h-6 text-gray-700 dark:text-gray-300 cursor-pointer" />
           </Link>
           <h1 className="ml-4 text-xl font-semibold text-gray-800 dark:text-gray-100">Your Orders</h1>
+          <ServiceSwitch side="food" labels="wide" foodPath="/food/user/orders" groceryPath="/grocery/orders" className="ml-auto" />
         </div>
         <div className="px-4 py-8 text-center text-gray-600 dark:text-gray-400">
           <p>You haven't placed any orders yet</p>
@@ -746,6 +749,7 @@ Order again from this restaurant in the ${companyName} app.`
           <ArrowLeft className="w-6 h-6 text-gray-700 dark:text-gray-300 cursor-pointer" />
         </Link>
         <h1 className="ml-4 text-xl font-semibold text-gray-800 dark:text-gray-100">Your Orders</h1>
+        <ServiceSwitch side="food" labels="wide" foodPath="/food/user/orders" groceryPath="/grocery/orders" className="ml-auto" />
       </div>
 
       {/* Search Bar */}

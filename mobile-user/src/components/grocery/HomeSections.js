@@ -1,0 +1,309 @@
+// The blocks of grocery home, as the admin set them up (web: Grocery/user/sections.jsx).
+import * as Clipboard from "expo-clipboard";
+import { Check, Copy, Megaphone, TicketPercent, Timer } from "lucide-react-native";
+import { useEffect, useRef, useState } from "react";
+import { AppState, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import Animated, { FadeInDown, useReducedMotion } from "react-native-reanimated";
+import { groceryUser } from "../../api/grocery";
+import Text from "../ui/Text";
+import { toast } from "../ui/Toast";
+import BannerCard from "./BannerCard";
+import { formatDate, money, offerText } from "./format";
+import { useQuery } from "./hooks";
+import { bannerAction, openCategory, openList, openShop } from "./links";
+import { useStore } from "./store";
+import { Card, CategoryTile, GoldFill, INK, Picture, ProductGrid, ProductRow, Rating, SectionTitle, TileGrid, inkOn, usePalette, useTurns } from "./ui";
+
+/** Banners that slide by themselves; a finger on them stops the sliding. */
+function Banners({ section }) {
+  const p = usePalette();
+  const still = useReducedMotion();
+  const { width } = useWindowDimensions();
+  const { banners, autoplaySeconds } = section;
+  const hero = section.type === "hero";
+  const many = banners.length > 1;
+  const w = Math.round((width - 32) * (!many ? 1 : hero ? 0.94 : 0.78));
+  const strip = useRef(null);
+  const [at, setAt] = useState(0);
+  const [held, setHeld] = useState(false);
+
+  useEffect(() => {
+    if (!many || held || !autoplaySeconds || still) return undefined;
+    const timer = setInterval(() => {
+      if (AppState.currentState !== "active") return;
+      const next = (at + 1) % banners.length;
+      strip.current?.scrollTo({ x: next * (w + 12), animated: true });
+      setAt(next);
+    }, autoplaySeconds * 1000);
+    return () => clearInterval(timer);
+  }, [many, held, autoplaySeconds, still, at, banners.length, w]);
+
+  return (
+    <View>
+      <ScrollView
+        ref={strip}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        snapToInterval={w + 12}
+        decelerationRate="fast"
+        onScrollBeginDrag={() => setHeld(true)}
+        onScrollEndDrag={() => setHeld(false)}
+        onMomentumScrollEnd={(e) => setAt(Math.min(banners.length - 1, Math.max(0, Math.round(e.nativeEvent.contentOffset.x / (w + 12)))))}
+        style={{ marginHorizontal: -16 }}
+        contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}
+      >
+        {banners.map((banner, i) => {
+          const action = bannerAction(banner);
+          return (
+            <Pressable
+              key={banner._id || i}
+              disabled={!action}
+              onPress={action || undefined}
+              style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}
+              accessibilityRole={action ? "link" : undefined}
+              accessibilityLabel={[banner.title, banner.subtitle].filter(Boolean).join(", ") || "Banner"}
+            >
+              <BannerCard banner={banner} width={w} big={hero} />
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+      {many ? (
+        <View style={styles.dots} accessible accessibilityLabel={`Banner ${Math.min(at, banners.length - 1) + 1} of ${banners.length}`}>
+          {banners.map((b, i) => (
+            <View key={b._id || i} style={{ height: 6, borderRadius: 3, width: i === at ? 24 : 6, backgroundColor: i === at ? "#B8902A" : p.isDark ? "#3A3222" : "#D9CDAE" }} />
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function Notice({ messages, backgroundColor }) {
+  const p = usePalette();
+  const line = useTurns(messages, 4);
+  const color = backgroundColor ? inkOn(backgroundColor) : p.text;
+  return (
+    <View style={[styles.notice, !backgroundColor && { borderWidth: 1, borderColor: p.isDark ? "#3A3222" : "#E6D39B", backgroundColor: p.isDark ? "#1F1A10" : "#FBF3DA", paddingHorizontal: 16, paddingVertical: 12 }]}>
+      <Megaphone size={20} color={backgroundColor ? color : p.gold} />
+      <Animated.View key={line} entering={FadeInDown.duration(350)} style={{ flex: 1 }}>
+        <Text style={{ fontSize: 13, fontWeight: "700", color }}>{line}</Text>
+      </Animated.View>
+    </View>
+  );
+}
+
+const Row = ({ children }) => (
+  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}>
+    {children}
+  </ScrollView>
+);
+
+function Coupons({ coupons }) {
+  const p = usePalette();
+  const { coupon, setCoupon } = useStore();
+  const pick = (code) => {
+    setCoupon(code);
+    Clipboard.setStringAsync(code).catch(() => {});
+    toast.success(`${code} will be used in your cart`);
+  };
+  return (
+    <Row>
+      {coupons.map((c) => {
+        const worth = offerText(c);
+        const on = coupon === c.code;
+        const Mark = on ? Check : Copy;
+        return (
+          <Pressable key={c.code} onPress={() => pick(c.code)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`Use coupon ${c.code}, ${worth}`} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+            <Card style={[styles.coupon, on && { borderColor: "#B8902A" }]}>
+              <View style={styles.couponSide}>
+                <GoldFill />
+                <TicketPercent size={24} color={INK} />
+              </View>
+              <View style={{ flex: 1, padding: 12 }}>
+                <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: "800", color: p.text }}>
+                  {c.title || worth}
+                </Text>
+                <Text numberOfLines={2} style={{ fontSize: 11, color: p.soft }}>
+                  {[c.title && worth, c.minOrder > 0 && `on orders above ${money(c.minOrder)}`, c.firstOrderOnly && "first order only", `until ${formatDate(c.endsAt)}`].filter(Boolean).join(", ")}
+                </Text>
+                <View style={styles.code}>
+                  <Text style={{ fontSize: 12, fontWeight: "800", letterSpacing: 1, color: p.gold }}>{c.code}</Text>
+                  <Mark size={14} color={p.gold} />
+                </View>
+              </View>
+            </Card>
+          </Pressable>
+        );
+      })}
+    </Row>
+  );
+}
+
+function Countdown({ endsAt, onEnd }) {
+  const [left, setLeft] = useState(() => Math.max(0, new Date(endsAt) - Date.now()));
+  const ended = useRef(onEnd);
+  useEffect(() => {
+    ended.current = onEnd;
+  });
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const next = Math.max(0, new Date(endsAt) - Date.now());
+      setLeft(next);
+      if (!next) {
+        clearInterval(timer);
+        ended.current?.();
+      }
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [endsAt]);
+  const s = Math.floor(left / 1000);
+  const parts = [[Math.floor(s / 86400), "d"], [Math.floor(s / 3600) % 24, "h"], [Math.floor(s / 60) % 60, "m"], [s % 60, "s"]].filter(([n, unit]) => unit !== "d" || n > 0);
+  return (
+    <View style={styles.timer} accessible accessibilityRole="timer" accessibilityLabel={`Time left ${parts.map(([n, unit]) => `${n}${unit}`).join(" ")}`}>
+      <Timer size={16} color={INK} />
+      {parts.map(([n, unit]) => (
+        <View key={unit} style={styles.timerPart}>
+          <Text style={{ fontSize: 12, fontWeight: "800", color: "#F3D27A", fontVariant: ["tabular-nums"] }}>{`${String(n).padStart(2, "0")}${unit}`}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function Campaign({ campaign, onEnd }) {
+  const open = () => openList({ campaignId: campaign._id, title: campaign.name });
+  return (
+    <View style={styles.campaign}>
+      <GoldFill radius={24} />
+      {campaign.bannerImage ? (
+        <Pressable onPress={open} accessibilityRole="link" accessibilityLabel={campaign.name}>
+          <Picture src={campaign.bannerImage} fit="cover" style={{ width: "100%", aspectRatio: 16 / 6, borderRadius: 16 }} />
+        </Pressable>
+      ) : null}
+      <View style={styles.campaignHead}>
+        <View style={{ flexGrow: 1, flexShrink: 1, minWidth: 140 }}>
+          <Text style={{ fontSize: 18, fontWeight: "800", lineHeight: 23, color: INK }}>{campaign.name}</Text>
+          <Text style={{ fontSize: 12, fontWeight: "600", color: INK, opacity: 0.8 }}>{campaign.description || offerText(campaign)}</Text>
+        </View>
+        <Countdown endsAt={campaign.endsAt} onEnd={onEnd} />
+      </View>
+      <ProductRow products={campaign.products} />
+      <Pressable onPress={open} hitSlop={8} accessibilityRole="button">
+        <Text style={{ fontSize: 14, fontWeight: "800", color: INK, textDecorationLine: "underline" }}>See all</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+function Brands({ brands, grid }) {
+  const p = usePalette();
+  const { width: screen } = useWindowDimensions();
+  const width = grid ? Math.floor((Math.min(screen, 600) - 32 - 36) / 4) : 76;
+  const items = brands.map((b) => (
+    <Pressable key={b._id} onPress={() => openList({ brand: b.name })} accessibilityRole="button" accessibilityLabel={b.name} style={({ pressed }) => ({ width, alignItems: "center", gap: 6, transform: [{ scale: pressed ? 0.95 : 1 }] })}>
+      <View style={{ width, height: width, borderRadius: width / 2, borderWidth: 1, borderColor: p.border, backgroundColor: "#ffffff", overflow: "hidden", padding: b.image ? 14 : 0 }}>
+        <Picture src={b.image} style={{ flex: 1 }} />
+      </View>
+      <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: "600", color: p.text }}>
+        {b.name}
+      </Text>
+    </Pressable>
+  ));
+  return grid ? <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>{items}</View> : <Row>{items}</Row>;
+}
+
+function ShopCard({ shop }) {
+  const p = usePalette();
+  return (
+    <Pressable onPress={() => openShop(shop)} accessibilityRole="button" accessibilityLabel={shop.shopName} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
+      <Card style={{ width: 240, overflow: "hidden" }}>
+        <Picture src={shop.coverImage || shop.logo} fit="cover" style={{ height: 112, width: "100%" }} />
+        <View style={{ padding: 12 }}>
+          <View style={styles.between}>
+            <Text numberOfLines={1} style={{ flex: 1, fontSize: 14, fontWeight: "700", color: p.text }}>
+              {shop.shopName}
+            </Text>
+            <Rating value={shop.ratingAverage} />
+          </View>
+          <Text numberOfLines={1} style={{ marginTop: 2, fontSize: 12, color: p.soft }}>
+            {[shop.locality || shop.city, shop.distanceKm !== null && shop.distanceKm !== undefined && `${shop.distanceKm} km`].filter(Boolean).join(" · ")}
+          </Text>
+        </View>
+      </Card>
+    </Pressable>
+  );
+}
+
+function Frame({ section: { type, title, subtitle, backgroundColor, more }, children }) {
+  const colour = backgroundColor || (type === "offer" ? "#F6EDCF" : "");
+  return (
+    <Animated.View entering={FadeInDown.duration(400)} style={colour ? { backgroundColor: colour, borderRadius: 24, padding: 16, overflow: "hidden" } : null}>
+      {title ? <SectionTitle title={title} subtitle={subtitle} on={colour} onSeeAll={more ? () => openList(more) : undefined} /> : null}
+      {children}
+    </Animated.View>
+  );
+}
+
+function Again({ section }) {
+  const { place, signedIn } = useStore();
+  const { data } = useQuery(async () => (signedIn ? groceryUser.get("/again", place || {}) : []), [signedIn, place]);
+  if (!data?.length) return null;
+  return <Frame section={section}>{section.layout === "grid" ? <ProductGrid products={data} /> : <ProductRow products={data} />}</Frame>;
+}
+
+const BODY = {
+  hero: (s) => <Banners section={s} />,
+  banners: (s) => <Banners section={s} />,
+  notice: (s) => <Notice messages={s.messages} backgroundColor={s.backgroundColor} />,
+  coupons: (s) => <Coupons coupons={s.coupons} />,
+  campaign: (s, reload) => (
+    <View style={{ gap: 16 }}>
+      {s.campaigns.map((c) => (
+        <Campaign key={c._id} campaign={c} onEnd={reload} />
+      ))}
+    </View>
+  ),
+  brands: (s) => <Brands brands={s.brands} grid={s.layout === "grid"} />,
+  sellers: (s) => (
+    <Row>
+      {s.sellers.map((x) => (
+        <ShopCard key={x._id} shop={x} />
+      ))}
+    </Row>
+  ),
+  categories: (s) =>
+    s.layout === "grid" ? (
+      <TileGrid categories={s.categories} columns={s.columns} inset={s.backgroundColor ? 32 : 0} onPick={openCategory} />
+    ) : (
+      <Row>
+        {s.categories.map((c) => (
+          <CategoryTile key={c._id} category={c} width={80} onPress={() => openCategory(c)} />
+        ))}
+      </Row>
+    ),
+};
+const productsBody = (s) => (
+  <>
+    {s.image ? <Picture src={s.image} fit="cover" style={{ marginBottom: 12, width: "100%", aspectRatio: 16 / 6, borderRadius: 16 }} /> : null}
+    {s.products?.length > 0 ? s.layout === "grid" ? <ProductGrid products={s.products} inset={s.backgroundColor || s.type === "offer" ? 32 : 0} /> : <ProductRow products={s.products} /> : null}
+  </>
+);
+
+export default function Section({ section, reload }) {
+  if (section.type === "again") return <Again section={section} />;
+  return <Frame section={section}>{(BODY[section.type] || productsBody)(section, reload)}</Frame>;
+}
+
+const styles = StyleSheet.create({
+  dots: { marginTop: 12, flexDirection: "row", justifyContent: "center", gap: 8 },
+  notice: { flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 16 },
+  coupon: { width: 270, minHeight: 92, flexDirection: "row", overflow: "hidden" },
+  couponSide: { width: 56, alignItems: "center", justifyContent: "center" },
+  code: { marginTop: 6, flexDirection: "row", alignItems: "center", gap: 6 },
+  timer: { flexDirection: "row", alignItems: "center", gap: 4 },
+  timerPart: { borderRadius: 6, backgroundColor: INK, paddingHorizontal: 6, paddingVertical: 4 },
+  campaign: { borderRadius: 24, overflow: "hidden", padding: 16, gap: 12 },
+  campaignHead: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  between: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+});

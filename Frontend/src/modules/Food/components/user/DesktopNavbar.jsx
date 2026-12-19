@@ -14,6 +14,7 @@ import { getCachedSettings, loadBusinessSettings } from "@food/utils/businessSet
 import { getPublicLandingSettings } from "@food/api"
 import { useAppLocation } from "@food/hooks/useAppLocation"
 import { useAppLogo } from "@food/hooks/useAppLogo"
+import ServiceSwitch from "../../../Grocery/user/ServiceSwitch"
 const debugLog = (...args) => {}
 const debugWarn = (...args) => {}
 const debugError = (...args) => {}
@@ -68,6 +69,7 @@ export default function DesktopNavbar({ showLogo = true, variant = "fixed" }) {
     const isProfile = location.pathname.startsWith("/food/user/profile") || location.pathname.startsWith("/food/profile")
     const isOrders = location.pathname.startsWith("/food/user/orders") || location.pathname.startsWith("/food/orders")
     const isDelivery = !isDining && !isUnder250 && !isProfile && !isOrders && (location.pathname === "/food/user" || location.pathname === "/food" || (location.pathname.startsWith("/food/user") && !location.pathname.includes("/dining") && !location.pathname.includes("/under-250") && !location.pathname.includes("/profile")))
+    const isFoodHome = /^\/food(\/user)?\/?$/.test(location.pathname)
     const isBannerRoute =
         !isStatic && (
             location.pathname === "/food/user" ||
@@ -201,6 +203,8 @@ export default function DesktopNavbar({ showLogo = true, variant = "fixed" }) {
                             )}
                         </Link>
                     )}
+
+                    <ServiceSwitch side="food" labels="narrow" className={`flex-shrink-0 ${isFoodHome ? "max-lg:absolute max-lg:left-6 max-lg:top-full max-lg:mt-3" : "max-lg:hidden"}`} />
 
                     {/* Location Selector */}
                     <Button

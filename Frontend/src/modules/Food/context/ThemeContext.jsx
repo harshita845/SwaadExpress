@@ -8,7 +8,7 @@ export function ThemeProvider({ children }) {
     const isAdmin = path.includes('/admin');
     const isDelivery = path.includes('/delivery');
     const isRestaurant = path.includes('/restaurant') && !path.includes('/user/restaurants');
-    const isUserApp = !isAdmin && !isRestaurant && !isDelivery;
+    const isSeller = path.startsWith('/seller');
     
     let storageKey = "userAppTheme";
     let defaultTheme = "light";
@@ -22,6 +22,8 @@ export function ThemeProvider({ children }) {
     } else if (isDelivery) {
       storageKey = "deliveryAppTheme";
       defaultTheme = "light";
+    } else if (isSeller) {
+      storageKey = "sellerAppTheme";
     }
 
     return localStorage.getItem(storageKey) || defaultTheme;
@@ -37,6 +39,7 @@ export function ThemeProvider({ children }) {
     if (isAdmin) storageKey = "adminAppTheme";
     else if (isRestaurant) storageKey = "restaurantAppTheme";
     else if (isDelivery) storageKey = "deliveryAppTheme";
+    else if (path.startsWith('/seller')) storageKey = "sellerAppTheme";
 
     const root = document.documentElement;
     if (theme === "dark") {

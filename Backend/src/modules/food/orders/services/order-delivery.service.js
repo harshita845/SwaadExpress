@@ -5,6 +5,7 @@ import { FoodTransaction } from '../models/foodTransaction.model.js';
 import { FoodDeliveryPartner } from '../../delivery/models/deliveryPartner.model.js';
 import { FoodDeliveryCashDeposit } from '../../delivery/models/foodDeliveryCashDeposit.model.js';
 import { FoodDeliveryCashLimit } from '../../admin/models/deliveryCashLimit.model.js';
+import { getGroceryRiderMoney } from '../../../quickCommerce/adapters/riderLoad.js';
 import {
   ACTIVE_DELIVERY_ORDER_STATUSES,
   acquireDeliveryAcceptanceLock,
@@ -73,7 +74,7 @@ export async function getPartnerCashCapacity(deliveryPartnerId) {
     };
   }
 
-  const [cashAgg, depositsAgg] = await Promise.all([
+  const [cashAgg, depositsAgg, grocery] = await Promise.all([
     FoodOrder.aggregate([
       {
         $match: {
@@ -118,9 +119,10 @@ export async function getPartnerCashCapacity(deliveryPartnerId) {
         },
       },
     ]),
+    getGroceryRiderMoney(deliveryPartnerId),
   ]);
 
-  const grossCashCollected = Number(cashAgg?.[0]?.grossCashCollected || 0);
+  const grossCashCollected = Number(cashAgg?.[0]?.grossCashCollected || 0) + grocery.cashCollected;
   const depositedCash = Number(depositsAgg?.[0]?.depositedCash || 0);
   const cashInHand = Math.max(0, grossCashCollected - depositedCash);
   const availableCashLimit = Math.max(0, totalCashLimit - cashInHand);

@@ -4,6 +4,8 @@
 import { CheckCircle2, Clock3, Package, X } from "lucide-react-native";
 import { useMemo } from "react";
 import { Pressable, SectionList, StyleSheet, View } from "react-native";
+import { GroceryActiveCard, GroceryOfferCard } from "../../components/grocery/JobLists";
+import { jobKey, useGroceryJobs } from "../../components/grocery/store";
 import OrderInfo from "../../components/orders/OrderInfo";
 import { dvCard } from "../../components/pocket/common";
 import useShellActions from "../../components/shell/useShellActions";
@@ -12,7 +14,10 @@ import { useDelivery } from "../../context/DeliveryContext";
 import { getOrderAcceptId, getOrderMongoId } from "../../lib/delivery/orders";
 import { brand, dvColor, light, tw } from "../../theme/tokens";
 
-const orderKey = (order, index) => String(getOrderMongoId(order) || getOrderAcceptId(order) || index);
+// Grocery jobs ride in the same lists, wrapped as {grocery: job}.
+const orderKey = (order, index) =>
+  order?.grocery ? `grocery:${jobKey(order.grocery)}` : String(getOrderMongoId(order) || getOrderAcceptId(order) || index);
+const NONE = [];
 
 function OfferCard({ order, canAccept, onAccept, onPass }) {
   return (
@@ -79,25 +84,32 @@ function EmptyCard({ text }) {
 export default function OrdersScreen() {
   const { incomingOrders = [], acceptedOrders = [], orderCapacity = {} } = useDelivery();
   const { acceptOrder, passOrder, openOrder, markDelivered } = useShellActions();
+  const grocery = useGroceryJobs();
+  const groceryOffers = grocery.enabled ? grocery.offers : NONE;
+  const groceryActive = grocery.enabled ? grocery.active : NONE;
 
   const capacity = orderCapacity || {};
   const limit = Number(capacity.effectiveLimit || 1);
-  const activeCount = Number(capacity.activeOrderCount ?? acceptedOrders.length);
-  const canAccept = capacity.canAcceptMore !== false && activeCount < limit;
+  // Food and grocery share one limit. The cached server counts can trail a finished job, so with
+  // grocery on count the two live lists instead.
+  const activeCount = grocery.enabled
+    ? acceptedOrders.length + groceryActive.length
+    : Number(capacity.activeOrderCount ?? acceptedOrders.length);
+  const canAccept = (grocery.enabled || capacity.canAcceptMore !== false) && activeCount < limit;
 
   const sections = useMemo(
     () => [
-      { key: "offers", title: "New offers", icon: Clock3, iconColor: dvColor("text-orange-500", light), empty: "No new offers right now.", data: incomingOrders },
+      { key: "offers", title: "New offers", icon: Clock3, iconColor: dvColor("text-orange-500", light), empty: "No new offers right now.", data: [...groceryOffers.map((job) => ({ grocery: job })), ...incomingOrders] },
       {
         key: "accepted",
         title: "Accepted orders",
         icon: Package,
         iconColor: dvColor("text-green-600", light),
         empty: "No active deliveries.",
-        data: acceptedOrders,
+        data: [...groceryActive.map((job) => ({ grocery: job })), ...acceptedOrders],
       },
     ],
-    [acceptedOrders, incomingOrders],
+    [acceptedOrders, incomingOrders, groceryOffers, groceryActive],
   );
 
   // The context's accept rejects on failure (it already toasts); nothing more to do here.
@@ -137,7 +149,13 @@ export default function OrdersScreen() {
         renderSectionFooter={({ section }) => (section.data.length === 0 ? <EmptyCard text={section.empty} /> : null)}
         ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
         renderItem={({ item, section }) =>
-          section.key === "offers" ? (
+          item.grocery ? (
+            section.key === "offers" ? (
+              <GroceryOfferCard job={item.grocery} canAccept={canAccept} />
+            ) : (
+              <GroceryActiveCard job={item.grocery} />
+            )
+          ) : section.key === "offers" ? (
             <OfferCard order={item} canAccept={canAccept} onAccept={handleAccept} onPass={passOrder} />
           ) : (
             <AcceptedCard order={item} onOpen={openOrder} onMarkDelivered={markDelivered} />

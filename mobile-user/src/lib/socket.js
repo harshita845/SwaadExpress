@@ -14,6 +14,11 @@ export const SOCKET_EVENTS = [
   "admin_notification",
   "tracking-room-joined",
   "resync_complete",
+  // Grocery orders; only the grocery screens listen to these.
+  "grocery_order_update",
+  "grocery_wallet",
+  "grocery_ticket",
+  "grocery_tracking",
 ];
 
 let socket = null;

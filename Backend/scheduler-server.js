@@ -73,6 +73,14 @@ const startScheduler = async () => {
             logger.error(`Payment reconciliation startup error: ${err.message}`);
         }
 
+        // Grocery: rider search, shop deadlines, unpaid online orders and returns
+        try {
+            const { startGroceryJobs } = await import('./src/modules/quickCommerce/jobs/index.js');
+            startGroceryJobs();
+        } catch (err) {
+            logger.error(`Grocery jobs startup error: ${err.message}`);
+        }
+
         // Create a simple HTTP server for health checks
         const http = await import('http');
         const server = http.createServer((req, res) => {

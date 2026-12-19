@@ -1,6 +1,6 @@
 // Port of Frontend/src/modules/auth/pages/Login.jsx (phone -> OTP -> name for a new user).
 import { Image } from "expo-image";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import {
   ArrowRight,
   ChevronDown,
@@ -65,6 +65,9 @@ function LogoBadge() {
 }
 
 function LoginScreenContent() {
+  // Grocery sends people here from its cart and takes them back afterwards (same as the web login).
+  const { from } = useLocalSearchParams();
+  const homePath = String(from || "").startsWith("/grocery") ? String(from) : "/";
   const { requestOtp, verifyOtp, updateUser } = useAuth();
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
@@ -183,7 +186,7 @@ function LoginScreenContent() {
         return;
       }
       toast.success("Welcome back!");
-      goTo("/");
+      goTo(homePath);
     } catch (err) {
       const status = err?.status;
       let msg = err?.message || "Invalid OTP. Please try again.";
@@ -227,14 +230,14 @@ function LoginScreenContent() {
         setPendingVerify(null);
         toast.success(`Welcome, ${newName.trim()}!`);
         setShowNameModal(false);
-        goTo("/");
+        goTo(homePath);
         return;
       }
       await updateProfile({ name: newName.trim() });
       updateUser({ ...(tempAuth?.user || {}), name: newName.trim() });
       toast.success(`Welcome, ${newName.trim()}!`);
       setShowNameModal(false);
-      goTo("/");
+      goTo(homePath);
     } catch (err) {
       toast.error("Failed to update name. You can skip this for now or try again.");
       console.warn(err);
@@ -246,7 +249,7 @@ function LoginScreenContent() {
   const closeNameModal = () => {
     setShowNameModal(false);
     // The account is already signed in on this path, so leaving the prompt continues to Home.
-    if (tempAuth) goTo("/");
+    if (tempAuth) goTo(homePath);
   };
 
   // Development builds start the phone field at the backend's test number when one is set

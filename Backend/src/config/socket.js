@@ -6,6 +6,7 @@ import { logger } from '../utils/logger.js';
 import { haversineMeters, shouldBroadcastLocation } from '../utils/geo.js';
 import { verifyAccessToken } from '../core/auth/token.util.js';
 import { getFirebaseDB } from './firebase.js';
+import { joinSellerRoom } from '../modules/quickCommerce/realtime.js';
 
 let io = null;
 let redisEmitter = null;
@@ -117,6 +118,7 @@ const roomNames = {
     restaurant: (id) => `restaurant:${String(id)}`,
     user: (id) => `user:${String(id)}`,
     delivery: (id) => `delivery:${String(id)}`,
+    seller: (id) => `seller:${String(id)}`,
     tracking: (orderId) => `tracking:${String(orderId)}`
 };
 
@@ -208,6 +210,7 @@ export const initSocket = async (server) => {
             if (role === 'RESTAURANT') socket.join(roomNames.restaurant(userId));
             if (role === 'USER') socket.join(roomNames.user(userId));
             if (role === 'ADMIN') socket.join('admin'); // Admin panel broadcasts
+            joinSellerRoom(socket, roomNames.seller).catch((err) => logger.warn(`Seller room join failed: ${err.message}`));
             if (role === 'DELIVERY_PARTNER') {
                 socket.join(roomNames.delivery(userId));
                 socket.join('all_delivery'); // Global delivery broadcast room
@@ -221,7 +224,8 @@ export const initSocket = async (server) => {
 
         // Generic joinRoom (used by Admin bulk upload page)
         socket.on('joinRoom', (roomName) => {
-            if (typeof roomName === 'string' && roomName.trim()) {
+            // Seller rooms are joined on connect only, so nobody can listen to another shop's orders.
+            if (typeof roomName === 'string' && roomName.trim() && !roomName.trim().startsWith('seller:')) {
                 socket.join(roomName.trim());
                 logger.info(`Socket ${socket.id} (${role}:${userId}) joined room: ${roomName.trim()}`);
             }

@@ -1075,6 +1075,13 @@ export const useDeliveryNotifications = () => {
       }
     });
 
+    // Grocery messages go to the grocery jobs screen (modules/Grocery/delivery).
+    socketRef.current.onAny((event, payload) => {
+      if (String(event).startsWith('grocery_')) {
+        window.dispatchEvent(new CustomEvent('grocery:rider', { detail: { ...(payload || {}), event } }));
+      }
+    });
+
     socketRef.current.on('admin_notification', (payload) => {
       debugLog('Admin broadcast received via socket', payload);
       setAdminNotification(payload);

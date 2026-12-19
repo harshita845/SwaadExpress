@@ -145,6 +145,8 @@ const AdminLogin = lazy(() => import("@food/pages/admin/auth/AdminLogin"));
 const AdminSignup = lazy(() => import("@food/pages/admin/auth/AdminSignup"));
 const AdminForgotPassword = lazy(() => import("@food/pages/admin/auth/AdminForgotPassword"));
 
+const GroceryAdmin = lazy(() => import("@/modules/Grocery/admin/AdminRoutes"));
+
 export default function AdminRouter() {
   useEffect(() => {
     const manifestLink = document.querySelector('link[rel="manifest"]');
@@ -350,8 +352,8 @@ export default function AdminRouter() {
           {/* TAXI ADMIN - Placeholder for future implementation */}
           <Route path="taxi/*" element={<div className="p-8 text-center text-gray-500 bg-white min-h-[50vh] flex items-center justify-center border rounded-xl m-4">Taxi Administration - Coming Soon</div>} />
 
-          {/* QUICK COMMERCE ADMIN - Placeholder for future implementation */}
-          <Route path="quick-commerce/*" element={<div className="p-8 text-center text-gray-500 bg-white min-h-[50vh] flex items-center justify-center border rounded-xl m-4">Quick Commerce Administration - Coming Soon</div>} />
+          {/* GROCERY ADMIN - menu and pages live in modules/Grocery/admin */}
+          <Route path="quick-commerce/*" element={<GroceryAdmin />} />
         </Route>
 
         {/* Redirect unknown admin routes to food admin */}

@@ -16,7 +16,8 @@ function App() {
         path.includes('/support') ||
         path.includes('/restaurant') ||
         path.includes('/delivery') ||
-        path.includes('/admin')
+        path.includes('/admin') ||
+        path.startsWith('/seller')
       ) {
         return false
       }

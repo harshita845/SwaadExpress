@@ -8,7 +8,7 @@ import android.os.Bundle
 /** One ringing alert, built from the FCM data map the backend sends (orderAlert.service.js). */
 data class OrderAlert(
   val orderId: String,
-  val kind: String, // "restaurant_order" | "delivery_offer"
+  val kind: String, // "restaurant_order" | "delivery_offer" | "grocery_offer" | "grocery_return"
   val amount: String,
   val displayOrderId: String,
   val itemCount: String,
@@ -25,8 +25,15 @@ data class OrderAlert(
   val receivedAt: Long,
 ) {
   val deadline: Long get() = receivedAt + ringSeconds * 1000L
-  val isDelivery: Boolean get() = kind == "delivery_offer"
-  val header: String get() = if (isDelivery) "NEW FOOD DELIVERY" else "NEW FOOD ORDER"
+  val isGrocery: Boolean get() = kind == "grocery_offer" || kind == "grocery_return"
+  // Grocery offers are rider offers too: same card, Reject / Accept, own header.
+  val isDelivery: Boolean get() = kind == "delivery_offer" || isGrocery
+  val header: String get() = when (kind) {
+    "grocery_offer" -> "NEW GROCERY DELIVERY"
+    "grocery_return" -> "GROCERY RETURN PICKUP"
+    "delivery_offer" -> "NEW FOOD DELIVERY"
+    else -> "NEW FOOD ORDER"
+  }
 
   fun secondsLeft(now: Long = System.currentTimeMillis()): Int =
     ((deadline - now + 999) / 1000).toInt().coerceAtLeast(0)
@@ -55,7 +62,7 @@ data class OrderAlert(
       val orderId = (data["orderMongoId"] ?: data["orderId"]).orEmpty().trim()
       if (orderId.isEmpty()) return null
       val kind = data["alertKind"].orEmpty().ifEmpty { "restaurant_order" }
-      val defaultSeconds = if (kind == "delivery_offer") 60 else 180
+      val defaultSeconds = if (kind == "delivery_offer" || kind.startsWith("grocery_")) 60 else 180
       return OrderAlert(
         orderId = orderId,
         kind = kind,

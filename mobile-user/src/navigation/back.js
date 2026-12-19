@@ -31,7 +31,7 @@ export function resolveBackPath(pathname, params = {}) {
   if (/^\/dining\/[^/]+\/[^/]+$/.test(p)) return explicit || "/dining";
   if (/^\/dining\/[^/]+$/.test(p)) return "/dining";
   if (/^\/orders\/[^/]+(\/invoice|\/details)?$/.test(p)) return "/orders";
-  if (p === "/address-selector") return "/";
+  if (p === "/address-selector") return explicit || "/"; // grocery passes backTo
   if (/^\/collections\/[^/]+$/.test(p)) return "/collections";
   if (p === "/categories") return "/";
   if (/^\/category\/[^/]+$/.test(p)) return "/categories";
