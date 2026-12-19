@@ -200,7 +200,9 @@ export const SectionTitle = ({ title, subtitle, to, on }) => (
 export function CategoryTile({ category, to }) {
   return (
     <Link to={to} className="group flex min-w-0 flex-col items-center gap-1.5 text-center">
-      <Picture src={category.image || category.icon} alt="" className={cn(CARD, "aspect-square w-full p-2 transition duration-300 group-hover:-translate-y-0.5 group-hover:border-[#D4AF37] group-hover:shadow-md group-active:scale-95")} />
+      <span className={cn(CARD, "block aspect-square w-full overflow-hidden rounded-full p-[16%] transition duration-300 group-hover:-translate-y-0.5 group-hover:border-[#D4AF37] group-hover:shadow-md group-active:scale-95 dark:bg-white")}>
+        <Picture src={category.image || category.icon} alt="" className="h-full w-full" />
+      </span>
       <span className="line-clamp-2 text-[11px] font-semibold leading-tight text-gray-800 dark:text-gray-200 sm:text-xs">{category.name}</span>
     </Link>
   )

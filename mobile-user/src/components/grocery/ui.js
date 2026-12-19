@@ -459,7 +459,9 @@ export function CategoryTile({ category, onPress, width }) {
   const p = usePalette();
   return (
     <Pressable onPress={onPress} style={({ pressed }) => ({ width, alignItems: "center", gap: 6, transform: [{ scale: pressed ? 0.94 : 1 }] })} accessibilityRole="button" accessibilityLabel={category.name}>
-      <Picture src={category.image || category.icon} style={{ width, height: width, borderRadius: 16, borderWidth: 1, borderColor: p.border, backgroundColor: p.card, padding: 8 }} />
+      <View style={{ width, height: width, borderRadius: width / 2, borderWidth: 1, borderColor: p.border, backgroundColor: "#ffffff", overflow: "hidden", padding: Math.round(width * 0.16) }}>
+        <Picture src={category.image || category.icon} style={{ flex: 1 }} />
+      </View>
       <Text numberOfLines={2} style={{ fontSize: 11, fontWeight: "600", lineHeight: 14, textAlign: "center", color: p.isDark ? "#e5e7eb" : "#1e2939" }}>
         {category.name}
       </Text>
