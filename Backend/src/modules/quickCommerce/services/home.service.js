@@ -27,7 +27,7 @@ async function starterSections() {
                 backgroundColor: CARD_COLOURS[i], linkType: 'category', linkValue: String(c._id),
             })),
         }] : []),
-        { type: 'categories', title: 'Shop by category', layout: 'grid' }, // none chosen = all
+        { type: 'categories', title: 'Shop by category', layout: 'row' }, // none chosen = all
         { type: 'campaign' },
         { type: 'coupons', title: 'Offers for you' },
         { type: 'again', title: 'Buy again' },

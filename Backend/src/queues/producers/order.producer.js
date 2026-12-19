@@ -1,43 +1,44 @@
+import { randomUUID } from 'node:crypto';
 import { getOrderQueue } from '../index.js';
 import { logger } from '../../utils/logger.js';
 
 /** @type {Map<string, NodeJS.Timeout>} */
 const pendingFallbackTimers = new Map();
 
-/**
- * Build a stable job id for dispatch timeout checks so only one pending job exists per order.
- * @param {string} orderMongoId
- */
-export function dispatchTimeoutJobId(orderMongoId) {
-    return `dispatch-timeout-${String(orderMongoId)}`;
-}
+/** Every dispatch timeout job of one order starts with this key. */
+const dispatchTimeoutKey = (orderMongoId) => `dispatch-timeout-${String(orderMongoId)}`;
 
 /**
- * Cancel a pending dispatch timeout job (BullMQ or setTimeout fallback).
+ * Each step needs its own job id. The next step is queued while the current job is still running,
+ * and BullMQ ignores an add() whose id already exists, so one id per order stops the rider search.
+ */
+const newDispatchTimeoutJobId = (orderMongoId) => `${dispatchTimeoutKey(orderMongoId)}-${randomUUID()}`;
+
+/**
+ * Cancel the pending dispatch timeout job of an order (BullMQ or setTimeout fallback).
+ * A job that is already running is left alone.
  * @param {string} orderMongoId
  */
-export async function cancelDispatchTimeoutJob(orderMongoId) {
-    const jobId = dispatchTimeoutJobId(orderMongoId);
-    const queue = getOrderQueue();
+export async function cancelDispatchTimeoutJob(orderMongoId, queue = getOrderQueue()) {
+    const key = dispatchTimeoutKey(orderMongoId);
 
-    const fallbackTimer = pendingFallbackTimers.get(jobId);
+    const fallbackTimer = pendingFallbackTimers.get(key);
     if (fallbackTimer) {
         clearTimeout(fallbackTimer);
-        pendingFallbackTimers.delete(jobId);
+        pendingFallbackTimers.delete(key);
     }
 
     if (!queue) return;
 
     try {
-        const existing = await queue.getJob(jobId);
-        if (!existing) return;
-        const state = await existing.getState();
-        if (['delayed', 'waiting', 'paused'].includes(state)) {
-            await existing.remove();
-            logger.info(`Removed pending dispatch timeout job ${jobId} (state=${state})`);
+        const pending = await queue.getJobs(['delayed', 'waiting', 'paused']);
+        for (const job of pending) {
+            if (!job?.id?.startsWith(key)) continue;
+            await job.remove();
+            logger.info(`Removed pending dispatch timeout job ${job.id}`);
         }
     } catch (err) {
-        logger.warn(`Could not cancel dispatch timeout job ${jobId}: ${err.message}`);
+        logger.warn(`Could not cancel dispatch timeout job ${key}: ${err.message}`);
     }
 }
 
@@ -47,18 +48,18 @@ export async function cancelDispatchTimeoutJob(orderMongoId) {
  * @param {object} data - Job payload (must include attempt)
  * @param {number} [delay=20000]
  */
-export async function scheduleDispatchTimeoutJob(orderMongoId, data, delay = 20000) {
-    const jobId = dispatchTimeoutJobId(orderMongoId);
-    const queue = getOrderQueue();
+export async function scheduleDispatchTimeoutJob(orderMongoId, data, delay = 20000, queue = getOrderQueue()) {
+    const jobId = newDispatchTimeoutJobId(orderMongoId);
+    const key = dispatchTimeoutKey(orderMongoId);
 
     if (!queue) {
         logger.warn('BullMQ order queue not available. Using setTimeout fallback for dispatch timeout.');
 
-        const existing = pendingFallbackTimers.get(jobId);
+        const existing = pendingFallbackTimers.get(key);
         if (existing) clearTimeout(existing);
 
         const timerId = setTimeout(async () => {
-            pendingFallbackTimers.delete(jobId);
+            pendingFallbackTimers.delete(key);
             try {
                 const { processOrderJob } = await import('../processors/order.processor.js');
                 await processOrderJob({ id: jobId, data });
@@ -67,11 +68,11 @@ export async function scheduleDispatchTimeoutJob(orderMongoId, data, delay = 200
             }
         }, delay);
 
-        pendingFallbackTimers.set(jobId, timerId);
+        pendingFallbackTimers.set(key, timerId);
         return { id: jobId };
     }
 
-    await cancelDispatchTimeoutJob(orderMongoId);
+    await cancelDispatchTimeoutJob(orderMongoId, queue);
 
     try {
         const job = await queue.add('process-order', data, { jobId, delay });

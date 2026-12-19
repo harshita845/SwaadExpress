@@ -211,7 +211,7 @@ const BODY = {
   brands: (s) => <Brands brands={s.brands} grid={s.layout === "grid"} />,
   sellers: (s) => <div className="-mx-4 flex snap-x scroll-pl-4 gap-3 overflow-x-auto px-4 pb-1 scrollbar-hide">{s.sellers.map((x) => <ShopCard key={x._id} shop={x} />)}</div>,
   categories: (s) => (
-    <div style={{ "--cols": s.columns }} className={cn("gap-3", s.layout === "grid" ? "grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] sm:grid-cols-6 lg:grid-cols-8" : "flex overflow-x-auto scrollbar-hide [&>*]:w-20 [&>*]:shrink-0 sm:[&>*]:w-28")}>
+    <div style={{ "--cols": s.columns }} className={cn("gap-3", s.layout === "grid" ? "grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] sm:grid-cols-6 lg:grid-cols-8" : "-mx-4 flex snap-x scroll-pl-4 overflow-x-auto px-4 pb-1 pt-0.5 scrollbar-hide [&>*]:w-20 [&>*]:shrink-0 [&>*]:snap-start sm:[&>*]:w-28")}>
       {s.categories.map((c) => <CategoryTile key={c._id} category={c} to={categoryLink(c)} />)}
     </div>
   ),

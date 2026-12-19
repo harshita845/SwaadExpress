@@ -35,6 +35,8 @@ export const processOrderJob = async (job) => {
             await processDispatchTimeout(orderMongoId, data.partnerId, data);
         } catch (err) {
             logger.error(`[BullMQ:order] DISPATCH_TIMEOUT_CHECK failed: ${err.message}`);
+            // Let the queue retry: this job is the only thing that moves the rider search on.
+            throw err;
         }
     }
 
