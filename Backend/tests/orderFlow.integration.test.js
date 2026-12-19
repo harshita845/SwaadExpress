@@ -34,7 +34,9 @@ const CUST = { lat: 22.7396, lng: 75.8577 };
 
 before(async () => {
     if (!replSet) return;
-    await mongoose.connect(replSet.getUri(), { dbName: 'order_flow_test' });
+    // Background order jobs open the configured database themselves, so it must be this one.
+    process.env.MONGODB_URI = replSet.getUri('order_flow_test');
+    await mongoose.connect(process.env.MONGODB_URI);
     assert.match(String(mongoose.connection.host), /127\.0\.0\.1|localhost/);
 
     orderService = await import('../src/modules/food/orders/services/order.service.js');
@@ -237,4 +239,25 @@ test('legacy order still carrying franchiseId is listed and counted like any oth
 
     const e = earnings.splitOrderEarnings(await FoodOrder.findById(legacyId).lean());
     assert.equal(e.adminEarning, 25 + 5 + 30 - 30); // full platform earning, no franchise cut
+});
+
+test('handover: a wrong customer code never completes the delivery, the right one does', opts, async () => {
+    const { _id } = await place(await price());
+    await FoodOrder.updateOne({ _id }, { $set: {
+        orderStatus: 'picked_up', 'dispatch.status': 'accepted', 'dispatch.deliveryPartnerId': ids.rider,
+    } });
+    const rider = String(ids.rider);
+    await orderService.confirmReachedDropDelivery(String(_id), rider);
+    const { deliveryOtp } = await FoodOrder.findById(_id).select('+deliveryOtp').lean();
+    assert.match(deliveryOtp, /^\d{4}$/);
+    const wrong = deliveryOtp === '0000' ? '1111' : '0000';
+
+    await assert.rejects(orderService.verifyDropOtpDelivery(String(_id), rider, wrong), /Invalid OTP/);
+    await assert.rejects(orderService.completeDelivery(String(_id), rider, { otp: wrong }), /Invalid handover OTP/);
+    assert.equal((await FoodOrder.findById(_id).lean()).orderStatus, 'picked_up');
+
+    await orderService.completeDelivery(String(_id), rider, { otp: deliveryOtp });
+    const done = await FoodOrder.findById(_id).lean();
+    assert.equal(done.orderStatus, 'delivered');
+    assert.equal(done.deliveryVerification.dropOtp.verified, true);
 });

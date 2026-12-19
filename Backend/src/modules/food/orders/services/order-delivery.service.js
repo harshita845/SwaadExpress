@@ -1206,19 +1206,13 @@ export async function completeDelivery(orderId, deliveryPartnerId, body = {}) {
   if (!order.deliveryVerification) order.deliveryVerification = {};
   if (!order.deliveryVerification.dropOtp) order.deliveryVerification.dropOtp = { required: false, verified: false };
 
-  if (
-    otp &&
-    !isOtpBypassed &&
-    order.deliveryVerification?.dropOtp?.required &&
-    !order.deliveryVerification?.dropOtp?.verified
-  ) {
-    const orderWithSecret = await FoodOrder.findById(order._id).select('+deliveryOtp');
-    if (isOtpMatch(orderWithSecret?.deliveryOtp, otp)) {
-      order.deliveryVerification.dropOtp.verified = true;
-      order.markModified('deliveryVerification.dropOtp.verified');
-    } else {
+  if (!isOtpBypassed && !order.deliveryVerification.dropOtp.verified) {
+    // dropOtp.required is false by default, so a code that was sent is always checked.
+    if (!isOtpMatch(order.deliveryOtp, otp)) {
       throw new ValidationError('Invalid handover OTP provided.');
     }
+    order.deliveryVerification.dropOtp.verified = true;
+    order.markModified('deliveryVerification.dropOtp.verified');
   } else if (isOtpBypassed) {
     order.deliveryVerification.dropOtp.verified = true;
     order.deliveryVerification.dropOtp.bypassed = true;
