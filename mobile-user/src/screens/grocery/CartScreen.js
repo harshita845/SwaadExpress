@@ -48,7 +48,7 @@ function Box({ title, icon: Icon, action, children, style }) {
         <View style={styles.boxHead}>
           <View style={styles.boxTitle}>
             {Icon ? <Icon size={18} color={p.gold} /> : null}
-            <Text style={{ fontSize: 14, fontWeight: "800", color: p.text }}>{title}</Text>
+            <Text style={{ fontSize: 16, fontWeight: "800", color: p.text }}>{title}</Text>
           </View>
           {action}
         </View>
@@ -62,7 +62,7 @@ function LinkButton({ title, onPress }) {
   const p = usePalette();
   return (
     <Pressable onPress={onPress} hitSlop={8} accessibilityRole="button">
-      <Text style={{ fontSize: 12, fontWeight: "700", color: p.gold }}>{title}</Text>
+      <Text style={{ fontSize: 14, fontWeight: "700", color: p.gold }}>{title}</Text>
     </Pressable>
   );
 }
@@ -77,19 +77,19 @@ function Row({ item, problem, first }) {
     <View style={[styles.row, !first && { borderTopWidth: 1, borderTopColor: p.divider }]}>
       <Picture src={item.image} style={{ width: 56, height: 56, borderRadius: 12, backgroundColor: "#ffffff" }} />
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text numberOfLines={2} style={{ fontSize: 14, fontWeight: "600", lineHeight: 19, color: p.text }}>
+        <Text numberOfLines={2} style={{ fontSize: 16, fontWeight: "600", lineHeight: 22, color: p.text }}>
           {item.name}
         </Text>
-        {item.variantName ? <Text style={{ fontSize: 12, color: p.soft }}>{item.variantName}</Text> : null}
+        {item.variantName ? <Text style={{ fontSize: 13, color: p.soft }}>{item.variantName}</Text> : null}
         {problem ? (
-          <Text style={{ marginTop: 2, fontSize: 12, fontWeight: "600", color: p.red }}>{problem.charAt(0).toUpperCase() + problem.slice(1)}</Text>
+          <Text style={{ marginTop: 2, fontSize: 13, fontWeight: "600", color: p.red }}>{problem.charAt(0).toUpperCase() + problem.slice(1)}</Text>
         ) : (
           <Price price={item.price} mrp={item.mrp} />
         )}
       </View>
       <View style={styles.rowEnd}>
         {problem && !item.maxQuantity ? <LinkButton title="Remove" onPress={() => set(0)} /> : <Stepper label={item.name} quantity={quantity} max={item.maxQuantity} onChange={set} />}
-        {!problem ? <Text style={{ fontSize: 14, fontWeight: "700", color: p.text }}>{money(item.lineTotal)}</Text> : null}
+        {!problem ? <Text style={{ fontSize: 16, fontWeight: "700", color: p.text }}>{money(item.lineTotal)}</Text> : null}
         {problem && item.maxQuantity > 0 && item.maxQuantity < quantity ? <LinkButton title={`Take ${item.maxQuantity}`} onPress={() => set(item.maxQuantity)} /> : null}
       </View>
     </View>
@@ -338,14 +338,14 @@ export default function GroceryCartScreen() {
               </Box>
             ) : null}
             {shops.map((shop) => (
-              <Box key={shop.sellerId} title={shop.shopName} icon={Store} action={<Text style={{ fontSize: 12, color: p.soft }}>{address ? `${shop.distanceKm} km` : ""}</Text>}>
+              <Box key={shop.sellerId} title={shop.shopName} icon={Store} action={<Text style={{ fontSize: 14, color: p.soft }}>{address ? `${shop.distanceKm} km` : ""}</Text>}>
                 {shop.items.map((i, n) => (
                   <Row key={i.variantId} item={i} first={n === 0} />
                 ))}
               </Box>
             ))}
             {shops.length > 1 ? (
-              <Text style={{ paddingHorizontal: 4, fontSize: 12, color: p.soft }}>
+              <Text style={{ paddingHorizontal: 4, fontSize: 14, color: p.soft }}>
                 Your items come from {shops.length} shops, so they arrive as {shops.length} deliveries.
               </Text>
             ) : null}
@@ -373,19 +373,19 @@ export default function GroceryCartScreen() {
                       style={[styles.tip, { borderColor: on ? "transparent" : p.border }]}
                     >
                       {on ? <GoldFill radius={999} /> : null}
-                      <Text style={{ fontSize: 14, fontWeight: "700", color: on ? INK : p.text }}>{money(t)}</Text>
+                      <Text style={{ fontSize: 15, fontWeight: "700", color: on ? INK : p.text }}>{money(t)}</Text>
                     </Pressable>
                   );
                 })}
               </View>
-              <Text style={{ marginTop: 8, fontSize: 12, color: p.soft }}>The whole tip goes to the rider.</Text>
+              <Text style={{ marginTop: 8, fontSize: 13, color: p.soft }}>The whole tip goes to the rider.</Text>
             </Box>
 
             <Box title="Deliver to" icon={MapPin} action={address ? <LinkButton title="Change" onPress={() => setSheet("address")} /> : null}>
               {address ? (
                 <View>
-                  <Text style={{ fontSize: 14, fontWeight: "700", color: p.text }}>{address.label}</Text>
-                  <Text style={{ fontSize: 12, color: p.soft }}>{addressText(address)}</Text>
+                  <Text style={{ fontSize: 16, fontWeight: "700", color: p.text }}>{address.label}</Text>
+                  <Text style={{ fontSize: 14, color: p.soft }}>{addressText(address)}</Text>
                 </View>
               ) : (
                 <GButton tone="quiet" icon={Plus} title="Add a delivery address" onPress={addAddress} />
@@ -396,8 +396,8 @@ export default function GroceryCartScreen() {
                 <View style={styles.between}>
                   <View style={styles.boxTitle}>
                     <Tag size={18} color={p.green} />
-                    <Text style={{ fontSize: 14, fontWeight: "700", color: p.text }}>{coupon.code}</Text>
-                    <Text style={{ fontSize: 14, fontWeight: "600", color: p.green }}>{money(coupon.discount)} off</Text>
+                    <Text style={{ fontSize: 16, fontWeight: "700", color: p.text }}>{coupon.code}</Text>
+                    <Text style={{ fontSize: 15, fontWeight: "600", color: p.green }}>{money(coupon.discount)} off</Text>
                   </View>
                   <Pressable onPress={() => setCouponCode("")} accessibilityRole="button" accessibilityLabel="Remove coupon" hitSlop={8}>
                     <X size={16} color="#99a1af" />
@@ -407,18 +407,18 @@ export default function GroceryCartScreen() {
                 <Pressable onPress={() => setSheet("coupon")} style={styles.between} accessibilityRole="button">
                   <View style={styles.boxTitle}>
                     <Tag size={18} color={p.gold} />
-                    <Text style={{ fontSize: 14, fontWeight: "700", color: p.text }}>Apply a coupon</Text>
+                    <Text style={{ fontSize: 16, fontWeight: "700", color: p.text }}>Apply a coupon</Text>
                   </View>
-                  <Text style={{ fontSize: 12, fontWeight: "700", color: p.gold }}>See all</Text>
+                  <Text style={{ fontSize: 14, fontWeight: "700", color: p.gold }}>See all</Text>
                 </Pressable>
               )}
             </Box>
             <Box title="Bill">
               <Bill totals={totals} />
-              {!address ? <Text style={{ marginTop: 8, fontSize: 12, color: p.soft }}>The delivery fee is added once you choose an address.</Text> : null}
+              {!address ? <Text style={{ marginTop: 8, fontSize: 13, color: p.soft }}>The delivery fee is added once you choose an address.</Text> : null}
               {totals.savings > 0 ? (
                 <View style={[styles.savings, { backgroundColor: "rgba(6,118,71,0.1)" }]}>
-                  <Text style={{ textAlign: "center", fontSize: 12, fontWeight: "700", color: p.green }}>You save {money(totals.savings)} on this order</Text>
+                  <Text style={{ textAlign: "center", fontSize: 14, fontWeight: "700", color: p.green }}>You save {money(totals.savings)} on this order</Text>
                 </View>
               ) : null}
             </Box>
@@ -433,8 +433,8 @@ export default function GroceryCartScreen() {
                   >
                     <Wallet size={20} color={p.gold} />
                     <View style={{ flex: 1 }}>
-                      <Text style={{ fontSize: 14, fontWeight: "700", color: p.text }}>Use my wallet</Text>
-                      <Text style={{ fontSize: 12, color: p.soft }}>{money(walletBalance)} available</Text>
+                      <Text style={{ fontSize: 16, fontWeight: "700", color: p.text }}>Use my wallet</Text>
+                      <Text style={{ fontSize: 14, color: p.soft }}>{money(walletBalance)} available</Text>
                     </View>
                     <View style={[styles.check, useWallet ? { borderColor: "#B8902A", backgroundColor: "#B8902A" } : { borderColor: p.isDark ? "#4a5565" : "#d1d5dc" }]}>
                       {useWallet ? <Check size={14} color="#ffffff" strokeWidth={4} /> : null}
@@ -481,7 +481,7 @@ const styles = StyleSheet.create({
   rowEnd: { alignItems: "flex-end", gap: 6 },
   addressRow: { flexDirection: "row", alignItems: "flex-start", gap: 12, padding: 16 },
   codeRow: { flexDirection: "row", gap: 8, marginBottom: 20 },
-  input: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 12, fontSize: 14 },
+  input: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 12, fontSize: 16 },
   coupon: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, padding: 16 },
   tips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   tip: { borderRadius: 999, borderWidth: 1, paddingHorizontal: 16, paddingVertical: 8, overflow: "hidden" },

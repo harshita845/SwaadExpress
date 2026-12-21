@@ -18,11 +18,11 @@ import { Button, CARD, Empty, GOLD_TEXT, INPUT, Loaded, Picture, Price, Sheet, S
 const TIPS = [10, 20, 30, 50]
 const Box = ({ title, icon: Icon, action, children, className }) => (
   <section className={cn(CARD, "p-4", className)}>
-    {title && <div className="mb-3 flex items-center justify-between gap-3"><h2 className="flex items-center gap-2 text-sm font-extrabold">{Icon && <Icon className={cn("h-[18px] w-[18px]", GOLD_TEXT)} />}{title}</h2>{action}</div>}
+    {title && <div className="mb-3 flex items-center justify-between gap-3"><h2 className="flex items-center gap-2 text-base font-extrabold">{Icon && <Icon className={cn("h-5 w-5", GOLD_TEXT)} />}{title}</h2>{action}</div>}
     {children}
   </section>
 )
-const LinkButton = (props) => <button type="button" {...props} className={cn("shrink-0 text-xs font-bold", GOLD_TEXT, props.className)} />
+const LinkButton = (props) => <button type="button" {...props} className={cn("shrink-0 text-sm font-bold", GOLD_TEXT, props.className)} />
 
 function Row({ item, problem }) {
   const { quantities, setQuantity } = useStore()
@@ -33,15 +33,15 @@ function Row({ item, problem }) {
     <li className="flex gap-3 py-3 first:pt-0 last:pb-0">
       <Picture src={item.image} alt="" className="h-14 w-14 shrink-0 rounded-xl bg-white" />
       <div className="min-w-0 flex-1">
-        <p className="line-clamp-2 text-sm font-semibold leading-snug">{item.name}</p>
-        {item.variantName && <p className={cn("text-xs", SOFT_TEXT)}>{item.variantName}</p>}
-        {problem ? <p className="mt-0.5 text-xs font-semibold text-red-600 first-letter:uppercase dark:text-red-400">{problem}</p> : <Price price={item.price} mrp={item.mrp} />}
+        <p className="line-clamp-2 text-base font-semibold leading-snug">{item.name}</p>
+        {item.variantName && <p className={cn("text-sm", SOFT_TEXT)}>{item.variantName}</p>}
+        {problem ? <p className="mt-0.5 text-sm font-semibold text-red-600 first-letter:uppercase dark:text-red-400">{problem}</p> : <Price price={item.price} mrp={item.mrp} />}
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1.5">
         {problem && !item.maxQuantity
           ? <LinkButton onClick={() => set(0)}>Remove</LinkButton>
           : <Stepper label={item.name} quantity={quantity} max={item.maxQuantity} onChange={set} />}
-        {!problem && <span className="text-sm font-bold">{money(item.lineTotal)}</span>}
+        {!problem && <span className="text-base font-bold">{money(item.lineTotal)}</span>}
         {problem && item.maxQuantity > 0 && item.maxQuantity < quantity && <LinkButton onClick={() => set(item.maxQuantity)}>Take {item.maxQuantity}</LinkButton>}
       </div>
     </li>
@@ -98,9 +98,9 @@ function CouponSheet({ onPick, onClose }) {
 }
 
 const Choice = ({ icon: Icon, title, note, on, disabled, onPick }) => (
-  <button type="button" role="radio" aria-checked={on} disabled={disabled} onClick={onPick} className={cn("flex w-full items-center gap-3 rounded-xl border p-3 text-left disabled:opacity-45", on ? "border-[#B8902A] bg-[#FBF7EB] dark:bg-[#8C6914]/20" : "border-[#ECE5D3] dark:border-[#2A2418]")}>
+  <button type="button" role="radio" aria-checked={on} disabled={disabled} onClick={onPick} className={cn("flex w-full items-center gap-3 rounded-xl border p-3.5 text-left disabled:opacity-45", on ? "border-[#B8902A] bg-[#FBF7EB] dark:bg-[#8C6914]/20" : "border-[#ECE5D3] dark:border-[#2A2418]")}>
     <Icon className={cn("h-5 w-5 shrink-0", GOLD_TEXT)} />
-    <span className="min-w-0 flex-1"><span className="block text-sm font-bold">{title}</span>{note && <span className={cn("block text-xs", SOFT_TEXT)}>{note}</span>}</span>
+    <span className="min-w-0 flex-1"><span className="block text-base font-bold">{title}</span>{note && <span className={cn("block text-sm", SOFT_TEXT)}>{note}</span>}</span>
     <span className={cn("h-4 w-4 shrink-0 rounded-full border-2", on ? "border-[5px] border-[#B8902A]" : "border-gray-300 dark:border-gray-600")} />
   </button>
 )
@@ -203,57 +203,57 @@ export default function Cart() {
                 </Box>
               )}
               {shops.map((shop) => (
-                <Box key={shop.sellerId} title={shop.shopName} icon={Store} action={<span className={cn("text-xs", SOFT_TEXT)}>{address ? `${shop.distanceKm} km` : ""}</span>}>
+                <Box key={shop.sellerId} title={shop.shopName} icon={Store} action={<span className={cn("text-sm", SOFT_TEXT)}>{address ? `${shop.distanceKm} km` : ""}</span>}>
                   <ul className="divide-y divide-[#F0EADB] dark:divide-[#2A2418]">{shop.items.map((i) => <Row key={i.variantId} item={i} />)}</ul>
                 </Box>
               ))}
-              {shops.length > 1 && <p className={cn("px-1 text-xs", SOFT_TEXT)}>Your items come from {shops.length} shops, so they arrive as {shops.length} deliveries.</p>}
+              {shops.length > 1 && <p className={cn("px-1 text-sm", SOFT_TEXT)}>Your items come from {shops.length} shops, so they arrive as {shops.length} deliveries.</p>}
               <Box title="Note for the rider"><input value={instructions} onChange={(e) => setInstructions(e.target.value)} maxLength={500} placeholder="For example: ring the bell, second floor" aria-label="Note for the rider" className={INPUT} /></Box>
               <Box title="Tip your rider">
                 <div className="flex flex-wrap gap-2">
-                  {TIPS.map((t) => <button key={t} type="button" aria-pressed={tip === t} onClick={() => setTip(tip === t ? 0 : t)} className={cn("rounded-full border px-4 py-2 text-sm font-bold", tip === t ? "border-transparent bg-gold-gradient text-[#17130B]" : "border-[#ECE5D3] dark:border-[#2A2418]")}>{money(t)}</button>)}
+                  {TIPS.map((t) => <button key={t} type="button" aria-pressed={tip === t} onClick={() => setTip(tip === t ? 0 : t)} className={cn("rounded-full border px-4 py-2 text-base font-bold", tip === t ? "border-transparent bg-gold-gradient text-[#17130B]" : "border-[#ECE5D3] dark:border-[#2A2418]")}>{money(t)}</button>)}
                 </div>
-                <p className={cn("mt-2 text-xs", SOFT_TEXT)}>The whole tip goes to the rider.</p>
+                <p className={cn("mt-2 text-sm", SOFT_TEXT)}>The whole tip goes to the rider.</p>
               </Box>
             </div>
 
             <div className="space-y-4 lg:sticky lg:top-24">
               <Box title="Deliver to" icon={MapPin} action={address && <LinkButton onClick={() => setSheet("address")}>Change</LinkButton>}>
                 {address
-                  ? <p className="text-sm"><span className="font-bold">{address.label}</span><span className={cn("block text-xs", SOFT_TEXT)}>{addressText(address)}</span></p>
+                  ? <p className="text-base"><span className="font-bold">{address.label}</span><span className={cn("block text-sm", SOFT_TEXT)}>{addressText(address)}</span></p>
                   : <Button as={Link} to="/grocery/address" state={{ backTo: "/grocery/cart" }} tone="quiet" className="w-full"><Plus className="h-4 w-4" />Add a delivery address</Button>}
               </Box>
               <Box>
                 {coupon ? (
-                  <div className="flex items-center justify-between gap-3"><p className="flex items-center gap-2 text-sm font-bold"><Tag className="h-[18px] w-[18px] text-[#067647] dark:text-[#48c479]" />{coupon.code}<span className="font-semibold text-[#067647] dark:text-[#48c479]">{money(coupon.discount)} off</span></p><button type="button" aria-label="Remove coupon" onClick={() => setCouponCode("")}><X className="h-4 w-4 text-gray-400" /></button></div>
-                ) : <button type="button" onClick={() => setSheet("coupon")} className="flex w-full items-center justify-between text-sm font-bold"><span className="flex items-center gap-2"><Tag className={cn("h-[18px] w-[18px]", GOLD_TEXT)} />Apply a coupon</span><span className={cn("text-xs", GOLD_TEXT)}>See all</span></button>}
+                  <div className="flex items-center justify-between gap-3"><p className="flex items-center gap-2 text-base font-bold"><Tag className="h-[18px] w-[18px] text-[#067647] dark:text-[#48c479]" />{coupon.code}<span className="font-semibold text-[#067647] dark:text-[#48c479]">{money(coupon.discount)} off</span></p><button type="button" aria-label="Remove coupon" onClick={() => setCouponCode("")}><X className="h-4 w-4 text-gray-400" /></button></div>
+                ) : <button type="button" onClick={() => setSheet("coupon")} className="flex w-full items-center justify-between text-base font-bold"><span className="flex items-center gap-2"><Tag className={cn("h-5 w-5", GOLD_TEXT)} />Apply a coupon</span><span className={cn("text-sm", GOLD_TEXT)}>See all</span></button>}
               </Box>
               <Box title="Bill">
                 <Bill totals={totals} />
-                {!address && <p className={cn("mt-2 text-xs", SOFT_TEXT)}>The delivery fee is added once you choose an address.</p>}
-                {totals.savings > 0 && <p className="mt-3 rounded-xl bg-[#067647]/10 px-3 py-2 text-center text-xs font-bold text-[#067647] dark:text-[#48c479]">You save {money(totals.savings)} on this order</p>}
+                {!address && <p className={cn("mt-2 text-sm", SOFT_TEXT)}>The delivery fee is added once you choose an address.</p>}
+                {totals.savings > 0 && <p className="mt-3 rounded-xl bg-[#067647]/10 px-3 py-2 text-center text-sm font-bold text-[#067647] dark:text-[#48c479]">You save {money(totals.savings)} on this order</p>}
               </Box>
               <Box title="Payment">
                 <div role="radiogroup" aria-label="Payment" className="space-y-2.5">
                   {settings?.walletEnabled && walletBalance > 0 && (
-                    <button type="button" role="checkbox" aria-checked={useWallet} onClick={() => setUseWallet(!useWallet)} className={cn("flex w-full items-center gap-3 rounded-xl border p-3 text-left", useWallet ? "border-[#B8902A] bg-[#FBF7EB] dark:bg-[#8C6914]/20" : "border-[#ECE5D3] dark:border-[#2A2418]")}>
-                      <Wallet className={cn("h-5 w-5", GOLD_TEXT)} /><span className="flex-1"><span className="block text-sm font-bold">Use my wallet</span><span className={cn("text-xs", SOFT_TEXT)}>{money(walletBalance)} available</span></span>
+                    <button type="button" role="checkbox" aria-checked={useWallet} onClick={() => setUseWallet(!useWallet)} className={cn("flex w-full items-center gap-3 rounded-xl border p-3.5 text-left", useWallet ? "border-[#B8902A] bg-[#FBF7EB] dark:bg-[#8C6914]/20" : "border-[#ECE5D3] dark:border-[#2A2418]")}>
+                      <Wallet className={cn("h-5 w-5", GOLD_TEXT)} /><span className="flex-1"><span className="block text-base font-bold">Use my wallet</span><span className={cn("text-sm", SOFT_TEXT)}>{money(walletBalance)} available</span></span>
                       <span className={cn("flex h-5 w-5 items-center justify-center rounded-md border-2", useWallet ? "border-[#B8902A] bg-[#B8902A] text-white" : "border-gray-300 dark:border-gray-600")}>{useWallet && <Check className="h-3.5 w-3.5" strokeWidth={4} />}</span>
                     </button>
                   )}
                   {!covered && options.map((o) => <Choice key={o.key} icon={o.icon} title={o.title} note={o.note} disabled={o.disabled} on={picked === o.key} onPick={() => choose(o.key)} />)}
-                  {!covered && !options.length && <p className="text-sm text-red-600 dark:text-red-400">No way to pay is switched on right now. Please try again later.</p>}
+                  {!covered && !options.length && <p className="text-base text-red-600 dark:text-red-400">No way to pay is switched on right now. Please try again later.</p>}
                 </div>
               </Box>
               <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[#ECE5D3] bg-white p-4 pb-[max(env(safe-area-inset-bottom),16px)] dark:border-[#2A2418] dark:bg-[#0F0D0A] lg:static lg:rounded-2xl lg:border lg:pb-4">
-                {belowMinimum && shops.length > 0 && <p className="mb-2 text-center text-xs font-semibold text-red-600 dark:text-red-400">The minimum order is {money(minOrderValue)}</p>}
+                {belowMinimum && shops.length > 0 && <p className="mb-2 text-center text-sm font-semibold text-red-600 dark:text-red-400">The minimum order is {money(minOrderValue)}</p>}
                 {address
                   ? (
-                    <Button className="w-full !py-3.5 text-base" busy={Boolean(busy)} disabled={!fresh || issues.length > 0 || belowMinimum || !shops.length || (!covered && !picked)} onClick={pay}>
+                    <Button className="w-full !py-3.5 text-[17px]" busy={Boolean(busy)} disabled={!fresh || issues.length > 0 || belowMinimum || !shops.length || (!covered && !picked)} onClick={pay}>
                       {covered || picked === "cod" ? "Place order" : "Pay"} · {money(covered ? totals.total : totals.payable)}
                     </Button>
                   )
-                  : <Button as={Link} to="/grocery/address" state={{ backTo: "/grocery/cart" }} className="w-full !py-3.5 text-base">Add a delivery address</Button>}
+                  : <Button as={Link} to="/grocery/address" state={{ backTo: "/grocery/cart" }} className="w-full !py-3.5 text-[17px]">Add a delivery address</Button>}
               </div>
             </div>
           </div>

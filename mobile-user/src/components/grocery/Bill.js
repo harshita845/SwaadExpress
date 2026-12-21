@@ -19,16 +19,16 @@ export default function Bill({ totals, paidLabel = "To pay" }) {
     <View style={{ gap: 8 }}>
       {rows.map(([label, value, was]) => (
         <View key={label} style={styles.row}>
-          <Text style={{ fontSize: 14, color: p.body }}>{label}</Text>
-          <Text style={{ fontSize: 14, color: value < 0 ? p.green : p.body }}>
-            {was ? <Text style={{ fontSize: 12, color: "#99a1af", textDecorationLine: "line-through" }}>{`${money(was)}  `}</Text> : null}
+          <Text style={{ fontSize: 15, color: p.body }}>{label}</Text>
+          <Text style={{ fontSize: 15, color: value < 0 ? p.green : p.body }}>
+            {was ? <Text style={{ fontSize: 13, color: "#99a1af", textDecorationLine: "line-through" }}>{`${money(was)}  `}</Text> : null}
             {label === "Delivery" && !value ? "Free" : money(value)}
           </Text>
         </View>
       ))}
       <View style={[styles.row, styles.total, { borderTopColor: p.isDark ? "#3A3120" : "#DCCFAF" }]}>
-        <Text style={{ fontSize: 16, fontWeight: "800", color: p.text }}>{paidLabel}</Text>
-        <Text style={{ fontSize: 16, fontWeight: "800", color: p.text }}>{money(totals.payable)}</Text>
+        <Text style={{ fontSize: 18, fontWeight: "800", color: p.text }}>{paidLabel}</Text>
+        <Text style={{ fontSize: 18, fontWeight: "800", color: p.text }}>{money(totals.payable)}</Text>
       </View>
     </View>
   );

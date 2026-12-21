@@ -14,7 +14,7 @@ import { money } from "./format";
 import { openProduct } from "./links";
 import { useStore } from "./store";
 
-export const GOLD = ["#F3D27A", "#D4AF37", "#B8902A", "#8C6914"];
+export const GOLD = ["#FDF1C2", "#F7DF8D", "#EDD06B", "#E8C658"];
 const GOLD_STOPS = [0, 0.35, 0.65, 1];
 export const INK = "#17130B";
 
@@ -443,8 +443,8 @@ export function SectionTitle({ title, subtitle, onSeeAll, on }) {
   return (
     <View style={styles.sectionTitle}>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={{ fontSize: 18, fontWeight: "800", color: on ? inkOn(on) : p.text }}>{title}</Text>
-        {subtitle ? <Text style={{ fontSize: 12, color: on ? inkOn(on) : p.soft }}>{subtitle}</Text> : null}
+        <Text style={{ fontSize: 24, lineHeight: 30, fontWeight: "800", color: on ? inkOn(on) : p.text }}>{title}</Text>
+        {subtitle ? <Text style={{ marginTop: 2, fontSize: 13, color: on ? inkOn(on) : p.soft }}>{subtitle}</Text> : null}
       </View>
       {onSeeAll ? (
         <Pressable onPress={onSeeAll} hitSlop={8} accessibilityRole="button">
@@ -519,8 +519,8 @@ export function Choice({ icon: Icon, title, note, on, disabled, onPress }) {
     >
       {Icon ? <Icon size={20} color={p.gold} /> : null}
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={{ fontSize: 14, fontWeight: "700", color: p.text }}>{title}</Text>
-        {note ? <Text style={{ fontSize: 12, color: p.soft }}>{note}</Text> : null}
+        <Text style={{ fontSize: 16, fontWeight: "700", color: p.text }}>{title}</Text>
+        {note ? <Text style={{ fontSize: 14, color: p.soft }}>{note}</Text> : null}
       </View>
       <View style={[styles.radio, on ? { borderWidth: 5, borderColor: "#B8902A" } : { borderColor: p.isDark ? "#4a5565" : "#d1d5dc" }]} />
     </Pressable>

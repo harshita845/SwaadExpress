@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { GroceryCheckout, GroceryOrder } from '../models/order.model.js';
 import { GroceryCoupon, GroceryCouponUse } from '../models/marketing.model.js';
-import { GroceryReview } from '../models/customer.model.js';
+import { GroceryNotification, GroceryReview, GroceryTicket } from '../models/customer.model.js';
 import { recordTransaction } from '../../../core/payments/transaction.service.js';
 import { withTransaction, sessionOpts } from '../../../utils/dbTransaction.js';
 import { addMoney, isPositiveMoney } from '../../../utils/money.js';
@@ -114,6 +114,47 @@ export const cancelBySeller = (sellerId, orderId, reason) =>
     cancelOrder(orderId, { from: [PLACED, ACCEPTED, PACKED], byRole: 'SELLER', reason: reason || 'The shop could not take this order', filter: { sellerId: oid(sellerId) } });
 export const cancelByAdmin = (orderId, reason) =>
     cancelOrder(orderId, { from: [PLACED, ACCEPTED, PACKED, OUT_FOR_DELIVERY], byRole: 'ADMIN', reason: reason || 'Cancelled by SwaadExpress' });
+
+/** Permanently removes an order and detaches or cleans up linked admin/customer records. */
+export async function deleteOrderByAdmin(orderId) {
+    const id = oid(orderId);
+    const order = await withTransaction(async (session) => {
+        const doc = must(await GroceryOrder.findById(id).session(session).lean(), 'Order');
+        await Promise.all([
+            GroceryOrder.deleteOne({ _id: doc._id }, sessionOpts(session)),
+            GroceryTicket.updateMany({ orderId: doc._id }, { $set: { orderId: null } }, sessionOpts(session)),
+            GroceryReview.deleteMany({ orderId: doc._id }, sessionOpts(session)),
+            GroceryNotification.deleteMany({ orderId: doc._id }, sessionOpts(session)),
+        ]);
+        const checkout = await GroceryCheckout.findByIdAndUpdate(
+            doc.checkoutId,
+            {
+                $pull: { orderIds: doc._id },
+                ...(doc.status === CANCELLED ? { $inc: { cancelledOrders: -1 } } : {}),
+            },
+            { new: true, ...sessionOpts(session) },
+        ).lean();
+        if (checkout && !checkout.orderIds?.length) {
+            await Promise.all([
+                GroceryCheckout.deleteOne({ _id: checkout._id }, sessionOpts(session)),
+                GroceryCouponUse.deleteOne({ checkoutId: checkout._id }, sessionOpts(session)),
+            ]);
+        } else if (checkout && checkout.cancelledOrders < 0) {
+            await GroceryCheckout.updateOne({ _id: checkout._id }, { $set: { cancelledOrders: 0 } }, sessionOpts(session));
+        }
+        return doc;
+    });
+
+    cancelNativeOrderAlert({ ownerType: 'SELLER', ownerIds: [order.sellerId], orderId: order._id, reason: 'deleted' });
+    closeOffers(order, 'delivery', order.dispatch?.offeredTo || []);
+    closeOffers(order, 'return', order.return?.dispatch?.offeredTo || []);
+    const payload = { orderId: String(order._id), deleted: true };
+    emit('admin', 'grocery_event', { type: 'order_deleted', ...payload });
+    if (order.sellerId) emit(rooms.seller(order.sellerId), 'grocery_order_update', payload);
+    if (order.userId) emit(rooms.user(order.userId), 'grocery_order_update', payload);
+    if (order.dispatch?.deliveryPartnerId) emit(rooms.delivery(order.dispatch.deliveryPartnerId), 'grocery_job_cancelled', payload);
+    return { deleted: true, orderId: String(order._id) };
+}
 
 /* ---------- the shop's steps ---------- */
 

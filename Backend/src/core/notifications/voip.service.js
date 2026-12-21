@@ -6,6 +6,7 @@ import { FoodUser } from '../users/user.model.js';
 import { FoodRestaurant } from '../../modules/food/restaurant/models/restaurant.model.js';
 import { FoodDeliveryPartner } from '../../modules/food/delivery/models/deliveryPartner.model.js';
 import { FoodAdmin } from '../admin/admin.model.js';
+import { GrocerySeller } from '../../modules/quickCommerce/models/seller.model.js';
 import { config } from '../../config/env.js';
 import { logger } from '../../utils/logger.js';
 import { sendPushNotification, withPushAudience } from './firebase.service.js';
@@ -15,6 +16,7 @@ const OWNER_MODELS = {
     USER: FoodUser,
     RESTAURANT: FoodRestaurant,
     DELIVERY_PARTNER: FoodDeliveryPartner,
+    SELLER: GrocerySeller,
     ADMIN: FoodAdmin,
 };
 

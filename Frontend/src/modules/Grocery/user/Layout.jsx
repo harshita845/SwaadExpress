@@ -146,8 +146,8 @@ export function Screen({ title, subtitle, back, action, narrow, children }) {
       <div className="sticky top-0 z-30 -mx-4 mb-4 flex items-center gap-3 bg-[#FAF8F3]/95 px-4 pb-3 pt-[max(env(safe-area-inset-top),12px)] backdrop-blur dark:bg-[#0a0a0a]/95 md:static md:mx-0 md:bg-transparent md:px-0 md:pt-6 dark:md:bg-transparent">
         <button type="button" onClick={() => (back || !canGoBack ? navigate(back || "/grocery") : navigate(-1))} aria-label="Back" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#ECE5D3] bg-white dark:border-[#2A2418] dark:bg-[#151310]"><ArrowLeft className="h-5 w-5" /></button>
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-lg font-extrabold">{title}</h1>
-          {subtitle && <p className={cn("truncate text-xs", SOFT_TEXT)}>{subtitle}</p>}
+          <h1 className="truncate text-xl sm:text-2xl font-extrabold">{title}</h1>
+          {subtitle && <p className={cn("truncate text-sm", SOFT_TEXT)}>{subtitle}</p>}
         </div>
         {action}
       </div>

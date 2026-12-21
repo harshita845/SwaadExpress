@@ -48,11 +48,11 @@ export function GroceryScreen({ title, subtitle, back, action, children, scroll 
       <View style={[styles.titleRow, { backgroundColor: p.page }]}>
         <RoundButton icon={ArrowLeft} label="Back" onPress={() => goBack(back)} />
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text numberOfLines={1} style={{ fontSize: 18, fontWeight: "800", color: p.text }}>
+          <Text numberOfLines={1} style={{ fontSize: 21, fontWeight: "800", color: p.text }}>
             {title}
           </Text>
           {subtitle ? (
-            <Text numberOfLines={1} style={{ fontSize: 12, color: p.soft }}>
+            <Text numberOfLines={1} style={{ fontSize: 13, color: p.soft }}>
               {subtitle}
             </Text>
           ) : null}

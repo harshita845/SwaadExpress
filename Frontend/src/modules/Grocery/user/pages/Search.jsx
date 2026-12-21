@@ -83,6 +83,12 @@ export default function Search() {
               <div className="flex flex-wrap gap-2">{past.map((p) => <button key={p} type="button" onClick={() => setText(p)} className={PILL}><History className="h-3.5 w-3.5 text-gray-400" />{p}</button>)}</div>
             </section>
           )}
+          {settings?.searchHints?.length > 0 && (
+            <section>
+              <h2 className="mb-2 text-sm font-bold">Popular searches</h2>
+              <div className="flex flex-wrap gap-2">{settings.searchHints.map((hint) => <button key={hint} type="button" onClick={() => setText(hint)} className={PILL}><SearchIcon className={`h-3.5 w-3.5 ${GOLD_TEXT}`} />{hint}</button>)}</div>
+            </section>
+          )}
           <Popular />
         </div>
       )}

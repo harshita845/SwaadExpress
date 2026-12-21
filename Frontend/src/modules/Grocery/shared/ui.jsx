@@ -51,10 +51,11 @@ export function Card({ title, actions, className, children, flush = false }) {
   )
 }
 
-export function Button({ busy, children, disabled, type = "button", ...props }) {
-  if (props.asChild) return <BaseButton {...props}>{children}</BaseButton> // a link: exactly one child
+export function Button({ busy, children, disabled, type = "button", className, ...props }) {
+  if (props.asChild) return <BaseButton {...props} className={className}>{children}</BaseButton> // a link: exactly one child
+  const lightGold = !props.variant || props.variant === "default"
   return (
-    <BaseButton type={type} disabled={disabled || Boolean(busy)} {...props}>
+    <BaseButton type={type} disabled={disabled || Boolean(busy)} {...props} className={cn(lightGold && "bg-gold-gradient text-[#17130B] border border-[#D4AF37]/40 hover:brightness-105 font-bold", className)}>
       {busy ? <Loader2 className="animate-spin" /> : null}
       {children}
     </BaseButton>

@@ -32,7 +32,7 @@ function Banners({ section }) {
   const show = (i) => {
     const el = strip.current
     const item = el?.children[i]
-    if (item) el.scrollTo({ left: item.offsetLeft - (el.clientWidth - item.clientWidth) / 2, behavior: stillPlease() ? "auto" : "smooth" })
+    if (item) el.scrollTo({ left: item.offsetLeft - (el.clientWidth - item.clientWidth) / 2, behavior: "auto" })
   }
   const onScroll = () => {
     const el = strip.current
@@ -43,7 +43,6 @@ function Banners({ section }) {
   }
   useEffect(() => {
     if (!many || held || !autoplaySeconds || stillPlease()) return undefined
-    // Starts again after every slide, so one the customer moved by hand also stays its full time.
     const timer = setInterval(() => { if (!document.hidden) show((at + 1) % banners.length) }, autoplaySeconds * 1000)
     return () => clearInterval(timer)
   }, [many, held, autoplaySeconds, at, banners.length])
@@ -52,8 +51,8 @@ function Banners({ section }) {
     <div onMouseEnter={() => setHeld(true)} onMouseLeave={() => setHeld(false)} onTouchStart={() => setHeld(true)} onTouchEnd={() => setHeld(false)} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}>
       <div ref={strip} onScroll={onScroll} className="relative -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 scrollbar-hide md:-mx-6 md:px-6">
         {banners.map((banner, i) => (
-          <MaybeLink key={banner._id || i} to={bannerLink(banner)} className={cn("block shrink-0 snap-center rounded-2xl transition duration-500", hero ? (many ? "w-[92%] md:w-[70%]" : "w-full") : "w-[78%] sm:w-[44%] lg:w-[32%]", hero && many && i !== at && "scale-[0.96] opacity-80")}>
-            <BannerCard banner={banner} big={hero} eager={hero && i === 0} />
+          <MaybeLink key={banner._id || i} to={bannerLink(banner)} className={cn("block shrink-0 snap-center rounded-2xl", hero ? (many ? "w-[92%] md:w-[70%]" : "w-full") : "w-[78%] sm:w-[44%] lg:w-[32%]")}>
+            <BannerCard banner={banner} big={hero} eager={hero && i === 0} active={i === at} />
           </MaybeLink>
         ))}
       </div>
@@ -61,7 +60,7 @@ function Banners({ section }) {
         <div className="mt-2.5 flex justify-center">
           {banners.map((b, i) => (
             <button key={b._id || i} type="button" aria-label={`Show banner ${i + 1} of ${banners.length}`} aria-current={i === at} onClick={() => show(i)} className="px-1 py-1.5">
-              <span className={cn("block h-1.5 rounded-full transition-all duration-300", i === at ? "w-6 bg-[#B8902A]" : "w-1.5 bg-[#D9CDAE] dark:bg-[#3A3222]")} />
+              <span className={cn("block h-1.5 rounded-full", i === at ? "w-6 bg-[#B8902A]" : "w-1.5 bg-[#D9CDAE] dark:bg-[#3A3222]")} />
             </button>
           ))}
         </div>
@@ -86,7 +85,7 @@ function Notice({ messages, backgroundColor }) {
   const line = useTurns(messages, 4)
   return (
     <p className={cn("flex items-center gap-2.5 text-[13px] font-bold", !backgroundColor && "rounded-2xl border border-[#E6D39B] bg-[#FBF3DA] px-4 py-3 dark:border-[#3A3222] dark:bg-[#1F1A10]")}>
-      <Megaphone className={cn("h-5 w-5 shrink-0", backgroundColor ? "" : GOLD_TEXT)} /><span key={line} className="animate-rise-in">{line}</span>
+      <Megaphone className={cn("h-5 w-5 shrink-0", backgroundColor ? "" : GOLD_TEXT)} /><span>{line}</span>
     </p>
   )
 }
@@ -173,17 +172,8 @@ const ShopCard = ({ shop }) => (
   </Link>
 )
 
-/** Rises into view the first time it is scrolled to. */
 function Reveal({ children, className, style }) {
-  const box = useRef(null)
-  const [seen, setSeen] = useState(() => typeof IntersectionObserver === "undefined")
-  useEffect(() => {
-    if (seen) return undefined
-    const watch = new IntersectionObserver(([e]) => { if (e.isIntersecting) setSeen(true) }, { rootMargin: "0px 0px -40px 0px" })
-    watch.observe(box.current)
-    return () => watch.disconnect()
-  }, [seen])
-  return <section ref={box} className={cn(className, seen ? "animate-rise-in" : "opacity-0")} style={style}>{children}</section>
+  return <section className={className} style={style}>{children}</section>
 }
 
 function Again({ section }) {

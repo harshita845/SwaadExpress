@@ -11,7 +11,7 @@ import { useStore } from "./store"
 export const CARD = "rounded-2xl border border-[#ECE5D3] bg-white dark:border-[#2A2418] dark:bg-[#151310]"
 export const GOLD_TEXT = "text-[#8C6914] dark:text-[#F3D27A]"
 export const SOFT_TEXT = "text-gray-500 dark:text-gray-400"
-export const INPUT = "w-full rounded-xl border border-[#ECE5D3] bg-white px-4 py-3 text-sm text-gray-900 outline-none focus:border-[#B8902A] dark:border-[#2A2418] dark:bg-[#0F0D0A] dark:text-white"
+export const INPUT = "w-full rounded-xl border border-[#ECE5D3] bg-white px-4 py-3 text-base text-gray-900 outline-none focus:border-[#B8902A] dark:border-[#2A2418] dark:bg-[#0F0D0A] dark:text-white"
 
 export function Picture({ src, alt = "", className = "", fit = "object-contain" }) {
   const [broken, setBroken] = useState(false)
@@ -190,8 +190,8 @@ export const GridSkeleton = ({ count = 10 }) => (
 export const SectionTitle = ({ title, subtitle, to, on }) => (
   <div className="mb-3 flex items-end justify-between gap-4" style={on ? { color: inkOn(on) } : undefined}>
     <div className="min-w-0">
-      <h2 className={cn("text-lg font-extrabold", !on && "text-gray-900 dark:text-white")}>{title}</h2>
-      {subtitle && <p className={cn("text-xs", on ? "opacity-75" : SOFT_TEXT)}>{subtitle}</p>}
+      <h2 className={cn("text-2xl sm:text-[26px] font-extrabold leading-tight tracking-tight", !on && "text-gray-900 dark:text-white")}>{title}</h2>
+      {subtitle && <p className={cn("mt-0.5 text-sm", on ? "opacity-75" : SOFT_TEXT)}>{subtitle}</p>}
     </div>
     {to && <Link to={to} className={cn("shrink-0 text-sm font-bold", on ? "underline underline-offset-4" : GOLD_TEXT)}>See all</Link>}
   </div>

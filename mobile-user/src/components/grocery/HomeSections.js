@@ -3,7 +3,7 @@ import * as Clipboard from "expo-clipboard";
 import { Check, Copy, Megaphone, TicketPercent, Timer } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { AppState, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
-import Animated, { FadeInDown, useReducedMotion } from "react-native-reanimated";
+import { useReducedMotion } from "react-native-reanimated";
 import { groceryUser } from "../../api/grocery";
 import Text from "../ui/Text";
 import { toast } from "../ui/Toast";
@@ -63,7 +63,7 @@ function Banners({ section }) {
               accessibilityRole={action ? "link" : undefined}
               accessibilityLabel={[banner.title, banner.subtitle].filter(Boolean).join(", ") || "Banner"}
             >
-              <BannerCard banner={banner} width={w} big={hero} />
+              <BannerCard banner={banner} width={w} big={hero} active={i === at} />
             </Pressable>
           );
         })}
@@ -86,9 +86,9 @@ function Notice({ messages, backgroundColor }) {
   return (
     <View style={[styles.notice, !backgroundColor && { borderWidth: 1, borderColor: p.isDark ? "#3A3222" : "#E6D39B", backgroundColor: p.isDark ? "#1F1A10" : "#FBF3DA", paddingHorizontal: 16, paddingVertical: 12 }]}>
       <Megaphone size={20} color={backgroundColor ? color : p.gold} />
-      <Animated.View key={line} entering={FadeInDown.duration(350)} style={{ flex: 1 }}>
+      <View style={{ flex: 1 }}>
         <Text style={{ fontSize: 13, fontWeight: "700", color }}>{line}</Text>
-      </Animated.View>
+      </View>
     </View>
   );
 }
@@ -238,10 +238,10 @@ function ShopCard({ shop }) {
 function Frame({ section: { type, title, subtitle, backgroundColor, more }, children }) {
   const colour = backgroundColor || (type === "offer" ? "#F6EDCF" : "");
   return (
-    <Animated.View entering={FadeInDown.duration(400)} style={colour ? { backgroundColor: colour, borderRadius: 24, padding: 16, overflow: "hidden" } : null}>
+    <View style={colour ? { backgroundColor: colour, borderRadius: 24, padding: 16, overflow: "hidden" } : null}>
       {title ? <SectionTitle title={title} subtitle={subtitle} on={colour} onSeeAll={more ? () => openList(more) : undefined} /> : null}
       {children}
-    </Animated.View>
+    </View>
   );
 }
 

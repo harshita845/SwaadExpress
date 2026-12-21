@@ -18,27 +18,40 @@ function Button({ text, light }) {
   );
 }
 
+/** Static banner card matching web Grocery/shared/BannerCard.jsx. */
 export default function BannerCard({ banner, width, big }) {
   const { style, image, title, subtitle, buttonText, backgroundColor } = banner;
   const height = width / 2;
   if (style === "card") {
     const ink = inkOn(backgroundColor);
-    const dark = ink === "#FFFFFF"; // white words: they must stay clear of the white disc
+    const dark = ink === "#FFFFFF";
+    const arcSize = height * 1.48;
     return (
       <View style={[styles.box, { width, height, backgroundColor: backgroundColor || undefined }]}>
         {backgroundColor ? null : <GoldFill />}
-        <View style={[styles.glow, dark && { backgroundColor: "#ffffff" }, { width: height * 1.25, height: height * 1.25, borderRadius: height, right: -width * (dark ? 0.16 : 0.08), top: -height * 0.125 }]} />
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            right: -width * 0.1,
+            top: (height - arcSize) / 2,
+            width: arcSize,
+            height: arcSize,
+            borderRadius: arcSize / 2,
+            backgroundColor: dark ? "rgba(255,255,255,0.1)" : "rgba(255,255,255,0.35)",
+          }}
+        />
         {image ? (
-          <View style={[styles.pictureCard, { width: width * 0.36, height: height * 0.8, right: width * 0.04, top: height * 0.1 }]}>
-            <Picture src={image} style={{ flex: 1 }} />
+          <View style={[{ position: "absolute", right: width * 0.05, top: height * 0.11, width: width * 0.36, height: height * 0.78 }, !dark && { mixBlendMode: "multiply" }]}>
+            <Picture src={image} style={{ flex: 1, backgroundColor: "transparent" }} />
           </View>
         ) : null}
-        <View style={[styles.cardText, dark && { width: "54%" }]}>
+        <View style={styles.cardText}>
           <Text numberOfLines={2} style={{ fontSize: big ? 20 : 16, lineHeight: big ? 25 : 20, fontWeight: "800", color: ink }}>
             {title}
           </Text>
           {subtitle ? (
-            <Text numberOfLines={2} style={{ marginTop: 4, fontSize: big ? 12 : 11, color: ink, opacity: 0.8 }}>
+            <Text numberOfLines={2} style={{ marginTop: 4, fontSize: big ? 12 : 11, fontWeight: "500", color: dark ? "#F3D27A" : ink, opacity: dark ? 1 : 0.8 }}>
               {subtitle}
             </Text>
           ) : null}
@@ -71,9 +84,7 @@ export default function BannerCard({ banner, width, big }) {
 
 const styles = StyleSheet.create({
   box: { borderRadius: 16, overflow: "hidden" },
-  button: { marginTop: 10, maxWidth: "100%", alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 2, borderRadius: 999, paddingLeft: 14, paddingRight: 10, paddingVertical: 6 },
-  glow: { position: "absolute", backgroundColor: "rgba(255,255,255,0.45)" },
-  pictureCard: { position: "absolute", borderRadius: 16, backgroundColor: "#ffffff", padding: 8, overflow: "hidden" },
-  cardText: { position: "absolute", left: 0, top: 0, bottom: 0, width: "58%", justifyContent: "center", padding: 16 },
+  button: { marginTop: 12, maxWidth: "100%", alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 2, borderRadius: 999, paddingLeft: 14, paddingRight: 10, paddingVertical: 6 },
+  cardText: { position: "absolute", left: 0, top: 0, bottom: 0, width: "56%", justifyContent: "center", padding: 16 },
   photoText: { position: "absolute", left: 0, right: 0, bottom: 0, padding: 16, paddingTop: 48 },
 });

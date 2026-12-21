@@ -4,6 +4,7 @@ import { adminApi } from "../../shared/api"
 import { useAction, useFilters, useForm, useQuery } from "../../shared/hooks"
 import { Button, Card, ConfirmButton, Empty, Field, FormModal, Loaded, NumberInput, Page, Picture, Pill, Select, Tabs, TextArea, TextInput, Toggle, Uploader } from "../../shared/ui"
 import BannerCard from "../../shared/BannerCard"
+import { BANNER_PALETTE } from "../../shared/banner"
 import { fromLocalInput, toLocalInput } from "../../shared/format"
 import { CategorySelect } from "../../shared/categories"
 import { CategoryTicks, EntityPicker, useCategories } from "../pickers"
@@ -23,11 +24,37 @@ const TYPES = {
 }
 const NEW_BANNER = { style: "photo", image: "", title: "", subtitle: "", buttonText: "", backgroundColor: "", linkType: "none", linkValue: "", startsAt: null, endsAt: null, isActive: true }
 
-const ColourField = ({ label = "Background colour", hint, value, onChange }) => (
+const ColourField = ({ label = "Background colour", hint, value, onChange, swatches }) => (
   <Field group label={label} hint={hint}>
-    <div className="flex items-center gap-2">
-      <input type="color" aria-label={`Pick: ${label}`} value={/^#[0-9a-f]{6}$/i.test(value) ? value : "#F6EDCF"} onChange={(e) => onChange(e.target.value.toUpperCase())} className="h-9 w-11 shrink-0 cursor-pointer rounded-lg border border-input bg-white p-1" />
-      <TextInput aria-label={label} placeholder="#F6EDCF" pattern="#[0-9A-Fa-f]{6}" title="A colour like #F6EDCF" value={value} onChange={onChange} />
+    <div className="space-y-2">
+      <div className="flex items-center gap-2">
+        <input type="color" aria-label={`Pick: ${label}`} value={/^#[0-9a-f]{6}$/i.test(value) ? value : "#F7E7C6"} onChange={(e) => onChange(e.target.value.toUpperCase())} className="h-9 w-11 shrink-0 cursor-pointer rounded-lg border border-input bg-white p-1" />
+        <TextInput aria-label={label} placeholder="#F7E7C6" pattern="#[0-9A-Fa-f]{6}" title="A colour like #F7E7C6" value={value} onChange={onChange} />
+      </div>
+      {swatches && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => onChange("")}
+            aria-pressed={!value}
+            className={`h-6 rounded-full border px-2 text-[11px] font-semibold transition ${!value ? "border-gold-700 bg-gold-100 text-gold-900" : "border-border bg-white text-slate-600 hover:border-gold-400"}`}
+          >
+            Gold
+          </button>
+          {swatches.map(({ hex, name }) => (
+            <button
+              key={hex}
+              type="button"
+              title={name}
+              aria-label={name}
+              aria-pressed={value?.toUpperCase() === hex}
+              onClick={() => onChange(hex)}
+              style={{ backgroundColor: hex }}
+              className={`h-6 w-6 rounded-full border transition ${value?.toUpperCase() === hex ? "scale-110 ring-2 ring-gold-600 ring-offset-1 border-white" : "border-black/15 hover:scale-105"}`}
+            />
+          ))}
+        </div>
+      )}
     </div>
   </Field>
 )
@@ -58,7 +85,7 @@ function BannerEditor({ banner, big, categories, campaigns, onChange, onRemove, 
       <Uploader folder="grocery/banners" value={banner.image} onChange={(image) => set({ image })} hint={banner.style === "card" ? "A product picture on a white or clear background looks best" : "A wide picture, twice as wide as it is high"} />
       <div className="grid sm:grid-cols-2 gap-3">
         <Field label="Look"><Select value={banner.style || "photo"} onChange={(style) => set({ style })} options={[["photo", "Full picture"], ["card", "Coloured card with a picture"]]} /></Field>
-        {banner.style === "card" && <ColourField hint="Empty uses the SwaadExpress gold" value={banner.backgroundColor} onChange={(backgroundColor) => set({ backgroundColor })} />}
+        {banner.style === "card" && <ColourField swatches={BANNER_PALETTE} hint="Pick an aesthetic preset or leave empty for SwaadExpress gold" value={banner.backgroundColor} onChange={(backgroundColor) => set({ backgroundColor })} />}
         <Field label="Title"><TextInput maxLength={120} value={banner.title} onChange={(title) => set({ title })} /></Field>
         <Field label="Second line"><TextInput maxLength={200} value={banner.subtitle} onChange={(subtitle) => set({ subtitle })} /></Field>
         <Field label="Button" hint="Empty shows no button"><TextInput maxLength={30} placeholder="Shop now" value={banner.buttonText} onChange={(buttonText) => set({ buttonText })} /></Field>

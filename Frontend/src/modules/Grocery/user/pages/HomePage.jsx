@@ -16,8 +16,8 @@ function DeliveryNotes({ settings }) {
   ].filter(([, text]) => text)
   if (!notes.length) return null
   return (
-    <ul className="flex flex-wrap gap-x-5 gap-y-1.5 text-xs font-semibold text-[#8C6914] dark:text-[#F3D27A]">
-      {notes.map(([Icon, text]) => <li key={text} className="flex items-center gap-1.5"><Icon className="h-4 w-4" />{text}</li>)}
+    <ul className="flex flex-wrap gap-2 text-sm font-extrabold text-[#8C6914] dark:text-[#F3D27A]">
+      {notes.map(([Icon, text]) => <li key={text} className="flex items-center gap-2 rounded-full bg-white px-4 py-2 shadow-sm ring-1 ring-[#E6D39B] dark:bg-[#151310] dark:ring-[#2A2418]"><Icon className="h-4.5 w-4.5" strokeWidth={2.6} />{text}</li>)}
     </ul>
   )
 }

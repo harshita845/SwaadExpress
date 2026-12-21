@@ -1,8 +1,9 @@
 import { useNavigate } from "react-router-dom"
+import { Trash2 } from "lucide-react"
 import { adminApi } from "../../shared/api"
 import { useFilters, useQuery } from "../../shared/hooks"
 import { ORDER_STATUSES, PAYMENT, STATUS, formatDateTime, money, returnLabel } from "../../shared/format"
-import { Empty, Field, ListCard, Page, Pill, SearchBox, Select, Tabs, TextInput } from "../../shared/ui"
+import { ConfirmButton, Empty, Field, ListCard, Page, Pill, SearchBox, Select, Tabs, TextInput } from "../../shared/ui"
 import { GROCERY_ADMIN as BASE, GROCERY_EVENT } from "../menu"
 
 export const ReturnPill = ({ status }) => { const [label, tone] = returnLabel(status); return <Pill label={label} tone={tone} /> }
@@ -50,6 +51,29 @@ export default function Orders({ returns = false }) {
               { title: "Payment", cell: (o) => PAYMENT[o.payment.method] },
               { title: "Total", right: true, cell: (o) => money(o.pricing.total) },
               { title: "Status", cell: (o) => <span className="flex flex-wrap gap-1"><Pill status={o.status} />{o.return.status !== "none" && <ReturnPill status={o.return.status} />}</span> },
+              {
+                title: "",
+                right: true,
+                cell: (o) => (
+                  <ConfirmButton
+                    size="icon-sm"
+                    variant="ghost"
+                    danger
+                    aria-label={`Delete ${o.orderNumber}`}
+                    title={`Delete ${o.orderNumber}?`}
+                    body="This permanently removes the order record from the list and reports."
+                    confirmLabel="Delete"
+                    done="Order deleted"
+                    onConfirm={async () => {
+                      await adminApi.del(`/orders/${o._id}`)
+                      query.reload()
+                      window.dispatchEvent(new Event(GROCERY_EVENT))
+                    }}
+                  >
+                    <Trash2 />
+                  </ConfirmButton>
+                ),
+              },
             ]),
         ]}
       />

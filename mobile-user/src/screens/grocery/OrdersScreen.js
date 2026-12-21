@@ -42,15 +42,15 @@ function OrderCard({ order, busy, onReorder }) {
       <Pressable onPress={() => openOrder(order._id)} accessibilityRole="button" accessibilityLabel={`Order ${order.orderNumber}`}>
         <View style={styles.head}>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: "800", color: p.text }}>
+            <Text numberOfLines={1} style={{ fontSize: 16, fontWeight: "800", color: p.text }}>
               {order.seller?.shopName}
             </Text>
-            <Text style={{ fontSize: 12, color: p.soft }}>
+            <Text style={{ marginTop: 2, fontSize: 13, color: p.soft }}>
               {order.orderNumber} · {formatDateTime(order.createdAt)}
             </Text>
           </View>
           <View style={styles.status}>
-            <Text style={{ fontSize: 12, fontWeight: "700", color: tone }}>{order.returnStatus && order.returnStatus !== "none" ? "Return" : ORDER_WORDS[order.status][0]}</Text>
+            <Text style={{ fontSize: 14, fontWeight: "700", color: tone }}>{order.returnStatus && order.returnStatus !== "none" ? "Return" : ORDER_WORDS[order.status][0]}</Text>
             <ChevronRight size={16} color={tone} />
           </View>
         </View>
@@ -58,20 +58,20 @@ function OrderCard({ order, busy, onReorder }) {
           {order.items.slice(0, 4).map((i) => (
             <Picture key={i.variantId} src={i.image} style={{ width: 44, height: 44, borderRadius: 8, backgroundColor: "#ffffff" }} />
           ))}
-          {order.items.length > 4 ? <Text style={{ fontSize: 12, fontWeight: "700", color: p.soft }}>+{order.items.length - 4}</Text> : null}
+          {order.items.length > 4 ? <Text style={{ fontSize: 14, fontWeight: "700", color: p.soft }}>+{order.items.length - 4}</Text> : null}
         </View>
-        <Text numberOfLines={1} style={{ marginTop: 8, fontSize: 12, color: p.soft }}>
+        <Text numberOfLines={1} style={{ marginTop: 10, fontSize: 14, color: p.soft }}>
           {names}
         </Text>
       </Pressable>
       <View style={[styles.foot, { borderTopColor: p.divider }]}>
-        <Text style={{ fontSize: 14, fontWeight: "800", color: p.text }}>{money(order.total)}</Text>
+        <Text style={{ fontSize: 16, fontWeight: "800", color: p.text }}>{money(order.total)}</Text>
         {live ? (
           <Pressable onPress={() => openOrder(order._id)} hitSlop={8} accessibilityRole="button">
-            <Text style={{ fontSize: 14, fontWeight: "700", color: p.gold }}>Track order</Text>
+            <Text style={{ fontSize: 15, fontWeight: "700", color: p.gold }}>Track order</Text>
           </Pressable>
         ) : (
-          <GButton tone="quiet" icon={RotateCw} title="Order again" busy={busy} onPress={() => onReorder(order._id)} style={{ paddingVertical: 8 }} />
+          <GButton tone="quiet" icon={RotateCw} title="Order again" busy={busy} onPress={() => onReorder(order._id)} style={{ paddingVertical: 8 }} textStyle={{ fontSize: 15 }} />
         )}
       </View>
     </Card>

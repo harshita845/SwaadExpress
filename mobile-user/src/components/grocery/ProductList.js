@@ -61,7 +61,8 @@ export function SortButton({ value, onChange }) {
 export default function ProductList({ filters, empty, header, bottom = 32 }) {
   const { place } = useStore();
   const width = useGridWidth();
-  const [state, setState] = useState({ items: [], page: 0, totalPages: 1, loading: true, error: "" });
+  const p = usePalette();
+  const [state, setState] = useState({ items: [], note: "", page: 0, totalPages: 1, loading: true, error: "" });
   const turn = useRef(0);
   const key = JSON.stringify({ ...filters, ...place });
 
@@ -75,7 +76,7 @@ export default function ProductList({ filters, empty, header, bottom = 32 }) {
         setState((s) => {
           const before = page > 1 ? s.items : [];
           const seen = new Set(before.map((p) => p._id));
-          return { items: [...before, ...data.items.filter((p) => !seen.has(p._id))], page, totalPages: data.totalPages, loading: false, error: "" };
+          return { items: [...before, ...data.items.filter((p) => !seen.has(p._id))], note: data.note || "", page, totalPages: data.totalPages, loading: false, error: "" };
         });
       } catch (err) {
         if (mine === turn.current) setState((s) => ({ ...s, loading: false, error: err.message }));
@@ -90,7 +91,7 @@ export default function ProductList({ filters, empty, header, bottom = 32 }) {
     };
   }, [load]);
 
-  const { items, page, totalPages, loading, error } = state;
+  const { items, note, page, totalPages, loading, error } = state;
   let body = null;
   if (error && !items.length) {
     body = (
@@ -110,7 +111,12 @@ export default function ProductList({ filters, empty, header, bottom = 32 }) {
       contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: bottom, gap: 12 }}
       style={{ opacity: loading && page <= 1 && items.length ? 0.5 : 1 }}
       keyboardShouldPersistTaps="handled"
-      ListHeaderComponent={header}
+      ListHeaderComponent={
+        <>
+          {header}
+          {note && !body ? <Text style={{ fontSize: 14, fontWeight: "600", color: p.soft }}>{note}</Text> : null}
+        </>
+      }
       ListEmptyComponent={body}
       renderItem={({ item }) => <ProductCard product={item} width={width} />}
       ListFooterComponent={

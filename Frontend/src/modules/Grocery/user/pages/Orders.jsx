@@ -33,20 +33,20 @@ function OrderCard({ order, busy, onReorder }) {
     <li className={cn(CARD, "p-4", live && "!border-[#D4AF37]")}>
       <Link to={`/grocery/orders/${order._id}`} className="block">
         <span className="flex items-start justify-between gap-3">
-          <span className="min-w-0"><span className="block truncate text-sm font-extrabold">{order.seller?.shopName}</span><span className={cn("block text-xs", SOFT_TEXT)}>{order.orderNumber} · {formatDateTime(order.createdAt)}</span></span>
-          <span className={cn("flex shrink-0 items-center gap-0.5 text-xs font-bold", statusTone(order.status))}>{order.returnStatus && order.returnStatus !== "none" ? "Return" : ORDER_WORDS[order.status][0]}<ChevronRight className="h-4 w-4" /></span>
+          <span className="min-w-0"><span className="block truncate text-base sm:text-[17px] font-extrabold">{order.seller?.shopName}</span><span className={cn("mt-0.5 block text-sm", SOFT_TEXT)}>{order.orderNumber} · {formatDateTime(order.createdAt)}</span></span>
+          <span className={cn("flex shrink-0 items-center gap-0.5 text-sm font-bold", statusTone(order.status))}>{order.returnStatus && order.returnStatus !== "none" ? "Return" : ORDER_WORDS[order.status][0]}<ChevronRight className="h-4 w-4" /></span>
         </span>
         <span className="mt-3 flex items-center gap-2">
           {order.items.slice(0, 4).map((i) => <Picture key={i.variantId} src={i.image} className="h-11 w-11 rounded-lg bg-white" />)}
-          {order.items.length > 4 && <span className={cn("text-xs font-bold", SOFT_TEXT)}>+{order.items.length - 4}</span>}
+          {order.items.length > 4 && <span className={cn("text-sm font-bold", SOFT_TEXT)}>+{order.items.length - 4}</span>}
         </span>
-        <span className={cn("mt-2 line-clamp-1 block text-xs", SOFT_TEXT)}>{names}</span>
+        <span className={cn("mt-2.5 line-clamp-1 block text-sm", SOFT_TEXT)}>{names}</span>
       </Link>
       <div className="mt-3 flex items-center justify-between border-t border-[#F0EADB] pt-3 dark:border-[#2A2418]">
-        <span className="text-sm font-extrabold">{money(order.total)}</span>
+        <span className="text-base font-extrabold">{money(order.total)}</span>
         {live
-          ? <Link to={`/grocery/orders/${order._id}`} className={cn("text-sm font-bold", GOLD_TEXT)}>Track order</Link>
-          : <Button tone="quiet" className="!py-2" busy={busy} onClick={() => onReorder(order._id)}><RotateCw className="h-4 w-4" />Order again</Button>}
+          ? <Link to={`/grocery/orders/${order._id}`} className={cn("text-base font-bold", GOLD_TEXT)}>Track order</Link>
+          : <Button tone="quiet" className="!py-2 text-[15px]" busy={busy} onClick={() => onReorder(order._id)}><RotateCw className="h-4 w-4" />Order again</Button>}
       </div>
     </li>
   )

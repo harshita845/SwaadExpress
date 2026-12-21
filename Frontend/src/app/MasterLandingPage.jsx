@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { useNavigate } from "react-router-dom"
 import api from "@food/api"
-import { Smartphone, ChevronDown, Home, Store, UtensilsCrossed, Bike } from "lucide-react"
+import { Smartphone, ChevronDown, Home, Store, UtensilsCrossed, Bike, ShoppingBasket } from "lucide-react"
 
 export default function MasterLandingPage() {
   const navigate = useNavigate()
@@ -78,6 +78,7 @@ export default function MasterLandingPage() {
       { title: "SwaadExpress User", url: "/food/user" },
       { title: "Quick Delivery", url: "/deli/landingpage" },
       { title: "Restaurant Onboarding", url: "/res/landingpage" },
+      { title: "Grocery Seller Partner", url: "/seller" },
       { title: "Feeding India", url: "#" },
       { title: "Investor Relations", url: "#" }
     ],
@@ -127,10 +128,10 @@ export default function MasterLandingPage() {
         <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/55 to-black/40" />
 
         {/* Top Header */}
-        <header className="relative z-50 max-w-7xl mx-auto w-full px-4 sm:px-6 py-5 flex items-center justify-between">
+        <header className="relative z-50 max-w-7xl mx-auto w-full px-4 sm:px-6 py-5 flex flex-wrap items-center justify-center gap-3 lg:justify-between">
           <button
             onClick={() => handleAction(content.googlePlayUrl)}
-            className="flex items-center gap-2 text-sm sm:text-base font-semibold hover:text-rose-400 transition-colors bg-black/40 hover:bg-black/60 px-3.5 py-1.5 rounded-full backdrop-blur-md border border-white/20 text-white"
+            className="flex items-center gap-2 whitespace-nowrap text-sm sm:text-base font-semibold hover:text-rose-400 transition-colors bg-black/40 hover:bg-black/60 px-3.5 py-1.5 rounded-full backdrop-blur-md border border-white/20 text-white"
           >
             <Smartphone className="w-4 h-4 text-rose-400" />
             <span>Get the App</span>
@@ -138,13 +139,14 @@ export default function MasterLandingPage() {
 
           {/* Top Right Partner Navigation Buttons */}
           <nav
-            className="flex items-center gap-1.5 md:gap-2.5"
+            className="flex flex-wrap items-center justify-center gap-1.5 md:gap-2.5"
             aria-label="Partner with SwaadExpress"
           >
             {[
               { label: "Home", path: null, icon: Home },
               { label: "Restaurant Partner", short: "Restaurant", path: "/res/landingpage", icon: UtensilsCrossed },
               { label: "Delivery Partner", short: "Delivery", path: "/deli/landingpage", icon: Bike },
+              { label: "Seller Partner", short: "Seller", path: "/seller", icon: ShoppingBasket },
             ].map(({ label, short, path, icon: Icon }) => (
               <button
                 key={label}

@@ -777,3 +777,25 @@ test('a product description reaches the customer cards, the product page, the se
     const { summary } = await card();
     assert.ok(summary.length <= 111 && summary.endsWith('word…'), summary);
 });
+
+test('a shop phone registered for ringing is found when a new order must ring', opts, async () => {
+    const seller = await newSeller();
+    await ok('POST', '/seller/push-token', { token: seller.token, body: { token: 'ring-token-0123456789', platform: 'android', deviceId: 'phone-1', nativeAlert: true } });
+    const { listOwnerUrgentPushTargets } = await import('../src/core/notifications/voip.service.js');
+    const targets = await listOwnerUrgentPushTargets({ ownerType: 'SELLER', ownerId: String(seller.id) });
+    assert.deepEqual(targets.nativeAlertTokens, ['ring-token-0123456789']);
+});
+
+test('an admin can delete a grocery order and detach linked records', opts, async () => {
+    const seller = await newSeller();
+    const product = await newProduct(seller, { price: 90, stock: 10 });
+    const { user, orderId, checkout } = await buy(product);
+    await m.GroceryTicket.create({ ownerType: 'USER', ownerId: user.id, orderId, subject: 'Help with order' });
+    const deleted = await ok('DELETE', `/admin/orders/${orderId}`, { token: ctx.adminToken });
+    assert.equal(deleted.deleted, true);
+    assert.equal(await m.GroceryOrder.exists({ _id: orderId }), null);
+    assert.equal(await m.GroceryCheckout.exists({ _id: checkout._id }), null);
+    const ticket = await m.GroceryTicket.findOne({ ownerId: user.id, subject: 'Help with order' }).lean();
+    assert.equal(ticket.orderId, null);
+    await fails(404, 'DELETE', `/admin/orders/${orderId}`, { token: ctx.adminToken });
+});

@@ -13,7 +13,7 @@ const PAGE = 30
 /** A product list that grows with "Show more". `filters` is sent to the server as it is. */
 export function ProductList({ filters, empty }) {
   const { place } = useStore()
-  const [state, setState] = useState({ items: [], page: 0, totalPages: 1, loading: true, error: "" })
+  const [state, setState] = useState({ items: [], note: "", page: 0, totalPages: 1, loading: true, error: "" })
   const turn = useRef(0)
   const key = JSON.stringify({ ...filters, ...place })
 
@@ -26,7 +26,7 @@ export function ProductList({ filters, empty }) {
       setState((s) => {
         const before = page > 1 ? s.items : []
         const seen = new Set(before.map((p) => p._id))
-        return { items: [...before, ...data.items.filter((p) => !seen.has(p._id))], page, totalPages: data.totalPages, loading: false, error: "" }
+        return { items: [...before, ...data.items.filter((p) => !seen.has(p._id))], note: data.note || "", page, totalPages: data.totalPages, loading: false, error: "" }
       })
     } catch (err) {
       if (mine === turn.current) setState((s) => ({ ...s, loading: false, error: err.message }))
@@ -34,12 +34,13 @@ export function ProductList({ filters, empty }) {
   }, [key])
   useEffect(() => { load(1); return () => { turn.current += 1 } }, [load])
 
-  const { items, page, totalPages, loading, error } = state
+  const { items, note, page, totalPages, loading, error } = state
   if (error && !items.length) return <Empty title="Something went wrong" text={error}><Button onClick={() => load(1)}>Try again</Button></Empty>
   if (loading && !items.length) return <GridSkeleton />
   if (!items.length) return empty || <Empty title="Nothing here yet" text="No shop near you has these products right now." />
   return (
     <>
+      {note && <p className={cn("mb-3 text-sm font-semibold", SOFT_TEXT)}>{note}</p>}
       <ProductGrid products={items} className={cn(loading && page <= 1 && "opacity-50")} />
       {page < totalPages && <div className="mt-6 text-center"><Button tone="line" busy={loading} onClick={() => load(page + 1)}>Show more</Button></div>}
     </>

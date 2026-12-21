@@ -12,7 +12,7 @@ import * as catalog from '../services/catalog.service.js';
 import * as customer from '../services/customer.service.js';
 import * as products from '../services/product.service.js';
 import * as seller from '../services/seller.service.js';
-import { cancelByAdmin } from '../services/order.service.js';
+import { cancelByAdmin, deleteOrderByAdmin } from '../services/order.service.js';
 import { deliverByAdmin } from '../services/delivery.service.js';
 import { reassign } from '../services/dispatch.service.js';
 import { approveReturn, rejectReturn, settleReturn } from '../services/return.service.js';
@@ -85,6 +85,7 @@ adminRoutes.get('/orders', h((req) => admin.listOrders(req.query)));
 adminRoutes.get('/orders/:id', h((req) => admin.orderDetail(req.params.id)));
 const step = (run) => h(async (req) => { await run(req); return admin.orderDetail(req.params.id); });
 adminRoutes.post('/orders/:id/cancel', step((req) => cancelByAdmin(req.params.id, parse(s.reason, req.body).reason)));
+adminRoutes.delete('/orders/:id', h((req) => deleteOrderByAdmin(req.params.id)));
 adminRoutes.post('/orders/:id/complete', step((req) => deliverByAdmin(req.params.id, parse(s.note, req.body).note)));
 adminRoutes.get('/orders/:id/riders', h((req) => admin.ridersForOrder(req.params.id, req.query.kind || 'delivery')));
 adminRoutes.post('/orders/:id/assign', step((req) => {

@@ -175,6 +175,19 @@ export default function GrocerySearchScreen() {
               </View>
             </View>
           ) : null}
+          {settings?.searchHints?.length ? (
+            <View>
+              <Text style={{ fontSize: 14, fontWeight: "700", color: p.text, marginBottom: 8 }}>Popular searches</Text>
+              <View style={styles.matches}>
+                {settings.searchHints.map((hint) => (
+                  <Pill key={hint} onPress={() => setText(hint)}>
+                    <SearchIcon size={14} color={p.gold} />
+                    <Text style={{ fontSize: 12, fontWeight: "600", color: p.text }}>{hint}</Text>
+                  </Pill>
+                ))}
+              </View>
+            </View>
+          ) : null}
           <Popular />
         </ScrollView>
       )}

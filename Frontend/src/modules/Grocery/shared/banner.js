@@ -1,3 +1,13 @@
+/** Curated aesthetic banner card colours matching Backend starter home sections. */
+export const BANNER_PALETTE = [
+  { hex: "#F7E7C6", name: "Warm Champagne" },
+  { hex: "#FADCD1", name: "Soft Peach" },
+  { hex: "#D5EDE0", name: "Fresh Mint" },
+  { hex: "#D8E8F8", name: "Sky Blue" },
+  { hex: "#EEDBF2", name: "Soft Lavender" },
+  { hex: "#D4EFF2", name: "Aqua Mist" },
+]
+
 /** Dark or light text, whichever can be read on this "#RRGGBB" background. */
 export function inkOn(hex) {
   const n = parseInt(String(hex || "").slice(1), 16)

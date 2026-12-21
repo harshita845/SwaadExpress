@@ -6,6 +6,7 @@ import { ValidationError } from '../../../core/auth/errors.js';
 import { percentOf, round2, subMoney, gtMoney, ltMoney } from '../../../utils/money.js';
 import { isSellerOpen } from '../utils/time.js';
 import { idList, isId, listPage, must, oid, paging, searchRegex, slugify } from '../utils/http.js';
+import { correctWords, searchWords, wordRegex } from '../utils/search.js';
 
 /* ---------- who can deliver here ---------- */
 
@@ -186,12 +187,48 @@ export async function listProducts(query, location) {
     const maxPrice = Number(query.maxPrice);
     if (minPrice > 0) filter.minPrice = { $gte: minPrice };
     if (maxPrice > 0) filter.minPrice = { ...filter.minPrice, $lte: maxPrice };
-    // Every typed word has to appear somewhere, so "amul milk" finds milk by Amul.
-    const words = String(query.q || '').trim().split(/\s+/).filter(Boolean).slice(0, 6).map(searchRegex);
-    if (words.length) filter.$and = words.map((word) => ({ $or: [{ name: word }, { brand: word }, { tags: word }] }));
+    const search = String(query.q || '').trim() ? await searchFilter(query.q, filter) : null;
+    if (search) filter.$and = search.and;
 
     const page = await listPage(GroceryProduct, filter, query, { sort: SORTS[query.sort] || SORTS.popular, max: 60 });
-    return { ...page, items: await toViews(page.items, sellers) };
+    return { ...page, ...(search?.note ? { note: search.note } : {}), items: await toViews(page.items, sellers) };
+}
+
+/**
+ * Every typed word has to match, so "amul lassi" finds lassi by Amul. The narrowest way that finds
+ * something wins: the product and its subcategory, then its category, then the tab and the
+ * description, and last the nearest spelling. `note` tells the customer when it was not exact.
+ */
+async function searchFilter(q, base) {
+    const words = searchWords(q);
+    if (!words.length) return { and: [{ _id: null }] };
+    const categories = await GroceryCategory.find({ isActive: true }).select('name type').lean();
+    const build = (list, wide) => list.map((word) => {
+        const regex = wordRegex(word);
+        const ids = (type) => categories.filter((c) => c.type === type && regex.test(c.name)).map((c) => c._id);
+        return { $or: [
+            { name: regex }, { brand: regex }, { tags: regex }, { subcategoryId: { $in: ids('subcategory') } },
+            ...(wide > 0 ? [{ categoryId: { $in: ids('category') } }] : []),
+            ...(wide > 1 ? [{ headerId: { $in: ids('header') } }, { description: regex }] : []),
+        ] };
+    });
+    const narrowest = async (list) => {
+        for (const wide of [0, 1, 2]) {
+            const and = build(list, wide);
+            if (await GroceryProduct.exists({ ...base, $and: and })) return { and, wide };
+        }
+        return null;
+    };
+
+    const found = await narrowest(words);
+    if (found) {
+        const from = found.wide === 1 ? categories.filter((c) => c.type === 'category' && words.some((w) => wordRegex(w).test(c.name))).map((c) => c.name) : [];
+        return { and: found.and, note: from.length ? `Showing items from ${from.slice(0, 2).join(' and ')}` : '' };
+    }
+    const products = await GroceryProduct.find(base).select('name brand tags').limit(3000).lean();
+    const fixed = correctWords(words, [...categories.map((c) => c.name), ...products.flatMap((p) => [p.name, p.brand, ...(p.tags || [])])]);
+    const near = fixed && await narrowest(fixed);
+    return near ? { and: near.and, note: `Showing results for "${fixed.join(' ')}"` } : { and: build(words, 0) };
 }
 
 export async function productDetail(idOrSlug, location) {
@@ -330,11 +367,13 @@ export async function ensureBrand(name, sellerId = null) {
 export async function searchSuggestions(q, location) {
     const text = String(q || '').trim();
     if (text.length < 2) return { products: [], categories: [], brands: [] };
-    const regex = searchRegex(text);
+    const words = searchWords(text);
+    if (!words.length) return { products: [], categories: [], brands: [] };
+    const named = { isActive: true, $and: words.map((word) => ({ name: wordRegex(word) })) };
     const [products, categories, brands] = await Promise.all([
         listProducts({ q: text, limit: 8 }, location),
-        GroceryCategory.find({ name: regex, isActive: true }).select('name slug type image parentId').limit(5).lean(),
-        GroceryBrand.find({ name: regex, isActive: true }).select('name logo').limit(5).lean(),
+        GroceryCategory.find(named).select('name slug type image parentId').limit(5).lean(),
+        GroceryBrand.find(named).select('name logo').limit(5).lean(),
     ]);
     return { products: products.items, categories, brands };
 }

@@ -9,7 +9,7 @@ import { openCoupons } from './pricing.service.js';
 import { getSettings } from './settings.service.js';
 
 const HOME_TILE = 'name slug image icon type parentId';
-const CARD_COLOURS = ['#F6EDCF', '#FCE4D6', '#DDEEE0', '#DCE8F5', '#F3E0EC', '#FFF3C4'];
+const CARD_COLOURS = ['#F7E7C6', '#FADCD1', '#D5EDE0', '#D8E8F8', '#EEDBF2', '#D4EFF2'];
 
 /* ---------- the first home page ---------- */
 

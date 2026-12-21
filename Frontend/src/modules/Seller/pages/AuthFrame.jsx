@@ -325,7 +325,7 @@ export default function AuthFrame({ title, accent, subtitle, wide = false, child
             <Button
               type="button"
               onClick={() => setShowSupportModal(false)}
-              className="w-full bg-[#8C6914] hover:bg-black text-white font-semibold h-9 rounded-xl text-xs transition-colors"
+              className="w-full bg-gold-gradient hover:brightness-105 text-[#17130B] font-bold h-9 rounded-xl text-xs transition-all border border-[#D4AF37]/40"
             >
               Close
             </Button>
@@ -513,7 +513,7 @@ export function PrimaryGoldButton({ busy, busyLabel = "Please wait...", children
     <button
       type="submit"
       disabled={Boolean(busy)}
-      className={`w-full min-h-[54px] py-3.5 px-6 rounded-full font-bold text-white text-[17px] tracking-wide bg-gradient-to-r from-[#A67C1A] via-[#8C6914] to-[#5E4710] hover:brightness-105 active:scale-[0.98] shadow-[0_12px_28px_rgba(140,105,20,0.36)] disabled:opacity-60 disabled:shadow-none transition-all flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8C6914] ${className}`}
+      className={`w-full min-h-[54px] py-3.5 px-6 rounded-full font-bold text-[#17130B] text-[17px] tracking-wide bg-gold-gradient border border-[#D4AF37]/45 hover:brightness-105 active:scale-[0.98] shadow-[0_12px_28px_rgba(212,175,55,0.28)] disabled:opacity-60 disabled:shadow-none transition-all flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8C6914] ${className}`}
     >
       {busy ? (
         <>

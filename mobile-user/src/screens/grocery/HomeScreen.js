@@ -23,9 +23,9 @@ function DeliveryNotes({ settings }) {
   return (
     <View style={styles.notes}>
       {notes.map(([Icon, text]) => (
-        <View key={text} style={styles.note}>
-          <Icon size={16} color={p.gold} />
-          <Text style={{ fontSize: 12, fontWeight: "600", color: p.gold }}>{text}</Text>
+        <View key={text} style={[styles.note, { backgroundColor: p.card, borderColor: p.isDark ? p.border : "#E6D39B" }]}>
+          <Icon size={18} strokeWidth={2.6} color={p.gold} />
+          <Text style={{ fontSize: 14, fontWeight: "800", color: p.gold }}>{text}</Text>
         </View>
       ))}
     </View>
@@ -105,6 +105,6 @@ export default function GroceryHomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  notes: { flexDirection: "row", flexWrap: "wrap", columnGap: 20, rowGap: 6 },
-  note: { flexDirection: "row", alignItems: "center", gap: 6 },
+  notes: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  note: { flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 999, borderWidth: 1, paddingHorizontal: 16, paddingVertical: 8 },
 });
