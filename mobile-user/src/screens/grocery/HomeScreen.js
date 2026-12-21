@@ -34,10 +34,10 @@ function DeliveryNotes({ settings }) {
 
 export default function GroceryHomeScreen() {
   const p = usePalette();
-  const { place, settings } = useStore();
+  const { place, settings, activeStore } = useStore();
   const off = useGroceryOff();
   const [headerId, setHeaderId] = useState("");
-  const query = useQuery(() => groceryPublic.get("/home", { ...place, headerId }), [place, headerId], { every: 60000 }); // a change by the admin shows within a minute
+  const query = useQuery(() => groceryPublic.get("/home", { ...place, headerId, sellerId: activeStore?.sellerId }), [place, headerId, activeStore?.sellerId], { every: 60000 }); // a change by the admin shows within a minute
 
   return (
     <Screen edges={[]} background={p.page} statusBarStyle="light">

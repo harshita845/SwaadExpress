@@ -24,12 +24,12 @@ publicRoutes.get('/settings', h(async () => {
     const settings = await getSettings();
     return { ...publicSettings(settings), searchHints: await home.searchHints(settings) };
 }));
-publicRoutes.get('/home', groceryOn, h((req) => home.homePage(req.query.headerId, at(req))));
+publicRoutes.get('/home', groceryOn, h((req) => home.homePage(req.query.headerId, at(req), req.query.sellerId)));
 publicRoutes.get('/categories', groceryOn, h(() => catalog.categoryTree()));
 publicRoutes.get('/products', groceryOn, h((req) => catalog.listProducts(req.query, at(req))));
 publicRoutes.get('/products/:id', groceryOn, h((req) => catalog.productDetail(req.params.id, at(req))));
 publicRoutes.get('/products/:id/reviews', groceryOn, h((req) => catalog.productReviews(req.params.id, req.query)));
-publicRoutes.get('/search/suggestions', groceryOn, h((req) => catalog.searchSuggestions(req.query.q, at(req))));
+publicRoutes.get('/search/suggestions', groceryOn, h((req) => catalog.searchSuggestions(req.query.q, at(req), req.query.sellerId)));
 publicRoutes.get('/shops', groceryOn, h((req) => catalog.listServingSellers(at(req), req.query)));
 
 /** Everything that belongs to one customer. */
@@ -64,7 +64,10 @@ customerRoutes.post('/orders/:id/return', created(async (req) => {
 }));
 customerRoutes.post('/orders/:id/reorder', h((req) => customer.reorder(me(req), req.params.id)));
 
-customerRoutes.get('/again', groceryOn, h((req) => home.buyAgain(me(req), at(req))));
+customerRoutes.get('/again', groceryOn, h(async (req) => {
+    const sellerId = req.query.sellerId || await customer.activeCartStoreId(me(req));
+    return home.buyAgain(me(req), at(req), sellerId);
+}));
 customerRoutes.get('/wishlist', h((req) => customer.getWishlist(me(req), at(req))));
 customerRoutes.put('/wishlist/:productId', h((req) => customer.setWishlist(me(req), req.params.productId, true)));
 customerRoutes.delete('/wishlist/:productId', h((req) => customer.setWishlist(me(req), req.params.productId, false)));

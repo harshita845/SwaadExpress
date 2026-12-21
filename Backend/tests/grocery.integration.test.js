@@ -287,32 +287,100 @@ test('the last piece is sold once, and one tap twice makes one order', opts, asy
     assert.equal(await stockOf(other), 8);
 });
 
-test('two shops make two orders; cancelling returns stock, wallet money and the coupon once', opts, async () => {
-    const [a, b] = [await newSeller(), await newSeller()];
-    const [pa, pb] = [await newProduct(a, { price: 200 }), await newProduct(b, { price: 100 })];
+test('single-store cart rule: rejects different store, resets on empty/clear, handles legacy carts and races, scopes recommendations', opts, async () => {
+    const [a, b] = [await newSeller({ shopName: 'Rajwada Kirana Store' }), await newSeller({ shopName: 'Fresh Mart' })];
+    const [pa1, pa2, pb] = [
+        await newProduct(a, { name: 'Tata Salt', price: 200 }),
+        await newProduct(a, { name: 'Amul Milk', price: 60 }),
+        await newProduct(b, { name: 'Aashirvaad Atta', price: 100 }),
+    ];
     await ok('POST', '/admin/coupons', { token: ctx.adminToken, body: { code: 'SAVE10', type: 'percent', value: 10, perUserLimit: 1, usageLimit: 5, startsAt: new Date(Date.now() - 1000), endsAt: new Date(Date.now() + 1e7) } });
     const user = await newUser(1000);
-    await addToCart(user, pa, 1);
-    await addToCart(user, pb, 1);
+
+    // Case 1: Empty cart -> Store A locks the cart to Store A.
+    const firstCart = await addToCart(user, pa1, 1);
+    assert.equal(String(firstCart.store.sellerId), String(a.id));
+    assert.equal(firstCart.store.shopName, 'Rajwada Kirana Store');
+
+    // Case 2: Adding another product from Store A succeeds.
+    const secondCart = await addToCart(user, pa2, 1);
+    assert.equal(secondCart.shops.length, 1);
+    assert.equal(secondCart.shops[0].items.length, 2);
+
+    // Case 3: Trying to add a product from Store B is rejected with 409 and DIFFERENT_STORE.
+    const conflict = await fails(409, 'PUT', '/user/cart/items', { token: user.token, body: { productId: pb.id, variantId: pb.variantId, quantity: 1 } }, /Rajwada Kirana Store/);
+    assert.equal(conflict.code, 'DIFFERENT_STORE');
+    assert.equal(conflict.details.currentStoreId, String(a.id));
+    assert.equal(conflict.details.currentStoreName, 'Rajwada Kirana Store');
+    assert.equal(conflict.details.productStoreId, String(b.id));
+    assert.equal(conflict.details.productStoreName, 'Fresh Mart');
+    // Cart stays untouched.
+    assert.equal((await ok('GET', '/user/cart', { token: user.token })).shops[0].items.length, 2);
+
+    // Case 7: Product detail "You may also like" only shows products from the same store.
+    const detailA = await ok('GET', `/products/${pa1.id}?lat=${HOME.lat}&lng=${HOME.lng}`);
+    assert.ok(detailA.similar.length >= 1);
+    assert.ok(detailA.similar.every((item) => String(item.seller._id) === String(a.id)));
+    const detailB = await ok('GET', `/products/${pb.id}?lat=${HOME.lat}&lng=${HOME.lng}`);
+    assert.ok(detailB.similar.every((item) => String(item.seller._id) === String(b.id)));
+
+    // Checkout produces one order for Store A; cancelling returns stock, wallet money and coupon once.
     const res = await order(user, { paymentMethod: 'wallet', couponCode: 'save10' });
     assert.ok(res.success, res.message);
-    assert.equal(res.data.orders.length, 2);
-    assert.equal(res.data.total, 344); // 300 - 30 + 2 x (30 + 2 + 5)
-    assert.equal(await balanceOf(user), 656);
+    assert.equal(res.data.orders.length, 1);
+    assert.equal(res.data.total, 271); // 260 - 26 + (30 + 2 + 5)
+    assert.equal(await balanceOf(user), 729);
+    const savedCartAfterOrder = await m.GroceryCart.findOne({ userId: user.id }).lean();
+    assert.equal(savedCartAfterOrder.storeId, null);
 
-    await addToCart(user, pa, 1);
+    // Coupon cannot be reused while order is active.
+    await addToCart(user, pa1, 1);
     assert.match((await order(user, { couponCode: 'SAVE10' })).message, /already used/);
 
-    const byShop = (s) => res.data.orders.find((o) => String(o.sellerId) === String(s.id))._id;
-    const cancels = await Promise.all([1, 2, 3].map(() => call('POST', `/user/orders/${byShop(a)}/cancel`, { token: user.token, body: {} })));
+    const orderAId = res.data.orders[0]._id;
+    const cancels = await Promise.all([1, 2, 3].map(() => call('POST', `/user/orders/${orderAId}/cancel`, { token: user.token, body: {} })));
     assert.equal(cancels.filter((r) => r.success).length, 1);
-    assert.equal(await balanceOf(user), 873); // 200 - 20 + 37 back
-    assert.equal(await m.GroceryCouponUse.countDocuments({ userId: user.id }), 1, 'the other order still uses the coupon');
-    await ok('POST', `/seller/orders/${byShop(b)}/cancel`, { token: b.token, body: { reason: 'No stock' } });
     assert.equal(await balanceOf(user), 1000);
     assert.equal(await m.GroceryCouponUse.countDocuments({ userId: user.id }), 0);
     assert.equal((await m.GroceryCoupon.findOne({ code: 'SAVE10' })).usedCount, 0);
-    assert.deepEqual([await stockOf(pa), await stockOf(pb)], [50, 50]);
+    assert.equal(await stockOf(pa1), 50);
+
+    // Removing the last item unlocks the cart so Store B can be added.
+    const emptied = await addToCart(user, pa1, 0);
+    assert.equal(emptied.store, null);
+    const switched = await addToCart(user, pb, 1);
+    assert.equal(String(switched.store.sellerId), String(b.id));
+    assert.equal(switched.store.shopName, 'Fresh Mart');
+
+    // Reordering a Store A order while cart has Store B items rejects with DIFFERENT_STORE.
+    const reorderConflict = await fails(409, 'POST', `/user/orders/${orderAId}/reorder`, { token: user.token }, /Fresh Mart/);
+    assert.equal(reorderConflict.code, 'DIFFERENT_STORE');
+
+    // Clearing the cart unlocks it and allows switching to Store A.
+    const cleared = await ok('DELETE', '/user/cart', { token: user.token });
+    assert.equal(cleared.store, null);
+    const backToA = await addToCart(user, pa1, 1);
+    assert.equal(String(backToA.store.sellerId), String(a.id));
+
+    // Legacy cart compatibility: existing cart missing storeId still blocks Store B and backfills storeId.
+    const legacyUser = await newUser();
+    await m.GroceryCart.collection.insertOne({ userId: legacyUser.id, items: [{ productId: oid(), variantId: oid(), quantity: 1 }] }); // orphan ignored
+    await m.GroceryCart.collection.updateOne({ userId: legacyUser.id }, { $set: { items: [{ productId: new mongoose.Types.ObjectId(pa1.id), variantId: new mongoose.Types.ObjectId(pa1.variantId), quantity: 1 }] } });
+    const legacyConflict = await fails(409, 'PUT', '/user/cart/items', { token: legacyUser.token, body: { productId: pb.id, variantId: pb.variantId, quantity: 1 } }, /Rajwada Kirana Store/);
+    assert.equal(legacyConflict.code, 'DIFFERENT_STORE');
+    assert.equal(String((await m.GroceryCart.findOne({ userId: legacyUser.id }).lean()).storeId), String(a.id));
+
+    // Concurrent race on an empty cart: only one store wins, the other gets 409 DIFFERENT_STORE.
+    const racer = await newUser();
+    const race = await Promise.all([
+        call('PUT', '/user/cart/items', { token: racer.token, body: { productId: pa1.id, variantId: pa1.variantId, quantity: 1 } }),
+        call('PUT', '/user/cart/items', { token: racer.token, body: { productId: pb.id, variantId: pb.variantId, quantity: 1 } }),
+    ]);
+    assert.equal(race.filter((r) => r.success).length, 1);
+    const loser = race.find((r) => !r.success);
+    assert.equal(loser.status, 409);
+    assert.equal(loser.code, 'DIFFERENT_STORE');
+    assert.equal((await ok('GET', '/user/cart', { token: racer.token })).shops.length, 1);
 });
 
 test('checkout refuses what it should', opts, async () => {

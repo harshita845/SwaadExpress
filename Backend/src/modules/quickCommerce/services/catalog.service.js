@@ -236,15 +236,27 @@ export async function productDetail(idOrSlug, location) {
     const product = must(await GroceryProduct.findOne({ ...key, ...VISIBLE }).lean(), 'Product');
     const seller = must(await GrocerySeller.findOne({ _id: product.sellerId, status: 'approved', isActive: true }).select(SELLER_CARD).lean(), 'Product');
     const sellers = await servingSellers(location);
-    const similar = await GroceryProduct.find({
-        ...VISIBLE, categoryId: product.categoryId, _id: { $ne: product._id }, sellerId: { $in: sellers.map((s) => s._id) }, totalStock: { $gte: 1 },
+    // "You may also like" must only show products from the same store.
+    const sameCategory = await GroceryProduct.find({
+        ...VISIBLE, categoryId: product.categoryId, _id: { $ne: product._id }, sellerId: product.sellerId, totalStock: { $gte: 1 },
     }).sort({ soldCount: -1 }).limit(12).lean();
+    const similar = sameCategory.length >= 12
+        ? sameCategory
+        : [
+            ...sameCategory,
+            ...await GroceryProduct.find({
+                ...VISIBLE,
+                _id: { $nin: [product._id, ...sameCategory.map((p) => p._id)] },
+                sellerId: product.sellerId,
+                totalStock: { $gte: 1 },
+            }).sort({ soldCount: -1 }).limit(12 - sameCategory.length).lean(),
+        ];
     const campaigns = await campaignsFor([product._id]);
     const serving = sellers.find((s) => String(s._id) === String(seller._id));
     return {
         product: { ...productView(product, campaigns.get(String(product._id)), seller, { full: true }), deliverable: Boolean(serving) },
         seller: sellerCard(serving || seller),
-        similar: await toViews(similar, sellers),
+        similar: await toViews(similar, [serving || seller]),
         reviews: await productReviews(product._id, { limit: 5 }),
     };
 }
@@ -364,14 +376,14 @@ export async function ensureBrand(name, sellerId = null) {
 
 /* ---------- search suggestions ---------- */
 
-export async function searchSuggestions(q, location) {
+export async function searchSuggestions(q, location, sellerId = '') {
     const text = String(q || '').trim();
     if (text.length < 2) return { products: [], categories: [], brands: [] };
     const words = searchWords(text);
     if (!words.length) return { products: [], categories: [], brands: [] };
     const named = { isActive: true, $and: words.map((word) => ({ name: wordRegex(word) })) };
     const [products, categories, brands] = await Promise.all([
-        listProducts({ q: text, limit: 8 }, location),
+        listProducts({ q: text, limit: 8, ...(sellerId && isId(sellerId) ? { sellerId } : {}) }, location),
         GroceryCategory.find(named).select('name slug type image parentId').limit(5).lean(),
         GroceryBrand.find(named).select('name logo').limit(5).lean(),
     ]);

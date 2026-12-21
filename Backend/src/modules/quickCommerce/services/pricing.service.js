@@ -224,8 +224,15 @@ export async function buildQuote({ userId, items, address = null, couponCode = '
 
 /** The quote without anything only the server should know (commission, purchase rates). */
 export function quoteView({ settings, shops, issues, coupon, couponError, totals, walletBalance }) {
+    const active = shops[0]
+        ? { sellerId: shops[0].seller._id, shopName: shops[0].seller.shopName }
+        : (() => {
+            const first = issues.find((i) => i.sellerId);
+            return first ? { sellerId: first.sellerId, shopName: first.shopName || '' } : null;
+        })();
     return {
         etaLabel: settings.etaLabel,
+        store: active,
         shops: shops.map((shop) => ({
             sellerId: shop.seller._id,
             shopName: shop.seller.shopName,

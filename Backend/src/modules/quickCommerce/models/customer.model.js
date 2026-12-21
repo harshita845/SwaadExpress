@@ -6,6 +6,8 @@ const { ObjectId } = Schema.Types;
 const cartSchema = new Schema(
     {
         userId: { type: ObjectId, ref: 'FoodUser', required: true, unique: true },
+        /** Active store locking the grocery cart; null when empty. Legacy carts derive it from items. */
+        storeId: { type: ObjectId, ref: 'GrocerySeller', default: null },
         items: {
             type: [{
                 _id: false,

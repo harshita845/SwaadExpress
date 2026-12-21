@@ -14,14 +14,26 @@ import { Button, CARD, Empty, GOLD_TEXT, Loaded, Picture, Skeleton, SOFT_TEXT } 
 
 /** Puts an old order's items back in the cart and opens it. */
 export function useReorder() {
-  const { setCart } = useStore()
+  const { setCart, openStoreConflict } = useStore()
   const navigate = useNavigate()
   const { busy, run } = useAction()
   const reorder = (orderId) => run(async () => {
-    const { cart, skipped } = await userApi.post(`/orders/${orderId}/reorder`)
-    setCart(cart)
-    if (skipped.length) toast.message(`Not available now: ${skipped.join(", ")}`)
-    navigate("/grocery/cart")
+    try {
+      const { cart, skipped } = await userApi.post(`/orders/${orderId}/reorder`)
+      setCart(cart)
+      if (skipped.length) toast.message(`Not available now: ${skipped.join(", ")}`)
+      navigate("/grocery/cart")
+    } catch (err) {
+      if (openStoreConflict(err, {
+        run: async () => {
+          const { cart, skipped } = await userApi.post(`/orders/${orderId}/reorder`)
+          setCart(cart)
+          if (skipped.length) toast.message(`Not available now: ${skipped.join(", ")}`)
+          navigate("/grocery/cart")
+        },
+      })) return
+      throw err
+    }
   }, { key: orderId })
   return { busy, reorder }
 }

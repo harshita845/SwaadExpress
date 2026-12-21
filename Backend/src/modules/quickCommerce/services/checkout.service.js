@@ -178,7 +178,7 @@ export async function placeOrder(userId, input) {
                 });
             }
             // An unpaid order keeps the cart, so a failed payment does not lose it.
-            if (!waiting) await GroceryCart.updateOne({ userId }, { $set: { items: [] } }, sessionOpts(session));
+            if (!waiting) await GroceryCart.updateOne({ userId }, { $set: { items: [], storeId: null } }, sessionOpts(session));
             return doc.toObject();
         });
     } catch (err) {
@@ -234,7 +234,7 @@ async function markPaid(checkoutId, paymentId) {
                 },
                 sessionOpts(session),
             );
-            await GroceryCart.updateOne({ userId: checkout.userId }, { $set: { items: [] } }, sessionOpts(session));
+            await GroceryCart.updateOne({ userId: checkout.userId }, { $set: { items: [], storeId: null } }, sessionOpts(session));
             return 'placed';
         }
         const late = await GroceryCheckout.findOneAndUpdate(

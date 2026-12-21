@@ -177,8 +177,8 @@ function Reveal({ children, className, style }) {
 }
 
 function Again({ section }) {
-  const { place, signedIn } = useStore()
-  const { data } = useQuery(async () => (signedIn ? userApi.get("/again", place || {}) : []), [signedIn, place])
+  const { place, signedIn, activeStore } = useStore()
+  const { data } = useQuery(async () => (signedIn ? userApi.get("/again", { ...(place || {}), sellerId: activeStore?.sellerId }) : []), [signedIn, place, activeStore?.sellerId])
   return data?.length ? <Frame section={section}>{section.layout === "grid" ? <ProductGrid products={data} /> : <ProductRow products={data} />}</Frame> : null
 }
 

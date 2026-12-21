@@ -3,7 +3,7 @@ import { GroceryCampaign, GroceryCampaignEntry, GroceryHomeSection } from '../mo
 import { GroceryOrder } from '../models/order.model.js';
 import { GrocerySettings } from '../models/settings.model.js';
 import { ORDER_STATUS } from '../constants.js';
-import { oid } from '../utils/http.js';
+import { isId, oid } from '../utils/http.js';
 import { SORTS, VISIBLE, productsByIds, sellerCard, servingSellers, toViews } from './catalog.service.js';
 import { openCoupons } from './pricing.service.js';
 import { getSettings } from './settings.service.js';
@@ -109,7 +109,11 @@ async function brandsOf(section, sellers) {
 
 async function productsOf(section, sellers, location) {
     // Picked products first; otherwise the rule (categories, shops, sort order) fills the row.
-    if (section.productIds.length) return { products: (await productsByIds(section.productIds, location)).slice(0, section.limit) };
+    if (section.productIds.length) {
+        const picked = await productsByIds(section.productIds, location);
+        const allowed = new Set(sellers.map((s) => String(s._id)));
+        return { products: picked.filter((p) => allowed.has(String(p.seller?._id))).slice(0, section.limit) };
+    }
     let sellerIds = sellers.map((s) => s._id);
     if (section.sellerIds.length) {
         const chosen = new Set(section.sellerIds.map(String));
@@ -136,7 +140,7 @@ async function productsOf(section, sellers, location) {
 
 /* ---------- the page ---------- */
 
-export async function homePage(headerId, location) {
+export async function homePage(headerId, location, sellerId = '') {
     const tab = headerId ? oid(headerId) : null;
     const load = (id) => GroceryHomeSection.find({ headerId: id, isActive: true }).sort({ order: 1, createdAt: 1 }).limit(30).lean();
     if (!tab) await ensureStarterHome();
@@ -145,6 +149,12 @@ export async function homePage(headerId, location) {
         load(tab),
         GroceryCategory.find({ type: 'header', isActive: true }).sort({ sortOrder: 1, name: 1 }).select('name slug image icon headerColor headerTextColor').lean(),
     ]);
+    // When the customer has an active cart store, scope product/deal/brand sections to that store
+    // while still keeping the "Shops near you" row intact so they can browse or switch stores.
+    const scopedId = sellerId && isId(sellerId) ? String(sellerId) : '';
+    const scopedSellers = scopedId ? sellers.filter((s) => String(s._id) === scopedId) : sellers;
+    const productSellers = scopedSellers.length ? scopedSellers : sellers;
+    const activeScopedId = scopedSellers.length ? scopedId : '';
     // A tab the admin has not arranged shows the automatic parts of the home page for that tab only.
     const sections = own.length || !tab ? own : (await load(null))
         .filter((s) => ['categories', 'products', 'brands'].includes(s.type) && !s.categoryIds.length && !s.productIds.length && !s.sellerIds.length && !s.brandIds.length)
@@ -157,15 +167,15 @@ export async function homePage(headerId, location) {
         notice: async (s) => ({ messages: s.messages }),
         categories: async (s) => ({ categories: await categoriesOf(s) }),
         coupons: async (s) => ({ coupons: (await openCoupons()).slice(0, s.limit) }),
-        campaign: async (s) => ({ campaigns: await campaignsOf(s, sellers) }),
-        brands: async (s) => ({ brands: await brandsOf(s, sellers) }),
+        campaign: async (s) => ({ campaigns: await campaignsOf(s, productSellers) }),
+        brands: async (s) => ({ brands: await brandsOf(s, productSellers) }),
         sellers: async (s) => {
             const chosen = new Set(s.sellerIds.map(String));
             return { sellers: (chosen.size ? sellers.filter((x) => chosen.has(String(x._id))) : sellers).slice(0, s.limit).map(sellerCard) };
         },
         again: async () => ({}), // personal: the app asks for it when the customer is signed in
-        products: (s) => productsOf(s, sellers, location),
-        offer: (s) => productsOf(s, sellers, location),
+        products: (s) => productsOf(activeScopedId && !s.sellerIds.length ? { ...s, sellerIds: [oid(activeScopedId)] } : s, productSellers, location),
+        offer: (s) => productsOf(activeScopedId && !s.sellerIds.length ? { ...s, sellerIds: [oid(activeScopedId)] } : s, productSellers, location),
     };
     const filled = await Promise.all(sections.map(async (s) => ({
         _id: s._id, type: s.type, title: s.title, subtitle: s.subtitle, image: s.image, backgroundColor: s.backgroundColor, layout: s.layout, columns: s.columns, limit: s.limit,
@@ -177,12 +187,13 @@ export async function homePage(headerId, location) {
 }
 
 /** What this customer has bought before, most often first, if it can be delivered now. */
-export async function buyAgain(userId, location) {
-    const orders = await GroceryOrder.find({ userId, status: ORDER_STATUS.DELIVERED }).sort({ createdAt: -1 }).limit(30).select('items.productId').lean();
+export async function buyAgain(userId, location, sellerId = '') {
+    const filter = { userId, status: ORDER_STATUS.DELIVERED, ...(sellerId && isId(sellerId) ? { sellerId: oid(sellerId) } : {}) };
+    const orders = await GroceryOrder.find(filter).sort({ createdAt: -1 }).limit(30).select('items.productId').lean();
     const times = new Map();
     for (const id of orders.flatMap((o) => o.items.map((i) => String(i.productId)))) times.set(id, (times.get(id) || 0) + 1);
     const ids = [...times].sort((a, b) => b[1] - a[1]).slice(0, 40).map(([id]) => oid(id));
-    return ids.length ? (await productsByIds(ids, location)).filter((p) => p.inStock).slice(0, 20) : [];
+    return ids.length ? (await productsByIds(ids, location)).filter((p) => p.inStock && (!sellerId || !isId(sellerId) || String(p.seller?._id) === String(sellerId))).slice(0, 20) : [];
 }
 
 /** Words that take turns in the search box: the admin's own, or else category names. */

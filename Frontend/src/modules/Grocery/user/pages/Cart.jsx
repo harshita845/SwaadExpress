@@ -106,7 +106,7 @@ const Choice = ({ icon: Icon, title, note, on, disabled, onPick }) => (
 )
 
 export default function Cart() {
-  const { settings, cart, savingCart, itemCount, coupon: couponCode, setCoupon: setCouponCode } = useStore()
+  const { settings, cart, reloadCart, savingCart, itemCount, coupon: couponCode, setCoupon: setCouponCode } = useStore()
   const { addresses, userProfile } = useProfile()
   const navigate = useNavigate()
   const { busy, run } = useAction()
@@ -117,6 +117,8 @@ export default function Cart() {
   const [useWallet, setUseWallet] = useState(false)
   const [method, setMethod] = useState(() => localStorage.getItem("grocery_pay") || "")
   const [instructions, setInstructions] = useState("")
+
+  useEffect(() => { reloadCart() }, [reloadCart])
 
   const usable = addresses.filter(pointOf)
   const address = usable.find((a) => addressId(a) === chosenId) || usable.find((a) => a.isDefault) || usable[0] || null

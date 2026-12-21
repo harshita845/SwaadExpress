@@ -183,7 +183,7 @@ function CouponSheet({ onPick, onClose }) {
 
 export default function GroceryCartScreen() {
   const p = usePalette();
-  const { settings, cart, savingCart, itemCount, coupon: couponCode, setCoupon: setCouponCode } = useStore();
+  const { settings, cart, reloadCart, savingCart, itemCount, coupon: couponCode, setCoupon: setCouponCode } = useStore();
   const { addresses = [], userProfile } = useProfile();
   const { busy, run } = useAction();
 
@@ -196,6 +196,10 @@ export default function GroceryCartScreen() {
   useEffect(() => {
     store.get(PAY_KEY, "").then((saved) => setMethod((now) => now || saved || ""));
   }, []);
+
+  useEffect(() => {
+    reloadCart();
+  }, [reloadCart]);
 
   const usable = addresses.filter(pointOf);
   const address = usable.find((a) => addressId(a) === chosenId) || usable.find((a) => a.isDefault) || usable[0] || null;

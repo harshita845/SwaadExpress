@@ -13,19 +13,82 @@ import { notify, notifyAdmins } from './notify.service.js';
 
 const MAX_CART_ROWS = 60;
 
+export class DifferentStoreError extends Error {
+    constructor({ currentStoreId, currentStoreName, productStoreId, productStoreName }) {
+        const label = currentStoreName || 'another store';
+        super(`Your cart already contains items from ${label}. You can only order products from one store at a time.`);
+        this.name = 'DifferentStoreError';
+        this.statusCode = 409;
+        this.code = 'DIFFERENT_STORE';
+        this.exposeCode = true;
+        this.details = {
+            currentStoreId: currentStoreId ? String(currentStoreId) : null,
+            currentStoreName: label,
+            productStoreId: productStoreId ? String(productStoreId) : null,
+            productStoreName: productStoreName || '',
+        };
+    }
+}
+
+/** Resolves the store owning the cart; safely derives it from items for legacy carts without storeId. */
+async function resolveCartStore(cart) {
+    if (!cart?.items?.length) return null;
+    let storeId = cart.storeId || null;
+    if (!storeId) {
+        const productIds = cart.items.map((i) => i.productId);
+        const products = await GroceryProduct.find({ _id: { $in: productIds } }).select('sellerId').lean();
+        const sellerByProduct = new Map(products.map((p) => [String(p._id), p.sellerId]));
+        for (const item of cart.items) {
+            const sid = sellerByProduct.get(String(item.productId));
+            if (sid) {
+                storeId = sid;
+                break;
+            }
+        }
+    }
+    if (!storeId) return null;
+    const seller = await GrocerySeller.findById(storeId).select('shopName').lean();
+    return { storeId, shopName: seller?.shopName || '' };
+}
+
+/** Returns the active store id locking this user's grocery cart, or null if empty. */
+export async function activeCartStoreId(userId) {
+    const cart = await GroceryCart.findOne({ userId }).select('storeId items.productId').lean();
+    const resolved = await resolveCartStore(cart);
+    return resolved?.storeId || null;
+}
+
 export async function cartView(userId, options = {}) {
     const cart = await GroceryCart.findOne({ userId }).lean();
     return quoteView(await buildQuote({ userId, items: cart?.items || [], ...options }));
 }
 
-/** Sets a quantity; 0 removes the row. One atomic step, so quick taps cannot double a row. */
+/** Sets a quantity; 0 removes the row. Enforces one store per grocery cart atomically. */
 export async function setCartItem(userId, { productId, variantId, quantity }) {
+    let product = null;
     if (quantity > 0) {
-        const product = await GroceryProduct.findOne({ _id: productId, 'variants._id': variantId, isDeleted: false, isActive: true, approvalStatus: 'approved' }).select('variants maxPerOrder name').lean();
+        product = await GroceryProduct.findOne({ _id: productId, 'variants._id': variantId, isDeleted: false, isActive: true, approvalStatus: 'approved' }).select('variants maxPerOrder name sellerId').lean();
         if (!product) throw new ValidationError('This product is no longer available');
         if (quantity > product.maxPerOrder) throw new ValidationError(`You can order up to ${product.maxPerOrder}`);
         const { stock } = product.variants.find((v) => String(v._id) === String(variantId));
         if (stock < quantity) throw new ValidationError(stock < 1 ? `${product.name} is out of stock` : `Only ${Math.floor(stock)} left`);
+
+        const existingCart = await GroceryCart.findOne({ userId: oid(userId) }).select('storeId items.productId').lean();
+        const existingStore = await resolveCartStore(existingCart);
+        if (existingStore) {
+            if (!existingCart.storeId) {
+                await GroceryCart.updateOne({ _id: existingCart._id, storeId: null }, { $set: { storeId: existingStore.storeId } });
+            }
+            if (String(existingStore.storeId) !== String(product.sellerId)) {
+                const productSeller = await GrocerySeller.findById(product.sellerId).select('shopName').lean();
+                throw new DifferentStoreError({
+                    currentStoreId: existingStore.storeId,
+                    currentStoreName: existingStore.shopName,
+                    productStoreId: product.sellerId,
+                    productStoreName: productSeller?.shopName || '',
+                });
+            }
+        }
     }
     const row = { productId: oid(productId), variantId: oid(variantId) };
     const others = {
@@ -42,20 +105,42 @@ export async function setCartItem(userId, { productId, variantId, quantity }) {
             { $concatArrays: [{ $ifNull: ['$items', []] }, [{ ...row, quantity }]] },
         ],
     };
-    const save = () => GroceryCart.findOneAndUpdate(
-        { userId: oid(userId) }, [{ $set: { items: { $slice: [next, MAX_CART_ROWS] }, updatedAt: '$$NOW' } }], { upsert: true, new: true },
-    ).lean();
+    const filter = quantity > 0
+        ? {
+            userId: oid(userId),
+            $or: [{ items: { $size: 0 } }, { items: { $exists: false } }, { storeId: product.sellerId }],
+        }
+        : { userId: oid(userId) };
+    const setStage = quantity > 0
+        ? { items: { $slice: [next, MAX_CART_ROWS] }, storeId: product.sellerId, updatedAt: '$$NOW' }
+        : { items: { $slice: [next, MAX_CART_ROWS] }, storeId: { $cond: [{ $eq: [{ $size: others }, 0] }, null, '$storeId'] }, updatedAt: '$$NOW' };
+
+    const save = () => GroceryCart.findOneAndUpdate(filter, [{ $set: setStage }], { upsert: true, new: true }).lean();
     try {
         await save();
     } catch (err) {
         if (err?.code !== 11000) throw err;
-        await save(); // the cart was created by another tap at the same moment
+        // Another tap populated or created the cart at the same moment; verify it still matches this store.
+        if (quantity > 0) {
+            const latestCart = await GroceryCart.findOne({ userId: oid(userId) }).select('storeId items.productId').lean();
+            const latestStore = await resolveCartStore(latestCart);
+            if (latestStore && String(latestStore.storeId) !== String(product.sellerId)) {
+                const productSeller = await GrocerySeller.findById(product.sellerId).select('shopName').lean();
+                throw new DifferentStoreError({
+                    currentStoreId: latestStore.storeId,
+                    currentStoreName: latestStore.shopName,
+                    productStoreId: product.sellerId,
+                    productStoreName: productSeller?.shopName || '',
+                });
+            }
+        }
+        await save();
     }
     return cartView(userId);
 }
 
 export async function clearCart(userId) {
-    await GroceryCart.updateOne({ userId }, { $set: { items: [] } });
+    await GroceryCart.updateOne({ userId }, { $set: { items: [], storeId: null } });
     return cartView(userId);
 }
 
@@ -67,6 +152,7 @@ export async function reorder(userId, orderId) {
         try {
             await setCartItem(userId, item);
         } catch (err) {
+            if (err?.code === 'DIFFERENT_STORE') throw err;
             if (!(err instanceof ValidationError)) throw err;
             skipped.push(item.name);
         }

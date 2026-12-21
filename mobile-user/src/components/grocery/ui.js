@@ -331,8 +331,9 @@ function VariantSheet({ product, onClose }) {
 
 export function ProductCard({ product, width }) {
   const p = usePalette();
-  const { quantities, setQuantity, wishlist, toggleWish } = useStore();
-  const [choosing, setChoosing] = useState(false);
+  const { quantities, setQuantity, wishlist, toggleWish, conflictSeq } = useStore();
+  const [choosingAt, setChoosingAt] = useState(null);
+  const choosing = choosingAt !== null && choosingAt === conflictSeq;
   const main = product.variants.find((v) => v.inStock) || product.variants[0];
   const many = product.variants.length > 1;
   const quantity = product.variants.reduce((sum, v) => sum + (quantities[v._id] || 0), 0);
@@ -367,7 +368,7 @@ export function ProductCard({ product, width }) {
             {product.name}
           </Text>
         </Pressable>
-        <Pressable disabled={!many} onPress={() => setChoosing(true)} style={styles.sizeRow} accessibilityLabel={many ? "See all sizes" : undefined}>
+        <Pressable disabled={!many} onPress={() => setChoosingAt(conflictSeq)} style={styles.sizeRow} accessibilityLabel={many ? "See all sizes" : undefined}>
           <Text numberOfLines={1} style={{ fontSize: 12, color: p.soft, flexShrink: 1 }}>
             {main.name || product.brand}
           </Text>
@@ -385,7 +386,7 @@ export function ProductCard({ product, width }) {
               label={product.name}
               quantity={quantity}
               max={main.maxQuantity}
-              onMore={many ? () => setChoosing(true) : undefined}
+              onMore={many ? () => setChoosingAt(conflictSeq) : undefined}
               onChange={(n) => setQuantity(product._id, main._id, n)}
             />
           ) : (
@@ -393,7 +394,7 @@ export function ProductCard({ product, width }) {
           )}
         </View>
       </View>
-      {choosing ? <VariantSheet product={product} onClose={() => setChoosing(false)} /> : null}
+      {choosing ? <VariantSheet product={product} onClose={() => setChoosingAt(null)} /> : null}
     </Card>
   );
 }

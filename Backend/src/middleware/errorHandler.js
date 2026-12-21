@@ -16,7 +16,9 @@ const errorHandler = (err, req, res, next) => {
     res.status(statusCode).json({
         success: false,
         message,
-        error: message
+        error: message,
+        ...(err.exposeCode && err.code ? { code: err.code } : {}),
+        ...(err.exposeCode && err.details ? { details: err.details } : {}),
     });
 };
 

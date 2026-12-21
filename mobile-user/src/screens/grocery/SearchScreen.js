@@ -1,5 +1,5 @@
 // Grocery search (web: Grocery/user/pages/Search.jsx).
-import { History, Mic, Search as SearchIcon, X } from "lucide-react-native";
+import { History, Mic, Search as SearchIcon, Store, X } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import Text from "../../components/ui/Text";
@@ -25,10 +25,10 @@ function Pill({ onPress, children }) {
   );
 }
 
-function Matches({ q }) {
+function Matches({ q, sellerId }) {
   const p = usePalette();
   const { place } = useStore();
-  const { data } = useQuery(() => groceryPublic.get("/search/suggestions", { q, ...place }), [q, place]);
+  const { data } = useQuery(() => groceryPublic.get("/search/suggestions", { q, ...place, sellerId }), [q, place, sellerId]);
   if (!data?.categories.length && !data?.brands.length) return null;
   return (
     <View style={styles.matches}>
@@ -48,9 +48,9 @@ function Matches({ q }) {
   );
 }
 
-function Popular() {
+function Popular({ sellerId }) {
   const { place } = useStore();
-  const { data } = useQuery(() => groceryPublic.get("/products", { ...place, limit: 12, inStock: true }), [place]);
+  const { data } = useQuery(() => groceryPublic.get("/products", { ...place, limit: 12, inStock: true, sellerId }), [place, sellerId]);
   return data?.items.length ? (
     <View>
       <SectionTitle title="Popular near you" />
@@ -61,14 +61,17 @@ function Popular() {
 
 export default function GrocerySearchScreen() {
   const p = usePalette();
-  const { settings } = useStore();
+  const { settings, activeStore } = useStore();
   const off = useGroceryOff();
   const [text, setText] = useState("");
   const [q, setQ] = useState("");
   const [sort, setSort] = useState("");
+  const [showAllStores, setShowAllStores] = useState(false);
   const [past, setPast] = useState([]);
   const input = useRef(null);
   const { isListening, startListening } = useVoiceSearch((words) => setText(words), { onUnavailable: () => input.current?.focus() });
+  const storeScoped = Boolean(activeStore?.sellerId && !showAllStores);
+  const scopedSellerId = storeScoped ? activeStore.sellerId : "";
 
   useEffect(() => {
     store.get(KEY, []).then((saved) => setPast(Array.isArray(saved) ? saved : []));
@@ -141,12 +144,29 @@ export default function GrocerySearchScreen() {
 
   return (
     <GroceryScreen title="Search" back="/grocery" scroll={false} action={q ? <SortButton value={sort} onChange={setSort} /> : null}>
-      <View style={{ paddingHorizontal: 16, paddingBottom: 16 }}>{box}</View>
+      <View style={{ paddingHorizontal: 16, paddingBottom: activeStore?.sellerId ? 10 : 16 }}>{box}</View>
+      {activeStore?.sellerId ? (
+        <View style={{ paddingHorizontal: 16, paddingBottom: 12 }}>
+          <View style={[styles.scopeBar, { borderColor: p.border, backgroundColor: p.tint }]}>
+            <View style={styles.scopeLabel}>
+              <Store size={14} color={p.gold} />
+              <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: "600", color: p.text, flexShrink: 1 }}>
+                {storeScoped ? `Searching in ${activeStore.shopName || "your cart store"}` : "Searching all stores"}
+              </Text>
+            </View>
+            <Pressable onPress={() => setShowAllStores((v) => !v)} hitSlop={8} accessibilityRole="button">
+              <Text style={{ fontSize: 12, fontWeight: "700", color: p.gold, textDecorationLine: "underline" }}>
+                {storeScoped ? "Show all stores" : `Only ${activeStore.shopName || "cart store"}`}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
       {q ? (
         <ProductList
-          filters={{ q, sort }}
-          header={<Matches q={q} />}
-          empty={<Empty icon={SearchIcon} title={`Nothing found for "${q}"`} text="Check the spelling, or try a shorter word." />}
+          filters={{ q, sort, ...(scopedSellerId ? { sellerId: scopedSellerId } : {}) }}
+          header={<Matches q={q} sellerId={scopedSellerId} />}
+          empty={<Empty icon={SearchIcon} title={`Nothing found for "${q}"`} text={storeScoped ? `No matches in ${activeStore?.shopName || "your cart store"}. Try showing all stores.` : "Check the spelling, or try a shorter word."} />}
         />
       ) : (
         <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32, gap: 28 }} keyboardShouldPersistTaps="handled">
@@ -188,7 +208,7 @@ export default function GrocerySearchScreen() {
               </View>
             </View>
           ) : null}
-          <Popular />
+          <Popular sellerId={scopedSellerId} />
         </ScrollView>
       )}
     </GroceryScreen>
@@ -201,4 +221,6 @@ const styles = StyleSheet.create({
   pill: { flexDirection: "row", alignItems: "center", gap: 6, borderRadius: 999, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 8 },
   matches: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 16 },
   pastHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 },
+  scopeBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 8 },
+  scopeLabel: { flexDirection: "row", alignItems: "center", gap: 6, flex: 1, minWidth: 0 },
 });

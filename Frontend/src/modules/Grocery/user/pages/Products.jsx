@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useSearchParams } from "react-router-dom"
+import { Store } from "lucide-react"
 import { cn } from "@food/utils/utils"
 import { useQuery } from "../../shared/hooks"
 import { publicApi } from "../api"
 import { Screen } from "../Layout"
 import { useStore } from "../store"
-import { Button, Empty, GridSkeleton, ProductGrid, SOFT_TEXT } from "../ui"
+import { Button, Empty, GOLD_TEXT, GridSkeleton, ProductGrid, SOFT_TEXT } from "../ui"
 
 const SORTS = [["", "Popular"], ["price_low", "Price: low to high"], ["price_high", "Price: high to low"], ["discount", "Biggest discount"], ["rating", "Top rated"], ["newest", "Newest"]]
 const PAGE = 30
@@ -61,9 +62,13 @@ export function SortSelect({ value, onChange }) {
 
 /** Products of one category, shop, campaign or brand. */
 export default function Products() {
+  const { activeStore } = useStore()
   const [params, setParams] = useSearchParams()
+  const [showAllStores, setShowAllStores] = useState(false)
   const { title, ...filters } = Object.fromEntries(params)
   const tree = useQuery(() => publicApi.get("/categories"))
+  const storeScoped = Boolean(activeStore?.sellerId && !filters.sellerId && !showAllStores)
+  const effectiveFilters = storeScoped ? { ...filters, sellerId: activeStore.sellerId } : filters
 
   const headers = tree.data || []
   const all = headers.flatMap((h) => [h, ...h.children, ...h.children.flatMap((c) => c.children)])
@@ -89,8 +94,19 @@ export default function Products() {
           {group.children.map((c) => <Chip key={c._id} on={filters[level] === c._id} onClick={() => pick(c._id)}>{c.name}</Chip>)}
         </div>
       )}
+      {activeStore?.sellerId && !filters.sellerId && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#ECE5D3] bg-[#FBF7EB] px-3.5 py-2 text-xs dark:border-[#2A2418] dark:bg-[#1C1810]">
+          <span className="flex items-center gap-1.5 font-semibold text-gray-800 dark:text-gray-200">
+            <Store className={cn("h-3.5 w-3.5 shrink-0", GOLD_TEXT)} />
+            {storeScoped ? `Showing items from ${activeStore.shopName || "your cart store"}` : "Showing items from all stores"}
+          </span>
+          <button type="button" onClick={() => setShowAllStores((v) => !v)} className={cn("shrink-0 font-bold underline underline-offset-2", GOLD_TEXT)}>
+            {storeScoped ? "Show all stores" : `Only ${activeStore.shopName || "cart store"}`}
+          </button>
+        </div>
+      )}
       {filters.sellerId && <p className={cn("-mt-2 mb-4 text-xs", SOFT_TEXT)}>Everything this shop delivers to you</p>}
-      <ProductList filters={filters} />
+      <ProductList filters={effectiveFilters} />
     </Screen>
   )
 }

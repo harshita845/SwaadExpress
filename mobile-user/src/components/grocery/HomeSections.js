@@ -246,8 +246,8 @@ function Frame({ section: { type, title, subtitle, backgroundColor, more }, chil
 }
 
 function Again({ section }) {
-  const { place, signedIn } = useStore();
-  const { data } = useQuery(async () => (signedIn ? groceryUser.get("/again", place || {}) : []), [signedIn, place]);
+  const { place, signedIn, activeStore } = useStore();
+  const { data } = useQuery(async () => (signedIn ? groceryUser.get("/again", { ...(place || {}), sellerId: activeStore?.sellerId }) : []), [signedIn, place, activeStore?.sellerId]);
   if (!data?.length) return null;
   return <Frame section={section}>{section.layout === "grid" ? <ProductGrid products={data} /> : <ProductRow products={data} />}</Frame>;
 }

@@ -2,11 +2,13 @@
 // updates (web: Grocery/user/store.jsx). Mounted by app/grocery/_layout.js only.
 import { router, usePathname } from "expo-router";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { AppState } from "react-native";
 import { groceryUser } from "../../api/grocery";
 import { useAuth } from "../../context/AuthContext";
 import { useAppLocation } from "../../context/LocationContext";
 import { subscribeToUserEvents } from "../../lib/socket";
 import { toast } from "../ui/Toast";
+import DifferentStoreModal from "./DifferentStoreModal";
 import { emitOrderEvent } from "./hooks";
 import { useGrocerySettings } from "./settings";
 
@@ -38,8 +40,37 @@ export function GroceryStoreProvider({ children }) {
   /* ---------- cart ---------- */
   const [cart, setCart] = useState(null);
   const [wanted, setWanted] = useState({}); // variant id -> quantity still being saved
+  const [storeConflict, setStoreConflict] = useState(null);
+  const [conflictSeq, setConflictSeq] = useState(0);
+  const [switchingStore, setSwitchingStore] = useState(false);
   const queue = useRef(new Map());
   const saving = useRef(false);
+
+  const activeStore = useMemo(() => {
+    if (cart?.store?.sellerId) return { sellerId: String(cart.store.sellerId), shopName: cart.store.shopName || "" };
+    const firstShop = cart?.shops?.[0];
+    if (firstShop?.sellerId) return { sellerId: String(firstShop.sellerId), shopName: firstShop.shopName || "" };
+    return null;
+  }, [cart]);
+
+  const openStoreConflict = useCallback((err, pendingAction) => {
+    const data = err?.data;
+    if (data?.code !== "DIFFERENT_STORE") return false;
+    setConflictSeq((n) => n + 1);
+    setStoreConflict({
+      currentStoreId: data.details?.currentStoreId || "",
+      currentStoreName: data.details?.currentStoreName || "another store",
+      productStoreId: data.details?.productStoreId || "",
+      productStoreName: data.details?.productStoreName || "",
+      pendingAction,
+    });
+    return true;
+  }, []);
+
+  const dismissStoreConflict = useCallback(() => {
+    if (switchingStore) return;
+    setStoreConflict(null);
+  }, [switchingStore]);
 
   const reloadCart = useCallback(async () => {
     try {
@@ -51,6 +82,13 @@ export function GroceryStoreProvider({ children }) {
   useEffect(() => {
     if (signedIn) reloadCart();
     else setCart(null);
+  }, [signedIn, reloadCart]);
+  useEffect(() => {
+    if (!signedIn) return undefined;
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") reloadCart();
+    });
+    return () => sub.remove();
   }, [signedIn, reloadCart]);
 
   /** Sends changes one after the other. Quick taps on one product become a single request. */
@@ -64,14 +102,39 @@ export function GroceryStoreProvider({ children }) {
       try {
         latest = await groceryUser.put("/cart/items", row);
       } catch (err) {
-        toast.error(err.message);
+        if (!openStoreConflict(err, { type: "item", row })) toast.error(err.message);
         latest = await groceryUser.get("/cart").catch(() => null);
       }
     }
     if (latest) setCart(latest);
     setWanted({});
     saving.current = false;
-  }, []);
+  }, [openStoreConflict]);
+
+  const confirmChangeStore = useCallback(async () => {
+    if (!storeConflict || switchingStore) return;
+    const { pendingAction, productStoreName } = storeConflict;
+    setSwitchingStore(true);
+    try {
+      await groceryUser.del("/cart");
+      if (pendingAction?.type === "item") {
+        const nextCart = await groceryUser.put("/cart/items", pendingAction.row);
+        setCart(nextCart);
+        toast.success(productStoreName ? `Switched to ${productStoreName}` : "Store changed");
+      } else if (typeof pendingAction?.run === "function") {
+        setStoreConflict(null);
+        await pendingAction.run();
+      } else {
+        setCart(await groceryUser.get("/cart"));
+      }
+      setStoreConflict(null);
+    } catch (err) {
+      toast.error(err.message);
+      setCart(await groceryUser.get("/cart").catch(() => null));
+    } finally {
+      setSwitchingStore(false);
+    }
+  }, [storeConflict, switchingStore]);
 
   const quantities = useMemo(() => {
     const rows = [...(cart?.shops || []).flatMap((shop) => shop.items), ...(cart?.issues || [])];
@@ -157,6 +220,9 @@ export function GroceryStoreProvider({ children }) {
     cart,
     setCart,
     reloadCart,
+    activeStore,
+    openStoreConflict,
+    conflictSeq,
     quantities,
     setQuantity,
     itemCount,
@@ -166,5 +232,15 @@ export function GroceryStoreProvider({ children }) {
     coupon,
     setCoupon,
   };
-  return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
+  return (
+    <StoreContext.Provider value={value}>
+      {children}
+      <DifferentStoreModal
+        conflict={storeConflict}
+        busy={switchingStore}
+        onContinue={dismissStoreConflict}
+        onConfirm={confirmChangeStore}
+      />
+    </StoreContext.Provider>
+  );
 }

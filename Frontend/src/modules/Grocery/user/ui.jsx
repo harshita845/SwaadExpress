@@ -142,8 +142,9 @@ function VariantSheet({ product, onClose }) {
 }
 
 export function ProductCard({ product, className }) {
-  const { quantities, setQuantity, wishlist, toggleWish } = useStore()
-  const [choosing, setChoosing] = useState(false)
+  const { quantities, setQuantity, wishlist, toggleWish, conflictSeq } = useStore()
+  const [choosingAt, setChoosingAt] = useState(null)
+  const choosing = choosingAt !== null && choosingAt === conflictSeq
   const main = product.variants.find((v) => v.inStock) || product.variants[0]
   const many = product.variants.length > 1
   const quantity = product.variants.reduce((sum, v) => sum + (quantities[v._id] || 0), 0)
@@ -160,18 +161,18 @@ export function ProductCard({ product, className }) {
       </button>
       <div className="flex flex-1 flex-col p-3 pt-2">
         <Link to={`/grocery/product/${product._id}`} className="line-clamp-2 min-h-[2.5em] text-[13px] font-semibold leading-tight text-gray-900 dark:text-white">{product.name}</Link>
-        <button type="button" disabled={!many} onClick={() => setChoosing(true)} className={cn("mt-1 flex min-h-5 items-center gap-1 text-left text-xs", SOFT_TEXT)}>
+        <button type="button" disabled={!many} onClick={() => setChoosingAt(conflictSeq)} className={cn("mt-1 flex min-h-5 items-center gap-1 text-left text-xs", SOFT_TEXT)}>
           <span className="truncate">{main.name || product.brand}</span>{many && <ChevronDown className="h-3.5 w-3.5 shrink-0" aria-label="See all sizes" />}
         </button>
         {product.summary && <p className={cn("mt-1 line-clamp-2 text-[11px] leading-snug", SOFT_TEXT)}>{product.summary}</p>}
         <div className="mt-auto flex flex-wrap items-end justify-between gap-2 pt-2">
           <Price price={main.price} mrp={main.mrp} />
           {product.inStock || quantity
-            ? <Stepper label={product.name} quantity={quantity} max={main.maxQuantity} onMore={many ? () => setChoosing(true) : undefined} onChange={(n) => setQuantity(product._id, main._id, n)} />
+            ? <Stepper label={product.name} quantity={quantity} max={main.maxQuantity} onMore={many ? () => setChoosingAt(conflictSeq) : undefined} onChange={(n) => setQuantity(product._id, main._id, n)} />
             : <span className={cn("text-[11px] font-semibold", SOFT_TEXT)}>Out of stock</span>}
         </div>
       </div>
-      {choosing && <VariantSheet product={product} onClose={() => setChoosing(false)} />}
+      {choosing && <VariantSheet product={product} onClose={() => setChoosingAt(null)} />}
     </article>
   )
 }

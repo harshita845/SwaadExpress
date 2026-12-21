@@ -5,6 +5,7 @@ import { useAppLocation } from "@food/hooks/useAppLocation"
 import { getCurrentUser, isModuleAuthenticated } from "@food/utils/auth"
 import { acquireUserSocket, releaseUserSocket } from "@food/utils/userSocketManager"
 import { useGrocerySettings, userApi } from "./api"
+import DifferentStoreModal from "./DifferentStoreModal"
 
 const StoreContext = createContext(null)
 export const useStore = () => useContext(StoreContext)
@@ -34,13 +35,48 @@ export function StoreProvider({ children }) {
   /* ---------- cart ---------- */
   const [cart, setCart] = useState(null)
   const [wanted, setWanted] = useState({}) // variant id -> quantity still being saved
+  const [storeConflict, setStoreConflict] = useState(null)
+  const [conflictSeq, setConflictSeq] = useState(0)
+  const [switchingStore, setSwitchingStore] = useState(false)
   const queue = useRef(new Map())
   const saving = useRef(false)
+
+  const activeStore = useMemo(() => {
+    if (cart?.store?.sellerId) return { sellerId: String(cart.store.sellerId), shopName: cart.store.shopName || "" }
+    const firstShop = cart?.shops?.[0]
+    if (firstShop?.sellerId) return { sellerId: String(firstShop.sellerId), shopName: firstShop.shopName || "" }
+    return null
+  }, [cart])
+
+  const openStoreConflict = useCallback((err, pendingAction) => {
+    const data = err?.response?.data
+    if (data?.code !== "DIFFERENT_STORE") return false
+    setConflictSeq((n) => n + 1)
+    setStoreConflict({
+      currentStoreId: data.details?.currentStoreId || "",
+      currentStoreName: data.details?.currentStoreName || "another store",
+      productStoreId: data.details?.productStoreId || "",
+      productStoreName: data.details?.productStoreName || "",
+      pendingAction,
+    })
+    return true
+  }, [])
+
+  const dismissStoreConflict = useCallback(() => {
+    if (switchingStore) return
+    setStoreConflict(null)
+  }, [switchingStore])
 
   const reloadCart = useCallback(async () => {
     try { setCart(await userApi.get("/cart")) } catch { /* the cart page shows its own error */ }
   }, [])
   useEffect(() => { if (signedIn) reloadCart(); else setCart(null) }, [signedIn, reloadCart])
+  useEffect(() => {
+    if (!signedIn) return undefined
+    const sync = () => { if (!document.hidden) reloadCart() }
+    window.addEventListener("focus", sync)
+    return () => window.removeEventListener("focus", sync)
+  }, [signedIn, reloadCart])
 
   /** Sends changes one after the other. Quick taps on one product become a single request. */
   const save = useCallback(async () => {
@@ -53,14 +89,39 @@ export function StoreProvider({ children }) {
       try {
         latest = await userApi.put("/cart/items", row)
       } catch (err) {
-        toast.error(err.message)
+        if (!openStoreConflict(err, { type: "item", row })) toast.error(err.message)
         latest = await userApi.get("/cart").catch(() => null)
       }
     }
     if (latest) setCart(latest)
     setWanted({})
     saving.current = false
-  }, [])
+  }, [openStoreConflict])
+
+  const confirmChangeStore = useCallback(async () => {
+    if (!storeConflict || switchingStore) return
+    const { pendingAction, productStoreName } = storeConflict
+    setSwitchingStore(true)
+    try {
+      await userApi.del("/cart")
+      if (pendingAction?.type === "item") {
+        const nextCart = await userApi.put("/cart/items", pendingAction.row)
+        setCart(nextCart)
+        toast.success(productStoreName ? `Switched to ${productStoreName}` : "Store changed")
+      } else if (typeof pendingAction?.run === "function") {
+        setStoreConflict(null)
+        await pendingAction.run()
+      } else {
+        setCart(await userApi.get("/cart"))
+      }
+      setStoreConflict(null)
+    } catch (err) {
+      toast.error(err.message)
+      setCart(await userApi.get("/cart").catch(() => null))
+    } finally {
+      setSwitchingStore(false)
+    }
+  }, [storeConflict, switchingStore])
 
   const quantities = useMemo(() => {
     const rows = [...(cart?.shops || []).flatMap((shop) => shop.items), ...(cart?.issues || [])]
@@ -130,8 +191,19 @@ export function StoreProvider({ children }) {
   const itemCount = Object.values(quantities).reduce((sum, n) => sum + n, 0)
   const value = {
     settings, place, signedIn, askLogin,
-    cart, setCart, reloadCart, quantities, setQuantity, itemCount, savingCart: Object.keys(wanted).length > 0,
+    cart, setCart, reloadCart, activeStore, openStoreConflict, conflictSeq,
+    quantities, setQuantity, itemCount, savingCart: Object.keys(wanted).length > 0,
     wishlist, toggleWish, coupon, setCoupon,
   }
-  return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
+  return (
+    <StoreContext.Provider value={value}>
+      {children}
+      <DifferentStoreModal
+        conflict={storeConflict}
+        busy={switchingStore}
+        onContinue={dismissStoreConflict}
+        onConfirm={confirmChangeStore}
+      />
+    </StoreContext.Provider>
+  )
 }

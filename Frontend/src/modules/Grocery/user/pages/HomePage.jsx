@@ -23,10 +23,10 @@ function DeliveryNotes({ settings }) {
 }
 
 export default function HomePage() {
-  const { place, settings } = useStore()
+  const { place, settings, activeStore } = useStore()
   const [headerId, setHeaderId] = useState("")
   // Asked again every minute and when the customer comes back, so a change by the admin shows by itself.
-  const query = useQuery(() => publicApi.get("/home", { ...place, headerId }), [place, headerId], { every: 60000, event: "focus" })
+  const query = useQuery(() => publicApi.get("/home", { ...place, headerId, sellerId: activeStore?.sellerId }), [place, headerId, activeStore?.sellerId], { every: 60000, event: "focus" })
 
   return (
     <div className="space-y-7 pt-4">
