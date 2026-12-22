@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 
-export const INQUIRY_TYPES = ['restaurant', 'delivery'];
+export const INQUIRY_TYPES = ['restaurant', 'delivery', 'seller'];
 export const INQUIRY_STATUSES = ['new', 'contacted', 'closed'];
 export const VEHICLE_TYPES = ['bike', 'scooter', 'electric', 'bicycle'];
 

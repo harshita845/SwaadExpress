@@ -16,6 +16,7 @@ import {
   MapPin,
   Megaphone,
   ShieldCheck,
+  ShoppingBasket,
   Sparkles,
   Store,
   TrendingUp,
@@ -85,6 +86,33 @@ const PAGES = {
     formTitle: "Start Earning with SwaadExpress",
     formText: "Fill out the form below and our team will call you to complete your onboarding.",
     fields: "delivery",
+  },
+  seller: {
+    dark: false,
+    badge: { icon: ShoppingBasket, text: "Grocery Seller Program" },
+    title: "Grow Your Grocery Store.",
+    subtitle: "Deliver to More Local Homes.",
+    intro: (
+      <>
+        List your kirana store or supermarket on SwaadExpress and start receiving online grocery orders from customers
+        near you, with <b className="font-semibold text-slate-900">easy POS billing and timely payouts</b>.
+      </>
+    ),
+    showcase: {
+      tag: "Partner Onboarding Open",
+      title: "Set Up Your Digital Storefront",
+      text: "Register your store, add your products or scan barcodes, and start accepting grocery orders on your phone or POS within days.",
+    },
+    widget: "seller",
+    cards: [
+      { icon: Users, title: "Reach Local Shoppers", text: "Get discovered by nearby households ordering daily groceries and essentials every day.", foot: "More Orders" },
+      { icon: ShoppingBasket, title: "POS & Stock Control", text: "Manage inventory, scan barcodes, update prices and bill walk-in or online orders in one place.", foot: "Zero Lag Updates" },
+      { icon: BadgeIndianRupee, title: "Timely Payouts", text: "Your earnings are settled to your bank account on time, with a clear statement for every order.", foot: "Healthy Cash Flow" },
+      { icon: Headphones, title: "Dedicated Support", text: "A partner team that helps you with onboarding, catalog setup and anything you need later.", foot: "Always Reachable" },
+    ],
+    formTitle: "Become a Seller Partner",
+    formText: "Fill out the form below to register your interest, and our onboarding team will contact you to set up your grocery store on SwaadExpress.",
+    fields: "seller",
   },
 }
 
@@ -165,7 +193,41 @@ function DeliveryWidget() {
   )
 }
 
-const WIDGETS = { restaurant: RestaurantWidget, delivery: DeliveryWidget }
+function SellerWidget() {
+  return (
+    <div className="w-full max-w-sm rounded-[24px] border-[3px] border-slate-700/70 bg-[#0B1220] p-5 shadow-2xl">
+      <div className="mx-auto -mt-3 mb-3 h-1.5 w-16 rounded-full bg-slate-700" />
+      <div className="flex items-center justify-between border-b border-white/10 pb-3">
+        <span className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-white">
+          <ShoppingBasket className="h-4 w-4" style={{ color: RED }} /> Live Orders
+        </span>
+        <span className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase" style={{ background: `${RED}26`, color: RED }}>Online</span>
+      </div>
+      <div className="mt-4 grid grid-cols-2 gap-3">
+        <div className="rounded-xl border border-white/10 bg-black/30 p-3 text-center">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Orders today</p>
+          <p className="mt-1 text-xl font-extrabold" style={{ color: RED }}>82</p>
+        </div>
+        <div className="rounded-xl border border-white/10 bg-black/30 p-3 text-center">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Sales today</p>
+          <p className="mt-1 text-xl font-extrabold text-white">₹24,680</p>
+        </div>
+      </div>
+      <div className="mt-4 rounded-xl border border-white/10 bg-white/[0.04] p-3">
+        <div className="flex items-center justify-between">
+          <p className="text-xs font-bold text-white">New order #GR2048</p>
+          <span className="text-[10px] text-slate-400">just now</span>
+        </div>
+        <p className="mt-1 text-[11px] text-slate-400">2 × Tata Salt · 1 × Aashirvaad Atta</p>
+      </div>
+      <div className="mt-4 rounded-xl py-2.5 text-center text-[11px] font-extrabold uppercase tracking-wider text-white" style={{ background: RED }}>
+        Accept Order
+      </div>
+    </div>
+  )
+}
+
+const WIDGETS = { restaurant: RestaurantWidget, delivery: DeliveryWidget, seller: SellerWidget }
 
 /* ---------- Page ---------- */
 
@@ -175,6 +237,7 @@ function validate(form, kind) {
   if (form.city.trim().length < 2) return "Enter your city"
   if (kind === "delivery" && !form.vehicleType) return "Select your vehicle type"
   if (kind === "restaurant" && form.restaurantName.trim().length < 2) return "Enter the restaurant name"
+  if (kind === "seller" && form.restaurantName.trim().length < 2) return "Enter the store name"
   return ""
 }
 
@@ -364,6 +427,15 @@ export default function PartnerLandingPage({ type = "restaurant" }) {
               >
                 Explore SwaadExpress
               </button>
+              {type === "seller" && (
+                <button
+                  type="button"
+                  onClick={() => navigate("/seller")}
+                  className="inline-flex items-center gap-2 rounded-2xl border border-[#8C6914]/60 bg-[#8C6914]/20 px-6 py-3.5 text-sm font-bold text-[#F3D27A] transition hover:bg-[#8C6914]/35 active:scale-95"
+                >
+                  Seller Login <ArrowRight className="h-4 w-4" />
+                </button>
+              )}
             </div>
           </div>
           <div className="flex justify-center lg:justify-end">
@@ -445,8 +517,16 @@ export default function PartnerLandingPage({ type = "restaurant" }) {
                     </label>
                   ) : (
                     <label className="block">
-                      <span className={`mb-2 block text-xs font-extrabold uppercase tracking-[0.08em] ${t.label}`}>Restaurant Name</span>
-                      <input className={inputClass} value={form.restaurantName} onChange={set("restaurantName")} placeholder="Ex: The Spice Kitchen" maxLength={120} />
+                      <span className={`mb-2 block text-xs font-extrabold uppercase tracking-[0.08em] ${t.label}`}>
+                        {page.fields === "seller" ? "Store Name" : "Restaurant Name"}
+                      </span>
+                      <input
+                        className={inputClass}
+                        value={form.restaurantName}
+                        onChange={set("restaurantName")}
+                        placeholder={page.fields === "seller" ? "Ex: Rajwada Kirana Store" : "Ex: The Spice Kitchen"}
+                        maxLength={120}
+                      />
                     </label>
                   )}
                 </div>

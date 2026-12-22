@@ -57,6 +57,11 @@ export default function MasterLandingPage() {
     deliveryAppIcon: settings?.deliveryAppIcon || "/images/swaadexpress_delivery.png",
     deliveryAppUrl: settings?.deliveryAppLink || settings?.deliveryAppUrl || "/deli/landingpage",
 
+    sellerAppTitle: settings?.sellerAppTitle || "SwaadExpress seller",
+    sellerAppDescription: settings?.sellerAppDesc || settings?.sellerAppDescription || "List your grocery store, manage POS & deliver daily essentials fast!",
+    sellerAppIcon: settings?.sellerAppIcon || "/images/swaadexpress_seller.png",
+    sellerAppUrl: settings?.sellerAppLink || settings?.sellerAppUrl || "/seller/landingpage",
+
     qrCodeHeadline: settings?.qrCodeHeadline || "Download the app now!",
     qrCodeSubtitle: settings?.qrCodeSubtitle || "Experience seamless online ordering only on the SwaadExpress app",
     qrCodeText: settings?.qrCodeText || "Scan the QR code to download the app",
@@ -78,7 +83,7 @@ export default function MasterLandingPage() {
       { title: "SwaadExpress User", url: "/food/user" },
       { title: "Quick Delivery", url: "/deli/landingpage" },
       { title: "Restaurant Onboarding", url: "/res/landingpage" },
-      { title: "Grocery Seller Partner", url: "/seller" },
+      { title: "Grocery Seller Partner", url: "/seller/landingpage" },
       { title: "Feeding India", url: "#" },
       { title: "Investor Relations", url: "#" }
     ],
@@ -146,7 +151,7 @@ export default function MasterLandingPage() {
               { label: "Home", path: null, icon: Home },
               { label: "Restaurant Partner", short: "Restaurant", path: "/res/landingpage", icon: UtensilsCrossed },
               { label: "Delivery Partner", short: "Delivery", path: "/deli/landingpage", icon: Bike },
-              { label: "Seller Partner", short: "Seller", path: "/seller", icon: ShoppingBasket },
+              { label: "Seller Partner", short: "Seller", path: "/seller/landingpage", icon: ShoppingBasket },
             ].map(({ label, short, path, icon: Icon }) => (
               <button
                 key={label}
@@ -600,8 +605,8 @@ export default function MasterLandingPage() {
           </motion.div>
         </div>
 
-        <div className="relative z-20 max-w-6xl mx-auto px-4 w-full">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="relative z-20 max-w-7xl mx-auto px-4 w-full">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {/* Card 1: SwaadExpress User */}
             <motion.div
               whileHover={{ y: -8 }}
@@ -648,6 +653,23 @@ export default function MasterLandingPage() {
               <h3 className="text-xl font-black text-gray-900 mb-2">{content.deliveryAppTitle}</h3>
               <p className="text-gray-500 font-medium text-xs sm:text-sm leading-relaxed mb-6">{content.deliveryAppDescription}</p>
               <div className="mt-auto flex items-center gap-1 text-xs font-bold text-gray-700 group-hover:text-emerald-600 transition-colors">
+                <span>Check it out</span>
+                <span className="text-[10px]">▶</span>
+              </div>
+            </motion.div>
+
+            {/* Card 4: SwaadExpress Seller Partner */}
+            <motion.div
+              whileHover={{ y: -8 }}
+              onClick={() => handleAction(content.sellerAppUrl)}
+              className="bg-gradient-to-b from-[#fffbeb] via-[#fef9e7] to-[#fef3c7]/60 rounded-[32px] p-7 border border-amber-200/70 shadow-[0_10px_30px_rgba(184,144,42,0.06)] hover:shadow-2xl transition-all duration-300 flex flex-col items-center text-center group h-full cursor-pointer"
+            >
+              <div className="w-28 h-28 rounded-3xl bg-white flex items-center justify-center shadow-xl shadow-amber-500/10 mb-6 group-hover:scale-105 transition-transform overflow-hidden p-2 border border-amber-100">
+                <img src={content.sellerAppIcon} alt={content.sellerAppTitle} className="w-full h-full object-contain" />
+              </div>
+              <h3 className="text-xl font-black text-gray-900 mb-2">{content.sellerAppTitle}</h3>
+              <p className="text-gray-500 font-medium text-xs sm:text-sm leading-relaxed mb-6">{content.sellerAppDescription}</p>
+              <div className="mt-auto flex items-center gap-1 text-xs font-bold text-gray-700 group-hover:text-[#8C6914] transition-colors">
                 <span>Check it out</span>
                 <span className="text-[10px]">▶</span>
               </div>

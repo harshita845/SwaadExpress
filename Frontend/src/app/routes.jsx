@@ -96,6 +96,7 @@ const AppRoutes = () => {
       {/* Public "partner with us" pages; their forms land in Admin > Manage Inquiry */}
       <Route path="/res/landingpage" element={<Suspense fallback={<PageLoader />}><PartnerLandingPage key="restaurant" type="restaurant" /></Suspense>} />
       <Route path="/deli/landingpage" element={<Suspense fallback={<PageLoader />}><PartnerLandingPage key="delivery" type="delivery" /></Suspense>} />
+      <Route path="/seller/landingpage" element={<Suspense fallback={<PageLoader />}><PartnerLandingPage key="seller" type="seller" /></Suspense>} />
 
       {/* Public account-deletion page (Google Play requirement) */}
       <Route path="/delete-account" element={<Suspense fallback={<PageLoader />}><DeleteAccountPage /></Suspense>} />

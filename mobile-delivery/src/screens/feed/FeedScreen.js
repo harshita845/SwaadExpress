@@ -75,7 +75,24 @@ export default function FeedScreen() {
   }, []);
 
   // Resolve a pending background-permission question if the screen goes away.
-  useEffect(() => () => bgResolver.current?.(false), []);
+  useEffect(() => () => bgResolver.current?.resolve?.(false), []);
+
+  const askForBackground = useCallback(
+    (requestAfter = true) =>
+      new Promise((resolve) => {
+        bgResolver.current = { resolve, requestAfter };
+        setAskBackground(true);
+      }),
+    [],
+  );
+
+  const answerBackground = async (allow) => {
+    setAskBackground(false);
+    const pending = bgResolver.current;
+    bgResolver.current = null;
+    if (allow && pending?.requestAfter) await requestBackgroundLocation().catch(() => false);
+    pending?.resolve?.(allow);
+  };
 
   const handleToggle = async () => {
     if (isOnline) {
@@ -85,6 +102,11 @@ export default function FeedScreen() {
     if (checkingGps) return;
     setCheckingGps(true);
     try {
+      const perms = await refreshLocationPermission();
+      if (perms?.foreground !== "granted") {
+        const accepted = await askForBackground(false);
+        if (!accepted) return;
+      }
       await prepareGoOnline();
       setShowPhotoModal(true);
     } catch {
@@ -92,23 +114,6 @@ export default function FeedScreen() {
     } finally {
       setCheckingGps(false);
     }
-  };
-
-  const askForBackground = useCallback(
-    () =>
-      new Promise((resolve) => {
-        bgResolver.current = resolve;
-        setAskBackground(true);
-      }),
-    [],
-  );
-
-  const answerBackground = async (allow) => {
-    setAskBackground(false);
-    const resolve = bgResolver.current;
-    bgResolver.current = null;
-    if (allow) await requestBackgroundLocation().catch(() => false);
-    resolve?.(allow);
   };
 
   const handleUpload = async (base64, address, coords) => {

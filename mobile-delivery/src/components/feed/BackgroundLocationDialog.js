@@ -17,19 +17,20 @@ export default function BackgroundLocationDialog({ visible, onAllow, onSkip }) {
         <MapPin size={24} color={colors.primary} />
       </View>
       <Text heading style={styles.title}>
-        Allow location all the time
+        Location access disclosure
       </Text>
       <Text style={styles.body}>
-        While you are online, SwaadExpress Delivery shares your location so you keep getting nearby orders and customers
-        can track their delivery, even when the app is in the background or the screen is off.
+        SwaadExpress Delivery collects location data to match you with nearby delivery orders and enable live order
+        tracking for customers, even when the app is closed or not in use while you are online.
       </Text>
       <Text style={styles.body}>
-        On the next screen, choose &quot;Allow all the time&quot;. You will see a &quot;You&apos;re online&quot;
-        notification while location is shared, and it stops when you go offline.
+        On the next screen, please allow location access and choose &quot;Allow all the time&quot; in location settings
+        so tracking continues during active deliveries. A &quot;You&apos;re online&quot; notification is shown while
+        sharing, and tracking stops when you go offline.
       </Text>
       <View style={styles.row}>
         <Button variant="outline" onPress={onSkip} title="Not now" />
-        <Button onPress={onAllow} title="Continue" />
+        <Button onPress={onAllow} title="Accept & Continue" />
       </View>
     </Dialog>
   );

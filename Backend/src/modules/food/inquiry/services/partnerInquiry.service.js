@@ -19,7 +19,7 @@ const submitSchema = z.object({
     if (dto.type === 'delivery') {
         if (!VEHICLE_TYPES.includes(dto.vehicleType)) ctx.addIssue({ code: 'custom', message: 'Select your vehicle type' });
     } else if (dto.restaurantName.length < 2) {
-        ctx.addIssue({ code: 'custom', message: 'Enter the restaurant name' });
+        ctx.addIssue({ code: 'custom', message: dto.type === 'seller' ? 'Enter the store name' : 'Enter the restaurant name' });
     }
 }).transform((dto) => (dto.type === 'delivery' ? { ...dto, restaurantName: '' } : { ...dto, vehicleType: '' }));
 
