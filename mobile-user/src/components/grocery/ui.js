@@ -224,8 +224,16 @@ export function Rating({ value, count }) {
   );
 }
 
-export function Price({ price, mrp, big }) {
+export function Price({ price, mrp, big, compact }) {
   const p = usePalette();
+  if (compact) {
+    return (
+      <View style={styles.priceCompact}>
+        {mrp > price ? <Text style={{ textDecorationLine: "line-through", color: p.soft, fontSize: 10, lineHeight: 12 }}>{money(mrp)}</Text> : null}
+        <Text style={{ fontWeight: "800", color: p.text, fontSize: 13, lineHeight: 16 }}>{money(price)}</Text>
+      </View>
+    );
+  }
   return (
     <View style={styles.price}>
       <Text style={{ fontWeight: "800", color: p.text, fontSize: big ? 24 : 14 }}>{money(price)}</Text>
@@ -235,10 +243,12 @@ export function Price({ price, mrp, big }) {
 }
 
 /** "Add", then − n +. `onMore` replaces both buttons (used to open the size chooser). */
-export function Stepper({ quantity, max = 999, onChange, onMore, label = "", big }) {
+export function Stepper({ quantity, max = 999, onChange, onMore, label = "", big, compact }) {
   const p = usePalette();
-  const height = big ? 44 : 36;
-  const minWidth = big ? 112 : 76;
+  const height = big ? 44 : compact ? 28 : 36;
+  const minWidth = big ? 112 : compact ? (quantity ? 60 : 54) : 76;
+  const radius = compact ? 8 : 12;
+  const iconSize = compact ? 12 : 16;
   if (!quantity) {
     return (
       <Pressable
@@ -247,22 +257,22 @@ export function Stepper({ quantity, max = 999, onChange, onMore, label = "", big
         onPress={onMore || (() => onChange(1))}
         style={({ pressed }) => [
           styles.add,
-          { height, minWidth, backgroundColor: p.isDark ? "rgba(140,105,20,0.15)" : "#FBF7EB", transform: [{ scale: pressed ? 0.95 : 1 }] },
+          { height, minWidth, borderRadius: radius, paddingHorizontal: compact ? 10 : 16, backgroundColor: p.isDark ? "rgba(140,105,20,0.15)" : "#FBF7EB", transform: [{ scale: pressed ? 0.95 : 1 }] },
         ]}
       >
-        <Text style={{ fontSize: 13, fontWeight: "800", color: p.isDark ? "#F3D27A" : "#8C6914", letterSpacing: 0.5 }}>ADD</Text>
+        <Text style={{ fontSize: compact ? 11 : 13, fontWeight: "800", color: p.isDark ? "#F3D27A" : "#8C6914", letterSpacing: 0.5 }}>ADD</Text>
       </Pressable>
     );
   }
   const atMax = !onMore && quantity >= max;
   return (
-    <View style={[styles.stepper, { height, minWidth }]}>
-      <GoldFill radius={12} />
-      <Pressable accessibilityRole="button" accessibilityLabel={`Remove one ${label}`} hitSlop={4} onPress={onMore || (() => onChange(quantity - 1))} style={[styles.stepButton, { height }]}>
-        <Minus size={16} color={INK} strokeWidth={3} />
+    <View style={[styles.stepper, { height, minWidth, borderRadius: radius }]}>
+      <GoldFill radius={radius} />
+      <Pressable accessibilityRole="button" accessibilityLabel={`Remove one ${label}`} hitSlop={compact ? 6 : 4} onPress={onMore || (() => onChange(quantity - 1))} style={[styles.stepButton, { height, width: compact ? 20 : 32 }]}>
+        <Minus size={iconSize} color={INK} strokeWidth={3} />
       </Pressable>
       <Pop key={quantity}>
-        <Text style={{ fontSize: 14, fontWeight: "800", color: INK, minWidth: 16, textAlign: "center" }} accessibilityLiveRegion="polite">
+        <Text style={{ fontSize: compact ? 12 : 14, fontWeight: "800", color: INK, minWidth: compact ? 14 : 16, textAlign: "center" }} accessibilityLiveRegion="polite">
           {quantity}
         </Text>
       </Pop>
@@ -271,11 +281,11 @@ export function Stepper({ quantity, max = 999, onChange, onMore, label = "", big
         accessibilityLabel={`Add one ${label}`}
         accessibilityState={{ disabled: atMax }}
         disabled={atMax}
-        hitSlop={4}
+        hitSlop={compact ? 6 : 4}
         onPress={onMore || (() => onChange(quantity + 1))}
-        style={[styles.stepButton, { height, opacity: atMax ? 0.35 : 1 }]}
+        style={[styles.stepButton, { height, width: compact ? 20 : 32, opacity: atMax ? 0.35 : 1 }]}
       >
-        <Plus size={16} color={INK} strokeWidth={3} />
+        <Plus size={iconSize} color={INK} strokeWidth={3} />
       </Pressable>
     </View>
   );
@@ -346,8 +356,8 @@ export function ProductCard({ product, width }) {
       </Pressable>
       {main.discountPercent > 0 ? (
         <View style={styles.offBadge}>
-          <GoldFill style={{ borderTopRightRadius: 8, borderBottomRightRadius: 8 }} />
-          <Text style={{ fontSize: 10, fontWeight: "800", color: INK }}>{main.discountPercent}% OFF</Text>
+          <GoldFill style={{ borderTopRightRadius: 6, borderBottomRightRadius: 6 }} />
+          <Text style={{ fontSize: 9, fontWeight: "800", color: INK }}>{main.discountPercent}% OFF</Text>
         </View>
       ) : null}
       <Pressable
@@ -359,30 +369,31 @@ export function ProductCard({ product, width }) {
         style={[styles.heart, { backgroundColor: p.isDark ? "rgba(0,0,0,0.6)" : "rgba(255,255,255,0.9)" }]}
       >
         <Pop key={String(wished)}>
-        <Heart size={16} color={wished ? "#ef4444" : "#99a1af"} fill={wished ? "#ef4444" : "transparent"} />
+        <Heart size={14} color={wished ? "#ef4444" : "#99a1af"} fill={wished ? "#ef4444" : "transparent"} />
         </Pop>
       </Pressable>
       <View style={styles.productBody}>
         <Pressable onPress={() => openProduct(product._id)}>
-          <Text numberOfLines={2} style={{ fontSize: 13, fontWeight: "600", lineHeight: 17, minHeight: 34, color: p.text }}>
+          <Text numberOfLines={2} style={{ fontSize: 12, fontWeight: "600", lineHeight: 15, color: p.text }}>
             {product.name}
           </Text>
         </Pressable>
         <Pressable disabled={!many} onPress={() => setChoosingAt(conflictSeq)} style={styles.sizeRow} accessibilityLabel={many ? "See all sizes" : undefined}>
-          <Text numberOfLines={1} style={{ fontSize: 12, color: p.soft, flexShrink: 1 }}>
+          <Text numberOfLines={1} style={{ fontSize: 11, color: p.soft, flexShrink: 1 }}>
             {main.name || product.brand}
           </Text>
-          {many ? <ChevronDown size={14} color={p.soft} /> : null}
+          {many ? <ChevronDown size={12} color={p.soft} /> : null}
         </Pressable>
         {product.summary ? (
-          <Text numberOfLines={2} style={{ marginTop: 4, fontSize: 11, lineHeight: 15, color: p.soft }}>
+          <Text numberOfLines={1} style={{ marginTop: 2, fontSize: 10.5, lineHeight: 13, color: p.soft }}>
             {product.summary}
           </Text>
         ) : null}
         <View style={styles.productFoot}>
-          <Price price={main.price} mrp={main.mrp} />
+          <Price compact price={main.price} mrp={main.mrp} />
           {product.inStock || quantity ? (
             <Stepper
+              compact
               label={product.name}
               quantity={quantity}
               max={main.maxQuantity}
@@ -390,7 +401,7 @@ export function ProductCard({ product, width }) {
               onChange={(n) => setQuantity(product._id, main._id, n)}
             />
           ) : (
-            <Text style={{ fontSize: 11, fontWeight: "600", color: p.soft }}>Out of stock</Text>
+            <Text style={{ fontSize: 10, fontWeight: "600", color: p.soft }}>Out of stock</Text>
           )}
         </View>
       </View>
@@ -399,10 +410,10 @@ export function ProductCard({ product, width }) {
   );
 }
 
-/** Width of one card in a two-column grid with 16 px sides and a 12 px gap. */
+/** Width of one card in a two-column grid with 16 px sides and a 10 px gap. */
 export function useGridWidth(inset = 0) {
   const { width } = useWindowDimensions();
-  return Math.floor((Math.min(width, 600) - 32 - inset - 12) / 2);
+  return Math.floor((Math.min(width, 600) - 32 - inset - 10) / 2);
 }
 
 /** `inset`: space already taken by a coloured frame around the grid. */
@@ -419,9 +430,9 @@ export function ProductGrid({ products, inset }) {
 
 export function ProductRow({ products }) {
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 10 }}>
       {products.map((p) => (
-        <ProductCard key={p._id} product={p} width={156} />
+        <ProductCard key={p._id} product={p} width={136} />
       ))}
     </ScrollView>
   );
@@ -432,7 +443,7 @@ export function GridSkeleton({ count = 6 }) {
   return (
     <View style={styles.grid}>
       {Array.from({ length: count }, (_, i) => (
-        <Skeleton key={i} style={{ width, height: 256 }} />
+        <Skeleton key={i} style={{ width, height: 212 }} />
       ))}
     </View>
   );
@@ -444,7 +455,7 @@ export function SectionTitle({ title, subtitle, onSeeAll, on }) {
   return (
     <View style={styles.sectionTitle}>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={{ fontSize: 24, lineHeight: 30, fontWeight: "800", color: on ? inkOn(on) : p.text }}>{title}</Text>
+        <Text style={{ fontFamily: "Inter_700Bold", fontSize: 20, lineHeight: 26, letterSpacing: -0.3, color: on ? inkOn(on) : p.text }}>{title}</Text>
         {subtitle ? <Text style={{ marginTop: 2, fontSize: 13, color: on ? inkOn(on) : p.soft }}>{subtitle}</Text> : null}
       </View>
       {onSeeAll ? (
@@ -535,6 +546,7 @@ const styles = StyleSheet.create({
   emptyActions: { marginTop: 20, flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 12 },
   rating: { flexDirection: "row", alignItems: "center", gap: 4, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2, alignSelf: "flex-start" },
   price: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", columnGap: 6 },
+  priceCompact: { flexShrink: 1, minWidth: 0 },
   add: { borderRadius: 12, borderWidth: 1, borderColor: "#B8902A", paddingHorizontal: 16, alignItems: "center", justifyContent: "center" },
   stepper: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderRadius: 12, overflow: "hidden" },
   stepButton: { width: 32, alignItems: "center", justifyContent: "center" },
@@ -543,13 +555,13 @@ const styles = StyleSheet.create({
   sheetFoot: { borderTopWidth: 1, padding: 16 },
   variantRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, padding: 12 },
   productCard: { overflow: "hidden" },
-  productImage: { width: "100%", aspectRatio: 1, padding: 8 },
-  offBadge: { position: "absolute", left: 0, top: 12, paddingHorizontal: 8, paddingVertical: 4, overflow: "hidden", borderTopRightRadius: 8, borderBottomRightRadius: 8 },
-  heart: { position: "absolute", right: 8, top: 8, borderRadius: 999, padding: 6 },
-  productBody: { flex: 1, padding: 12, paddingTop: 8 },
-  sizeRow: { marginTop: 4, minHeight: 20, flexDirection: "row", alignItems: "center", gap: 4 },
-  productFoot: { marginTop: "auto", paddingTop: 8, flexDirection: "row", flexWrap: "wrap", alignItems: "flex-end", justifyContent: "space-between", gap: 8 },
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
+  productImage: { width: "100%", aspectRatio: 4 / 3, padding: 6 },
+  offBadge: { position: "absolute", left: 0, top: 8, paddingHorizontal: 6, paddingVertical: 2, overflow: "hidden", borderTopRightRadius: 6, borderBottomRightRadius: 6 },
+  heart: { position: "absolute", right: 6, top: 6, borderRadius: 999, padding: 4 },
+  productBody: { flex: 1, padding: 8, paddingTop: 6 },
+  sizeRow: { marginTop: 2, minHeight: 16, flexDirection: "row", alignItems: "center", gap: 2 },
+  productFoot: { marginTop: "auto", paddingTop: 6, flexDirection: "row", flexWrap: "nowrap", alignItems: "flex-end", justifyContent: "space-between", gap: 4 },
+  grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   tiles: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
   sectionTitle: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: 16, marginBottom: 12 },
   chip: { borderRadius: 999, borderWidth: 1, overflow: "hidden" },

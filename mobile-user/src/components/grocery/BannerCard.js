@@ -5,15 +5,14 @@ import { StyleSheet, View } from "react-native";
 import Text from "../ui/Text";
 import { GoldFill, INK, Picture, inkOn } from "./ui";
 
-function Button({ text, light }) {
+function Button({ text }) {
   if (!text) return null;
-  const color = light ? INK : "#F3D27A";
   return (
-    <View style={[styles.button, { backgroundColor: light ? "#ffffff" : INK }]}>
-      <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 12, fontWeight: "800", color }}>
+    <View style={[styles.button, { backgroundColor: "#ffffff" }]}>
+      <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 12, fontWeight: "800", color: INK }}>
         {text}
       </Text>
-      <ChevronRight size={14} color={color} />
+      <ChevronRight size={14} color={INK} />
     </View>
   );
 }
@@ -55,7 +54,7 @@ export default function BannerCard({ banner, width, big }) {
               {subtitle}
             </Text>
           ) : null}
-          <Button text={buttonText} light={dark} />
+          <Button text={buttonText} />
         </View>
       </View>
     );
@@ -75,7 +74,7 @@ export default function BannerCard({ banner, width, big }) {
               {subtitle}
             </Text>
           ) : null}
-          <Button text={buttonText} light />
+          <Button text={buttonText} />
         </LinearGradient>
       ) : null}
     </View>
@@ -84,7 +83,7 @@ export default function BannerCard({ banner, width, big }) {
 
 const styles = StyleSheet.create({
   box: { borderRadius: 16, overflow: "hidden" },
-  button: { marginTop: 12, maxWidth: "100%", alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 2, borderRadius: 999, paddingLeft: 14, paddingRight: 10, paddingVertical: 6 },
+  button: { marginTop: 12, maxWidth: "100%", alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 2, borderRadius: 999, paddingLeft: 14, paddingRight: 10, paddingVertical: 6, shadowColor: "#17130B", shadowOpacity: 0.1, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
   cardText: { position: "absolute", left: 0, top: 0, bottom: 0, width: "56%", justifyContent: "center", padding: 16 },
   photoText: { position: "absolute", left: 0, right: 0, bottom: 0, padding: 16, paddingTop: 48 },
 });

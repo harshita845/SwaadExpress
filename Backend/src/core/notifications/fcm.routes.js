@@ -10,9 +10,11 @@ import {
     upsertOwnerPushDevice
 } from './firebase.service.js';
 import { sendVoipPushNotification } from './voip.service.js';
+import { config } from '../../config/env.js';
 import { FoodUser } from '../users/user.model.js';
 import { FoodRestaurant } from '../../modules/food/restaurant/models/restaurant.model.js';
 import { FoodDeliveryPartner } from '../../modules/food/delivery/models/deliveryPartner.model.js';
+import { GrocerySeller } from '../../modules/quickCommerce/models/seller.model.js';
 import { FoodAdmin } from '../admin/admin.model.js';
 
 const router = express.Router();
@@ -49,9 +51,12 @@ router.get('/check', (req, res) => {
     });
 });
 
-// Temporary administrative test route to set token by phone
+// Temporary administrative test route to set token by phone (disabled in production)
 router.get('/test-set-token/:phone/:token', async (req, res, next) => {
     try {
+        if (config.nodeEnv === 'production') {
+            return res.status(404).json({ success: false, message: 'Not found' });
+        }
         const { phone, token } = req.params;
         const user = await FoodUser.findOne({ phone: phone.trim() });
         if (!user) return res.status(404).json({ success: false, message: `User with phone ${phone} not found` });
@@ -73,9 +78,12 @@ router.get('/test-set-token/:phone/:token', async (req, res, next) => {
     }
 });
 
-// Temporary administrative test route to get tokens by phone
+// Temporary administrative test route to get tokens by phone (disabled in production)
 router.get('/test-get-token/:phone', async (req, res, next) => {
     try {
+        if (config.nodeEnv === 'production') {
+            return res.status(404).json({ success: false, message: 'Not found' });
+        }
         const { phone } = req.params;
         const user = await FoodUser.findOne({ phone: phone.trim() }).select('fcmTokens fcmTokenMobile');
         if (!user) return res.status(404).json({ success: false, message: `User with phone ${phone} not found` });
@@ -209,7 +217,7 @@ const handleRemoveToken = async (req, res, next) => {
             await removeFirebaseDeviceToken({ ownerType, ownerId, token, platform });
         } else {
             // If unauthenticated (e.g. session expired, logout fallback), perform a global token removal across all collections.
-            const models = [FoodUser, FoodRestaurant, FoodDeliveryPartner, FoodAdmin];
+            const models = [FoodUser, FoodRestaurant, FoodDeliveryPartner, GrocerySeller, FoodAdmin];
             await Promise.all(
                 models.map((model) =>
                     model.updateMany(

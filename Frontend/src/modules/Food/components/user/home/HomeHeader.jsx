@@ -241,16 +241,14 @@ export default function HomeHeader({
       </div>
 
       {/* Sticky Search Bar and Veg Toggle */}
-      <div id="home-header-search-row" className={`relative sticky z-[60] px-1 pb-2 transition-all duration-300 pointer-events-none ${pushSearchDown ? (groceryOn ? 'mt-[200px] sm:mt-[206px]' : 'mt-[252px] sm:mt-[258px]') : 'mt-2 sm:mt-3'} ${isCategoryStuck ? 'top-0 pt-2 bg-[#FAF8F3]/95 dark:bg-[#0a0a0a]/95 backdrop-blur-2xl' : 'top-2 pt-2 bg-transparent'}`}>
+      <div id="home-header-search-row" className={`relative sticky z-[60] px-1 transition-all duration-300 pointer-events-none ${pushSearchDown ? (groceryOn ? 'mt-[186px] sm:mt-[192px]' : 'mt-[238px] sm:mt-[244px]') : 'mt-0 sm:mt-1'} ${isCategoryStuck ? 'top-0 pt-2 pb-2 bg-[#FAF8F3]/85 dark:bg-[#0a0a0a]/85 backdrop-blur-xl' : 'top-2 pt-1 pb-5 bg-transparent'}`}>
         <div className="flex items-center gap-2.5 w-[96%] mx-auto pointer-events-auto">
           {/* Search Bar */}
           <div
-            className="relative overflow-hidden bg-gradient-to-b from-white/95 to-white/80 backdrop-blur-xl backdrop-saturate-150 rounded-[18px] flex items-center pl-4 pr-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),inset_0_-1px_0_rgba(140,105,20,0.12),0_14px_30px_-16px_rgba(140,105,20,0.7)] border-[1.5px] border-[#D4AF37]/90 cursor-pointer active:scale-[0.98] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_0_0_4px_rgba(212,175,55,0.2),0_14px_30px_-16px_rgba(140,105,20,0.7)] transition-all duration-300 flex-1 h-[52px]"
+            className={`relative overflow-hidden backdrop-blur-xl backdrop-saturate-150 rounded-[18px] flex items-center pl-4 pr-3 border cursor-pointer active:scale-[0.98] transition-all duration-300 flex-1 h-[52px] ${isCategoryStuck ? 'bg-white/75 dark:bg-white/10 border-[#D4AF37]/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_8px_24px_-12px_rgba(23,19,11,0.22)]' : 'bg-white/[0.14] border-[#F3D27A]/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.38),0_10px_28px_-12px_rgba(0,0,0,0.45)] hover:bg-white/[0.2] hover:border-[#F3D27A]/70'}`}
             onClick={handleSearchFocus}
           >
-            {/* Gloss: soft sheen over the top half */}
-            <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/90 via-white/40 to-transparent" />
-            <Search className="relative h-[20px] w-[20px] text-[#8C6914] mr-2.5 shrink-0" strokeWidth={2.4} />
+            <Search className={`relative h-[19px] w-[19px] mr-2.5 shrink-0 ${isCategoryStuck ? 'text-[#8C6914] dark:text-[#F3D27A]' : 'text-[#F3D27A]'}`} strokeWidth={2.3} />
             
             <div className="flex-1 overflow-hidden relative h-5">
               <AnimatePresence mode="wait">
@@ -260,7 +258,7 @@ export default function HomeHeader({
                   animate={{ y: 0, opacity: 1 }}
                   exit={{ y: -8, opacity: 0 }}
                   transition={{ duration: 0.2 }}
-                  className="absolute inset-0 text-[13px] font-bold text-gray-600 truncate flex items-center"
+                  className={`absolute inset-0 text-[13px] font-semibold truncate flex items-center ${isCategoryStuck ? 'text-gray-800 dark:text-white' : 'text-white/95'}`}
                 >
                   {placeholders?.[placeholderIndex] || 'Search'}
                 </motion.span>
@@ -268,9 +266,9 @@ export default function HomeHeader({
             </div>
 
             <div className="relative flex items-center gap-2 pl-2">
-              <div className="h-6 w-[1px] bg-[#D4AF37]/35" />
+              <div className={`h-5 w-[1px] ${isCategoryStuck ? 'bg-[#8C6914]/25 dark:bg-white/20' : 'bg-white/25'}`} />
               <Mic 
-                className="h-5 w-5 text-[#8C6914]" 
+                className={`h-[19px] w-[19px] ${isCategoryStuck ? 'text-[#8C6914] dark:text-[#F3D27A]' : 'text-[#F3D27A]'}`} 
                 onClick={(e) => {
                   e.stopPropagation();
                   handleVoiceSearchClick?.();
@@ -281,17 +279,14 @@ export default function HomeHeader({
 
           {/* Veg Toggle (Stacked Pill Switch) */}
           <div 
-            className={`relative overflow-hidden flex flex-col items-center justify-center gap-1 cursor-pointer active:scale-95 transition-all duration-300 shrink-0 w-[72px] h-[52px] bg-gradient-to-b from-white/95 to-white/80 backdrop-blur-xl backdrop-saturate-150 rounded-[18px] shadow-[inset_0_1px_0_rgba(255,255,255,0.95),inset_0_-1px_0_rgba(11,11,11,0.06),0_14px_30px_-16px_rgba(11,11,11,0.45)] border-[1.5px] ${vegMode ? 'border-[#067647]/90' : 'border-white/80'}`}
+            className={`relative overflow-hidden flex flex-col items-center justify-center gap-1 cursor-pointer active:scale-95 transition-all duration-300 shrink-0 w-[72px] h-[52px] backdrop-blur-xl backdrop-saturate-150 rounded-[18px] border ${isCategoryStuck ? (vegMode ? 'bg-white/75 dark:bg-white/10 border-[#067647]/65' : 'bg-white/75 dark:bg-white/10 border-black/10 dark:border-white/20') + ' shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_8px_24px_-12px_rgba(23,19,11,0.2)]' : (vegMode ? 'bg-[#067647]/28 border-[#4ADE80]/70' : 'bg-white/[0.14] border-white/30') + ' shadow-[inset_0_1px_0_rgba(255,255,255,0.38),0_10px_28px_-12px_rgba(0,0,0,0.45)]'}`}
             onClick={() => handleVegModeChange?.(!vegMode)}
           >
-            {/* Gloss: soft sheen over the top half */}
-            <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/90 via-white/40 to-transparent" />
-            <div className={`relative text-[9px] font-black leading-none tracking-wider text-center ${vegMode ? 'text-[#067647]' : 'text-gray-700'}`}>
+            <div className={`relative text-[9px] font-extrabold leading-none tracking-wider text-center ${isCategoryStuck ? (vegMode ? 'text-[#067647] dark:text-[#4ADE80]' : 'text-gray-700 dark:text-white/90') : (vegMode ? 'text-[#86EFAC]' : 'text-white/90')}`}>
               VEG MODE
             </div>
-            <div className={`w-[40px] h-[20px] rounded-full relative overflow-hidden transition-colors duration-300 shadow-[inset_0_1px_2px_rgba(0,0,0,0.18)] ${vegMode ? 'bg-gradient-to-b from-[#0B9A5E] to-[#067647]' : 'bg-gradient-to-b from-[#E4DDCE] to-[#CFC6B4]'}`}>
-              <span aria-hidden className="pointer-events-none absolute inset-x-1 top-[1px] h-[7px] rounded-full bg-white/35" />
-              <div className={`absolute top-[2px] left-[2px] w-[16px] h-[16px] rounded-full bg-gradient-to-b from-white to-[#ECECEC] shadow-[0_1px_3px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,1)] transition-transform duration-300 ease-[cubic-bezier(.2,.8,.2,1)] ${vegMode ? 'translate-x-[20px]' : 'translate-x-0'}`} />
+            <div className={`relative w-[38px] h-[19px] rounded-full transition-colors duration-300 border ${vegMode ? 'bg-[#0B9A5E] border-[#4ADE80]/50' : isCategoryStuck ? 'bg-black/15 border-black/10 dark:bg-white/20 dark:border-white/25' : 'bg-white/20 border-white/30'}`}>
+              <div className={`absolute top-[1.5px] left-[1.5px] w-[14px] h-[14px] rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.35)] transition-transform duration-300 ease-[cubic-bezier(.2,.8,.2,1)] ${vegMode ? 'translate-x-[19px]' : 'translate-x-0'}`} />
             </div>
           </div>
         </div>

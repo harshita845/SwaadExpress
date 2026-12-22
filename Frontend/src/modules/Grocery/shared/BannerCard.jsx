@@ -12,8 +12,8 @@ export default function BannerCard(props) {
 
 function Picture({ banner, big = false, eager = false }) {
   const { style, image, title, subtitle, buttonText, backgroundColor } = banner
-  const button = (light) => buttonText && (
-    <span className={cn("mt-3 inline-flex w-fit max-w-full items-center gap-0.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold", light ? "bg-white text-[#17130B]" : "bg-[#17130B] text-[#F3D27A]")}><span className="truncate">{buttonText}</span><ChevronRight className="h-3.5 w-3.5 shrink-0" /></span>
+  const button = () => buttonText && (
+    <span className="mt-3 inline-flex w-fit max-w-full items-center gap-0.5 rounded-full bg-white px-3.5 py-1.5 text-xs font-extrabold text-[#17130B] shadow-[0_2px_8px_-2px_rgba(23,19,11,0.16)]"><span className="truncate">{buttonText}</span><ChevronRight className="h-3.5 w-3.5 shrink-0" /></span>
   )
   const shape = cn("relative block w-full overflow-hidden rounded-2xl", big ? "aspect-[2/1] @xl:aspect-[16/6]" : "aspect-[2/1]")
   if (style === "card") {
@@ -25,7 +25,7 @@ function Picture({ banner, big = false, eager = false }) {
         <span className="relative z-10 flex h-full w-[56%] flex-col justify-center p-4 @xl:p-9">
           <span className={cn("line-clamp-2 font-extrabold leading-tight", big ? "text-xl @xl:text-4xl" : "text-base @xl:text-lg")}>{title}</span>
           {subtitle && <span className={cn("mt-1 line-clamp-2 font-medium", dark ? "text-[#F3D27A]" : "opacity-80", big ? "text-xs @xl:text-base" : "text-[11px] @xl:text-xs")}>{subtitle}</span>}
-          {button(dark)}
+          {button()}
         </span>
         {image && (
           <img
@@ -45,7 +45,7 @@ function Picture({ banner, big = false, eager = false }) {
         <span className="absolute inset-x-0 bottom-0 flex flex-col bg-gradient-to-t from-black/80 to-transparent p-4 pt-12 text-white">
           <span className={cn("line-clamp-2 font-extrabold leading-tight", big ? "text-lg @xl:text-3xl" : "text-base")}>{title}</span>
           {subtitle && <span className="line-clamp-2 text-xs text-white/85">{subtitle}</span>}
-          {button(true)}
+          {button()}
         </span>
       )}
     </span>

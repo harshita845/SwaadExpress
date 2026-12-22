@@ -639,6 +639,53 @@ html.admin-compact body {
   animation: grocery-slide-up .35s cubic-bezier(.2, .8, .2, 1) both;
 }
 
+@keyframes grocery-brand-sheen {
+  0%, 72% {
+    transform: translateX(-140%) skewX(-22deg);
+    opacity: 0;
+  }
+
+  76% {
+    opacity: .85;
+  }
+
+  92%, 100% {
+    transform: translateX(220%) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+.grocery-brand-tile {
+  position: relative;
+  overflow: hidden;
+  transition: transform .22s cubic-bezier(.2, .8, .2, 1), border-color .22s ease, box-shadow .22s ease;
+}
+
+.grocery-brand-tile::after {
+  content: "";
+  position: absolute;
+  inset: -20% auto -20% 0;
+  width: 45%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(243, 210, 122, .42), transparent);
+  transform: translateX(-140%) skewX(-22deg);
+  animation: grocery-brand-sheen 6.5s ease-in-out infinite;
+  animation-delay: var(--sheen-delay, 0s);
+}
+
+.grocery-brand-tile:hover {
+  transform: translateY(-4px);
+  border-color: #D4AF37;
+  box-shadow: 0 10px 22px -10px rgba(184, 144, 42, .5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .grocery-brand-tile::after {
+    animation: none;
+    display: none;
+  }
+}
+
 /* Grocery windows and the shade behind them sit above the admin sidebar. */
 [data-slot="dialog-overlay"]:has(+ .grocery-window) {
   z-index: 90;

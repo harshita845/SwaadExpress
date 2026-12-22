@@ -244,7 +244,7 @@ export function HomeHeaderLocationRow({ location, handleLocationClick, style }) 
   );
 }
 
-function AnimatedPlaceholder({ text }) {
+function AnimatedPlaceholder({ text, color }) {
   const [shown, setShown] = useState(text);
   const [y] = useState(() => new Animated.Value(0));
   const [opacity] = useState(() => new Animated.Value(1));
@@ -267,7 +267,7 @@ function AnimatedPlaceholder({ text }) {
   }, [text, shown, y, opacity]);
   return (
     <Animated.View style={{ opacity, transform: [{ translateY: y }] }}>
-      <Text numberOfLines={1} style={styles.placeholder}>
+      <Text numberOfLines={1} style={[styles.placeholder, color ? { color } : null]}>
         {shown}
       </Text>
     </Animated.View>
@@ -300,29 +300,71 @@ export function HomeHeaderSearchRow({
     }).start();
   }, [vegMode, knob]);
 
+  const accent = isCategoryStuck ? (isDark ? "#F3D27A" : "#8C6914") : "#F3D27A";
+  const textColor = isCategoryStuck ? (isDark ? "#ffffff" : "#1f2937") : "rgba(255,255,255,0.95)";
+  const dividerColor = isCategoryStuck ? (isDark ? "rgba(255,255,255,0.2)" : "rgba(140,105,20,0.25)") : "rgba(255,255,255,0.25)";
+  const vegBorder = isCategoryStuck
+    ? vegMode
+      ? "rgba(6,118,71,0.65)"
+      : isDark
+        ? "rgba(255,255,255,0.2)"
+        : "rgba(0,0,0,0.1)"
+    : vegMode
+      ? "rgba(74,222,128,0.7)"
+      : "rgba(255,255,255,0.3)";
+  const vegLabelColor = isCategoryStuck
+    ? vegMode
+      ? isDark
+        ? "#4ADE80"
+        : "#067647"
+      : isDark
+        ? "rgba(255,255,255,0.9)"
+        : "#374151"
+    : vegMode
+      ? "#86EFAC"
+      : "rgba(255,255,255,0.9)";
+
   return (
     <View
       style={[
         styles.searchRow,
-        { marginTop: pushSearchDown ? (groceryOn ? 200 : 252) : 8 },
-        isCategoryStuck && { backgroundColor: isDark ? "rgba(10,10,10,0.95)" : "rgba(250,248,243,0.95)" },
+        {
+          marginTop: pushSearchDown ? (groceryOn ? 186 : 238) : 0,
+          paddingTop: isCategoryStuck ? 8 : 4,
+          paddingBottom: isCategoryStuck ? 8 : 20,
+        },
+        isCategoryStuck && { backgroundColor: isDark ? "rgba(10,10,10,0.85)" : "rgba(250,248,243,0.85)" },
         style,
       ]}
     >
       <View style={styles.searchInner}>
         <View style={styles.flex1}>
-          <ScalePressable scaleTo={0.98} onPress={onSearch} style={[styles.glass, styles.searchPill]}>
-            <Gloss />
+          <ScalePressable
+            scaleTo={0.98}
+            onPress={onSearch}
+            style={[
+              styles.glass,
+              styles.searchPill,
+              {
+                backgroundColor: isCategoryStuck
+                  ? isDark
+                    ? "rgba(255,255,255,0.1)"
+                    : "rgba(255,255,255,0.75)"
+                  : "rgba(255,255,255,0.14)",
+                borderColor: "rgba(243,210,122,0.45)",
+              },
+            ]}
+          >
             <View style={styles.searchIcon}>
-              <Search size={20} color="#8C6914" strokeWidth={2.4} />
+              <Search size={19} color={accent} strokeWidth={2.3} />
             </View>
             <View style={styles.placeholderBox}>
-              <AnimatedPlaceholder text={placeholders?.[placeholderIndex] || "Search"} />
+              <AnimatedPlaceholder text={placeholders?.[placeholderIndex] || "Search"} color={textColor} />
             </View>
             <View style={styles.micArea}>
-              <View style={styles.micDivider} />
+              <View style={[styles.micDivider, { backgroundColor: dividerColor }]} />
               <Pressable onPress={onVoice} hitSlop={8} accessibilityLabel="Voice search">
-                <Mic size={20} color="#8C6914" />
+                <Mic size={19} color={accent} />
               </Pressable>
             </View>
           </ScalePressable>
@@ -331,41 +373,48 @@ export function HomeHeaderSearchRow({
         <ScalePressable
           scaleTo={0.95}
           onPress={() => handleVegModeChange?.(!vegMode)}
-          style={[styles.glass, styles.vegToggle, { borderColor: vegMode ? "rgba(6,118,71,0.9)" : "rgba(255,255,255,0.8)" }]}
+          style={[
+            styles.glass,
+            styles.vegToggle,
+            {
+              backgroundColor: isCategoryStuck
+                ? isDark
+                  ? "rgba(255,255,255,0.1)"
+                  : "rgba(255,255,255,0.75)"
+                : vegMode
+                  ? "rgba(6,118,71,0.28)"
+                  : "rgba(255,255,255,0.14)",
+              borderColor: vegBorder,
+            },
+          ]}
         >
-          <Gloss />
-          <Text style={[styles.vegText, { color: vegMode ? "#067647" : "#364153" }]}>VEG MODE</Text>
-          <LinearGradient
-            colors={vegMode ? ["#0B9A5E", "#067647"] : ["#E4DDCE", "#CFC6B4"]}
-            style={styles.vegTrack}
+          <Text style={[styles.vegText, { color: vegLabelColor }]}>VEG MODE</Text>
+          <View
+            style={[
+              styles.vegTrack,
+              {
+                backgroundColor: vegMode
+                  ? "#0B9A5E"
+                  : isCategoryStuck
+                    ? isDark
+                      ? "rgba(255,255,255,0.2)"
+                      : "rgba(0,0,0,0.15)"
+                    : "rgba(255,255,255,0.2)",
+                borderColor: vegMode
+                  ? "rgba(74,222,128,0.5)"
+                  : isCategoryStuck
+                    ? isDark
+                      ? "rgba(255,255,255,0.25)"
+                      : "rgba(0,0,0,0.1)"
+                    : "rgba(255,255,255,0.3)",
+              },
+            ]}
           >
-            <View style={styles.vegTrackShine} pointerEvents="none" />
-            <Animated.View style={[styles.vegKnobWrap, { transform: [{ translateX: knob }] }]}>
-              <LinearGradient colors={["#ffffff", "#ECECEC"]} style={styles.vegKnob} />
-            </Animated.View>
-          </LinearGradient>
+            <Animated.View style={[styles.vegKnobWrap, { transform: [{ translateX: knob }] }]} />
+          </View>
         </ScalePressable>
       </View>
     </View>
-  );
-}
-
-// The frosted white fill (white/95 to white/80) and the soft sheen over its top half, shared
-// by the search pill and the veg toggle.
-function Gloss() {
-  return (
-    <>
-      <LinearGradient
-        colors={["rgba(255,255,255,0.95)", "rgba(255,255,255,0.8)"]}
-        style={StyleSheet.absoluteFill}
-        pointerEvents="none"
-      />
-      <LinearGradient
-        colors={["rgba(255,255,255,0.9)", "rgba(255,255,255,0.4)", "rgba(255,255,255,0)"]}
-        style={styles.gloss}
-        pointerEvents="none"
-      />
-    </>
   );
 }
 
@@ -457,56 +506,43 @@ const styles = StyleSheet.create({
   viewAll: { fontSize: 12, fontWeight: "700", color: "#99a1af" },
   searchRow: { paddingHorizontal: 4, paddingBottom: 8, paddingTop: 8 },
   searchInner: { flexDirection: "row", alignItems: "center", gap: 10, width: "96%", alignSelf: "center" },
-  glass: { overflow: "hidden", borderRadius: 18, borderWidth: 1.5, height: 52 },
-  gloss: { position: "absolute", left: 0, right: 0, top: 0, height: "50%" },
+  glass: { overflow: "hidden", borderRadius: 18, borderWidth: 1, height: 52 },
   searchPill: {
-    borderColor: "rgba(212,175,55,0.9)",
     flexDirection: "row",
     alignItems: "center",
     paddingLeft: 16,
     paddingRight: 12,
-    boxShadow:
-      "inset 0px 1px 0px rgba(255,255,255,0.95), inset 0px -1px 0px rgba(140,105,20,0.12), 0px 14px 30px -16px rgba(140,105,20,0.7)",
+    boxShadow: "inset 0px 1px 0px rgba(255,255,255,0.38), 0px 10px 28px -12px rgba(0,0,0,0.45)",
   },
   searchIcon: { marginRight: 10 },
   placeholderBox: { flex: 1, height: 20, overflow: "hidden", justifyContent: "center" },
-  placeholder: { fontSize: 13, fontWeight: "700", color: "#4a5565", lineHeight: 20 },
+  placeholder: { fontSize: 13, fontWeight: "600", color: "rgba(255,255,255,0.95)", lineHeight: 20 },
   micArea: { flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 8 },
-  micDivider: { width: 1, height: 24, backgroundColor: "rgba(212,175,55,0.35)" },
+  micDivider: { width: 1, height: 20 },
   vegToggle: {
     width: 72,
     flexShrink: 0,
     alignItems: "center",
     justifyContent: "center",
     gap: 4,
-    boxShadow:
-      "inset 0px 1px 0px rgba(255,255,255,0.95), inset 0px -1px 0px rgba(11,11,11,0.06), 0px 14px 30px -16px rgba(11,11,11,0.45)",
+    boxShadow: "inset 0px 1px 0px rgba(255,255,255,0.38), 0px 10px 28px -12px rgba(0,0,0,0.45)",
   },
-  vegText: { fontSize: 9, fontWeight: "900", lineHeight: 9, letterSpacing: 0.45, textAlign: "center" },
+  vegText: { fontSize: 9, fontWeight: "800", lineHeight: 9, letterSpacing: 0.45, textAlign: "center" },
   vegTrack: {
-    width: 40,
-    height: 20,
-    borderRadius: 10,
-    overflow: "hidden",
-    boxShadow: "inset 0px 1px 2px rgba(0,0,0,0.18)",
-  },
-  vegTrackShine: {
-    position: "absolute",
-    left: 4,
-    right: 4,
-    top: 1,
-    height: 7,
+    width: 38,
+    height: 19,
     borderRadius: 9999,
-    backgroundColor: "rgba(255,255,255,0.35)",
+    borderWidth: 1,
+    justifyContent: "center",
   },
   vegKnobWrap: {
     position: "absolute",
-    top: 2,
-    left: 2,
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    boxShadow: "0px 1px 3px rgba(0,0,0,0.3)",
+    top: 1.5,
+    left: 1.5,
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    backgroundColor: "#ffffff",
+    boxShadow: "0px 1px 3px rgba(0,0,0,0.35)",
   },
-  vegKnob: { width: 16, height: 16, borderRadius: 8, boxShadow: "inset 0px 1px 0px rgba(255,255,255,1)" },
 });

@@ -70,7 +70,15 @@ export const Rating = ({ value, count }) => (value > 0 ? (
   </span>
 ) : null)
 
-export function Price({ price, mrp, big }) {
+export function Price({ price, mrp, big, compact }) {
+  if (compact) {
+    return (
+      <span className="flex min-w-0 flex-col leading-none">
+        {mrp > price && <span className={cn("text-[10px] leading-tight line-through", SOFT_TEXT)}>{money(mrp)}</span>}
+        <span className="text-[13px] font-extrabold leading-tight text-gray-900 dark:text-white">{money(price)}</span>
+      </span>
+    )
+  }
   return (
     <span className="inline-flex flex-wrap items-baseline gap-x-1.5">
       <span className={cn("font-extrabold text-gray-900 dark:text-white", big ? "text-2xl" : "text-sm")}>{money(price)}</span>
@@ -79,19 +87,29 @@ export function Price({ price, mrp, big }) {
   )
 }
 
-export function Stepper({ quantity, max = 999, onChange, onMore, label = "", className }) {
+export function Stepper({ quantity, max = 999, onChange, onMore, label = "", compact, className }) {
   if (!quantity) {
     return (
-      <button type="button" onClick={onMore || (() => onChange(1))} aria-label={`Add ${label}`} className={cn("h-9 min-w-[76px] rounded-xl border border-[#B8902A] bg-[#FBF7EB] px-4 text-[13px] font-extrabold uppercase tracking-wide text-[#8C6914] transition active:scale-95 dark:bg-[#8C6914]/15 dark:text-[#F3D27A]", className)}>
+      <button
+        type="button"
+        onClick={onMore || (() => onChange(1))}
+        aria-label={`Add ${label}`}
+        className={cn(
+          compact
+            ? "h-7 min-w-[54px] shrink-0 rounded-lg border border-[#B8902A] bg-[#FBF7EB] px-2.5 text-[11px] font-extrabold uppercase tracking-wide text-[#8C6914] transition active:scale-95 dark:bg-[#8C6914]/15 dark:text-[#F3D27A]"
+            : "h-9 min-w-[76px] rounded-xl border border-[#B8902A] bg-[#FBF7EB] px-4 text-[13px] font-extrabold uppercase tracking-wide text-[#8C6914] transition active:scale-95 dark:bg-[#8C6914]/15 dark:text-[#F3D27A]",
+          className,
+        )}
+      >
         Add
       </button>
     )
   }
   return (
-    <span className={cn("inline-flex h-9 min-w-[76px] items-center justify-between rounded-xl bg-gold-gradient text-[#17130B]", className)}>
-      <button type="button" aria-label={`Remove one ${label}`} onClick={onMore || (() => onChange(quantity - 1))} className="flex h-9 w-8 items-center justify-center"><Minus className="h-4 w-4" strokeWidth={3} /></button>
-      <span className="min-w-4 text-center text-sm font-extrabold" aria-live="polite"><span key={quantity} className="grocery-pop inline-block">{quantity}</span></span>
-      <button type="button" aria-label={`Add one ${label}`} disabled={!onMore && quantity >= max} onClick={onMore || (() => onChange(quantity + 1))} className="flex h-9 w-8 items-center justify-center disabled:opacity-35"><Plus className="h-4 w-4" strokeWidth={3} /></button>
+    <span className={cn(compact ? "inline-flex h-7 min-w-[60px] shrink-0 items-center justify-between rounded-lg bg-gold-gradient text-[#17130B]" : "inline-flex h-9 min-w-[76px] items-center justify-between rounded-xl bg-gold-gradient text-[#17130B]", className)}>
+      <button type="button" aria-label={`Remove one ${label}`} onClick={onMore || (() => onChange(quantity - 1))} className={cn("flex items-center justify-center", compact ? "h-7 w-5" : "h-9 w-8")}><Minus className={compact ? "h-3 w-3" : "h-4 w-4"} strokeWidth={3} /></button>
+      <span className={cn("text-center font-extrabold", compact ? "min-w-3.5 text-[12px]" : "min-w-4 text-sm")} aria-live="polite"><span key={quantity} className="grocery-pop inline-block">{quantity}</span></span>
+      <button type="button" aria-label={`Add one ${label}`} disabled={!onMore && quantity >= max} onClick={onMore || (() => onChange(quantity + 1))} className={cn("flex items-center justify-center disabled:opacity-35", compact ? "h-7 w-5" : "h-9 w-8")}><Plus className={compact ? "h-3 w-3" : "h-4 w-4"} strokeWidth={3} /></button>
     </span>
   )
 }
@@ -153,23 +171,23 @@ export function ProductCard({ product, className }) {
   return (
     <article className={cn(CARD, "group/card relative flex min-w-0 flex-col overflow-hidden transition duration-300 hover:-translate-y-0.5 hover:border-[#D4AF37]/70 hover:shadow-lg", className)}>
       <Link to={`/grocery/product/${product._id}`} className="block">
-        <Picture src={product.image} alt={product.name} className={cn("aspect-square w-full bg-white p-2 transition duration-500 group-hover/card:scale-105", !product.inStock && "opacity-40 grayscale")} />
+        <Picture src={product.image} alt={product.name} className={cn("aspect-[4/3] w-full bg-white p-1.5 transition duration-500 group-hover/card:scale-105", !product.inStock && "opacity-40 grayscale")} />
       </Link>
-      {main.discountPercent > 0 && <span className="absolute left-0 top-3 rounded-r-lg bg-gold-gradient px-2 py-1 text-[10px] font-extrabold text-[#17130B]">{main.discountPercent}% OFF</span>}
-      <button type="button" onClick={() => toggleWish(product._id)} aria-pressed={wished} aria-label={wished ? "Remove from wishlist" : "Save to wishlist"} className="absolute right-2 top-2 rounded-full bg-white/90 p-1.5 text-gray-400 shadow-sm dark:bg-black/60">
-        <Heart key={wished} className={cn("h-4 w-4", wished && "grocery-pop fill-red-500 text-red-500")} />
+      {main.discountPercent > 0 && <span className="absolute left-0 top-2 rounded-r-md bg-gold-gradient px-1.5 py-0.5 text-[9px] font-extrabold leading-tight text-[#17130B]">{main.discountPercent}% OFF</span>}
+      <button type="button" onClick={() => toggleWish(product._id)} aria-pressed={wished} aria-label={wished ? "Remove from wishlist" : "Save to wishlist"} className="absolute right-1.5 top-1.5 rounded-full bg-white/90 p-1 text-gray-400 shadow-sm dark:bg-black/60">
+        <Heart key={wished} className={cn("h-3.5 w-3.5", wished && "grocery-pop fill-red-500 text-red-500")} />
       </button>
-      <div className="flex flex-1 flex-col p-3 pt-2">
-        <Link to={`/grocery/product/${product._id}`} className="line-clamp-2 min-h-[2.5em] text-[13px] font-semibold leading-tight text-gray-900 dark:text-white">{product.name}</Link>
-        <button type="button" disabled={!many} onClick={() => setChoosingAt(conflictSeq)} className={cn("mt-1 flex min-h-5 items-center gap-1 text-left text-xs", SOFT_TEXT)}>
-          <span className="truncate">{main.name || product.brand}</span>{many && <ChevronDown className="h-3.5 w-3.5 shrink-0" aria-label="See all sizes" />}
+      <div className="flex flex-1 flex-col p-2 pt-1.5">
+        <Link to={`/grocery/product/${product._id}`} className="line-clamp-2 text-[12px] font-semibold leading-[1.2] text-gray-900 dark:text-white">{product.name}</Link>
+        <button type="button" disabled={!many} onClick={() => setChoosingAt(conflictSeq)} className={cn("mt-0.5 flex min-h-4 items-center gap-0.5 text-left text-[11px] leading-tight", SOFT_TEXT)}>
+          <span className="truncate">{main.name || product.brand}</span>{many && <ChevronDown className="h-3 w-3 shrink-0" aria-label="See all sizes" />}
         </button>
-        {product.summary && <p className={cn("mt-1 line-clamp-2 text-[11px] leading-snug", SOFT_TEXT)}>{product.summary}</p>}
-        <div className="mt-auto flex flex-wrap items-end justify-between gap-2 pt-2">
-          <Price price={main.price} mrp={main.mrp} />
+        {product.summary && <p className={cn("mt-0.5 line-clamp-1 text-[10.5px] leading-tight", SOFT_TEXT)}>{product.summary}</p>}
+        <div className="mt-auto flex items-end justify-between gap-1 pt-1.5">
+          <Price compact price={main.price} mrp={main.mrp} />
           {product.inStock || quantity
-            ? <Stepper label={product.name} quantity={quantity} max={main.maxQuantity} onMore={many ? () => setChoosingAt(conflictSeq) : undefined} onChange={(n) => setQuantity(product._id, main._id, n)} />
-            : <span className={cn("text-[11px] font-semibold", SOFT_TEXT)}>Out of stock</span>}
+            ? <Stepper compact label={product.name} quantity={quantity} max={main.maxQuantity} onMore={many ? () => setChoosingAt(conflictSeq) : undefined} onChange={(n) => setQuantity(product._id, main._id, n)} />
+            : <span className={cn("text-[10px] font-semibold", SOFT_TEXT)}>Out of stock</span>}
         </div>
       </div>
       {choosing && <VariantSheet product={product} onClose={() => setChoosingAt(null)} />}
@@ -178,20 +196,20 @@ export function ProductCard({ product, className }) {
 }
 
 export const ProductGrid = ({ products, className }) => (
-  <div className={cn("grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5", className)}>{products.map((p) => <ProductCard key={p._id} product={p} />)}</div>
+  <div className={cn("grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5", className)}>{products.map((p) => <ProductCard key={p._id} product={p} />)}</div>
 )
 export const ProductRow = ({ products }) => (
-  <div className="-mx-4 flex snap-x scroll-pl-4 gap-3 overflow-x-auto px-4 pb-1 scrollbar-hide">{products.map((p) => <ProductCard key={p._id} product={p} className="w-[156px] shrink-0 snap-start sm:w-[190px]" />)}</div>
+  <div className="-mx-4 flex snap-x scroll-pl-4 gap-2.5 overflow-x-auto px-4 pb-1 scrollbar-hide">{products.map((p) => <ProductCard key={p._id} product={p} className="w-[136px] shrink-0 snap-start sm:w-[162px]" />)}</div>
 )
 export const GridSkeleton = ({ count = 10 }) => (
-  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">{Array.from({ length: count }, (_, i) => <Skeleton key={i} className="h-64" />)}</div>
+  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5">{Array.from({ length: count }, (_, i) => <Skeleton key={i} className="h-[212px]" />)}</div>
 )
 
 /** `on` is the colour the admin put behind the section, if any. */
 export const SectionTitle = ({ title, subtitle, to, on }) => (
   <div className="mb-3 flex items-end justify-between gap-4" style={on ? { color: inkOn(on) } : undefined}>
     <div className="min-w-0">
-      <h2 className={cn("text-2xl sm:text-[26px] font-extrabold leading-tight tracking-tight", !on && "text-gray-900 dark:text-white")}>{title}</h2>
+      <h2 className={cn("font-['Inter',sans-serif] text-[20px] sm:text-[22px] font-bold leading-tight tracking-tight", !on && "text-gray-900 dark:text-white")}>{title}</h2>
       {subtitle && <p className={cn("mt-0.5 text-sm", on ? "opacity-75" : SOFT_TEXT)}>{subtitle}</p>}
     </div>
     {to && <Link to={to} className={cn("shrink-0 text-sm font-bold", on ? "underline underline-offset-4" : GOLD_TEXT)}>See all</Link>}

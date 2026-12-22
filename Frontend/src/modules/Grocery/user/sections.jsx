@@ -32,7 +32,7 @@ function Banners({ section }) {
   const show = (i) => {
     const el = strip.current
     const item = el?.children[i]
-    if (item) el.scrollTo({ left: item.offsetLeft - (el.clientWidth - item.clientWidth) / 2, behavior: "auto" })
+    if (item) el.scrollTo({ left: item.offsetLeft - (el.clientWidth - item.clientWidth) / 2, behavior: "smooth" })
   }
   const onScroll = () => {
     const el = strip.current
@@ -43,7 +43,8 @@ function Banners({ section }) {
   }
   useEffect(() => {
     if (!many || held || !autoplaySeconds || stillPlease()) return undefined
-    const timer = setInterval(() => { if (!document.hidden) show((at + 1) % banners.length) }, autoplaySeconds * 1000)
+    const delay = Math.min(autoplaySeconds, 2) * 1000
+    const timer = setInterval(() => { if (!document.hidden) show((at + 1) % banners.length) }, delay)
     return () => clearInterval(timer)
   }, [many, held, autoplaySeconds, at, banners.length])
 
@@ -152,11 +153,16 @@ const Campaign = ({ campaign, onEnd }) => (
 )
 
 const Brands = ({ brands, grid }) => (
-  <div className={cn("gap-3", grid ? "grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-8" : "-mx-4 flex overflow-x-auto px-4 pb-1 scrollbar-hide [&>*]:w-20 [&>*]:shrink-0 sm:[&>*]:w-24")}>
-    {brands.map((b) => (
-      <Link key={b._id} to={listLink({ brand: b.name })} className="group flex min-w-0 flex-col items-center gap-1.5 text-center">
-        <Picture src={b.image} alt="" className="aspect-square w-full rounded-full border border-[#ECE5D3] bg-white p-3 transition group-hover:-translate-y-0.5 group-hover:border-[#D4AF37] group-hover:shadow-md dark:border-[#2A2418]" />
-        <span className="line-clamp-1 text-[11px] font-semibold sm:text-xs">{b.name}</span>
+  <div className={cn("gap-2.5 sm:gap-3", grid ? "grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-8" : "-mx-4 flex overflow-x-auto px-4 pb-1 pt-1 scrollbar-hide [&>*]:w-[72px] [&>*]:shrink-0 sm:[&>*]:w-[84px]")}>
+    {brands.map((b, i) => (
+      <Link key={b._id} to={listLink({ brand: b.name })} className="group flex min-w-0 flex-col items-center gap-1.5 text-center active:scale-95 transition-transform">
+        <span
+          style={{ "--sheen-delay": `${(i % 6) * 0.45}s` }}
+          className="grocery-brand-tile block aspect-square w-full rounded-2xl border border-[#ECE5D3] bg-gradient-to-b from-white to-[#FBF5E4] p-2 shadow-[0_2px_8px_-4px_rgba(23,19,11,0.14)] dark:border-[#2A2418] dark:from-[#1E1A12] dark:to-[#151310]"
+        >
+          <Picture src={b.image} alt="" className="h-full w-full transition-transform duration-300 group-hover:-rotate-3 group-hover:scale-110" />
+        </span>
+        <span className="line-clamp-1 w-full text-[11px] font-semibold text-gray-800 group-hover:text-[#8C6914] dark:text-gray-200 dark:group-hover:text-[#F3D27A]">{b.name}</span>
       </Link>
     ))}
   </div>

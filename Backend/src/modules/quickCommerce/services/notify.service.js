@@ -68,8 +68,8 @@ export function sellerAlertFields(order) {
         displayOrderId: String(order.orderNumber || ''),
         itemCount: String(items.reduce((n, i) => n + (Number(i.quantity) || 0), 0)),
         itemsSummary: summary.length > 140 ? `${summary.slice(0, 137)}...` : summary,
-        customerName: String(order.customer?.name || ''),
-        paymentMethod: String(order.paymentMethod || ''),
+        customerName: String(order.customer?.name || order.address?.name || ''),
+        paymentMethod: String(order.paymentMethod || order.payment?.method || ''),
     };
 }
 

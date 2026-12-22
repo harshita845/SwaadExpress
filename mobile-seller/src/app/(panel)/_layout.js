@@ -3,6 +3,7 @@ import { Redirect, Stack } from "expo-router";
 import { useEffect, useState } from "react";
 import { BackHandler, View } from "react-native";
 import NewOrders from "../../components/NewOrders";
+import OrderAlertSetup from "../../components/OrderAlertSetup";
 import { Drawer, Header, TabBar, useCounts } from "../../components/Shell";
 import { useSession } from "../../session";
 import { Button, Card, Empty, Spinner, Text } from "../../ui";
@@ -30,6 +31,7 @@ function Panel() {
       <TabBar counts={counts} />
       <Drawer open={menu} onClose={() => setMenu(false)} counts={counts} />
       {isApproved ? <NewOrders /> : null}
+      {isApproved ? <OrderAlertSetup /> : null}
     </View>
   );
 }

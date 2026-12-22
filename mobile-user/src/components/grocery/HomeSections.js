@@ -3,7 +3,7 @@ import * as Clipboard from "expo-clipboard";
 import { Check, Copy, Megaphone, TicketPercent, Timer } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { AppState, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
-import { useReducedMotion } from "react-native-reanimated";
+import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming } from "react-native-reanimated";
 import { groceryUser } from "../../api/grocery";
 import Text from "../ui/Text";
 import { toast } from "../ui/Toast";
@@ -29,12 +29,13 @@ function Banners({ section }) {
 
   useEffect(() => {
     if (!many || held || !autoplaySeconds || still) return undefined;
+    const delay = Math.min(autoplaySeconds, 2) * 1000;
     const timer = setInterval(() => {
       if (AppState.currentState !== "active") return;
       const next = (at + 1) % banners.length;
       strip.current?.scrollTo({ x: next * (w + 12), animated: true });
       setAt(next);
-    }, autoplaySeconds * 1000);
+    }, delay);
     return () => clearInterval(timer);
   }, [many, held, autoplaySeconds, still, at, banners.length, w]);
 
@@ -196,21 +197,77 @@ function Campaign({ campaign, onEnd }) {
   );
 }
 
-function Brands({ brands, grid }) {
+function BrandTile({ brand, width, index }) {
   const p = usePalette();
-  const { width: screen } = useWindowDimensions();
-  const width = grid ? Math.floor((Math.min(screen, 600) - 32 - 36) / 4) : 76;
-  const items = brands.map((b) => (
-    <Pressable key={b._id} onPress={() => openList({ brand: b.name })} accessibilityRole="button" accessibilityLabel={b.name} style={({ pressed }) => ({ width, alignItems: "center", gap: 6, transform: [{ scale: pressed ? 0.95 : 1 }] })}>
-      <View style={{ width, height: width, borderRadius: width / 2, borderWidth: 1, borderColor: p.border, backgroundColor: "#ffffff", overflow: "hidden", padding: b.image ? 14 : 0 }}>
-        <Picture src={b.image} style={{ flex: 1 }} />
-      </View>
+  const still = useReducedMotion();
+  const sheen = useSharedValue(-1);
+  const pressed = useSharedValue(0);
+
+  useEffect(() => {
+    if (still) {
+      sheen.value = -1;
+      return undefined;
+    }
+    sheen.value = withDelay(
+      (index % 6) * 450,
+      withRepeat(
+        withSequence(
+          withTiming(-1, { duration: 4600 }),
+          withTiming(1.8, { duration: 1100, easing: Easing.inOut(Easing.ease) }),
+          withTiming(-1, { duration: 0 }),
+        ),
+        -1,
+        false,
+      ),
+    );
+    return () => cancelAnimation(sheen);
+  }, [still, index, sheen]);
+
+  const cardStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: 1 - pressed.value * 0.08 }],
+    borderColor: pressed.value > 0.2 ? "#D4AF37" : p.border,
+  }));
+
+  const imgStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: 1 + pressed.value * 0.1 }, { translateY: -pressed.value * 2 }, { rotate: `${-pressed.value * 3}deg` }],
+  }));
+
+  const sheenStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: sheen.value * width }, { skewX: "-20deg" }],
+    opacity: sheen.value > -0.9 && sheen.value < 1.7 ? 0.5 : 0,
+  }));
+
+  return (
+    <Pressable
+      onPress={() => openList({ brand: brand.name })}
+      onPressIn={() => {
+        pressed.value = withSpring(1, { damping: 14, stiffness: 320 });
+      }}
+      onPressOut={() => {
+        pressed.value = withSpring(0, { damping: 14, stiffness: 260 });
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={brand.name}
+      style={{ width, alignItems: "center", gap: 6 }}
+    >
+      <Animated.View style={[styles.brandTile, { width, height: width, backgroundColor: p.isDark ? "#1C1810" : "#FFFDF6", padding: brand.image ? 8 : 0 }, cardStyle]}>
+        <Animated.View style={[{ flex: 1 }, imgStyle]}>
+          <Picture src={brand.image} style={{ flex: 1 }} />
+        </Animated.View>
+        <Animated.View pointerEvents="none" style={[styles.brandSheen, { width: width * 0.42 }, sheenStyle]} />
+      </Animated.View>
       <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: "600", color: p.text }}>
-        {b.name}
+        {brand.name}
       </Text>
     </Pressable>
-  ));
-  return grid ? <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>{items}</View> : <Row>{items}</Row>;
+  );
+}
+
+function Brands({ brands, grid }) {
+  const { width: screen } = useWindowDimensions();
+  const width = grid ? Math.floor((Math.min(screen, 600) - 32 - 30) / 4) : 72;
+  const items = brands.map((b, i) => <BrandTile key={b._id} brand={b} width={width} index={i} />);
+  return grid ? <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>{items}</View> : <Row>{items}</Row>;
 }
 
 function ShopCard({ shop }) {
@@ -306,4 +363,6 @@ const styles = StyleSheet.create({
   campaign: { borderRadius: 24, overflow: "hidden", padding: 16, gap: 12 },
   campaignHead: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8 },
   between: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  brandTile: { borderRadius: 16, borderWidth: 1, overflow: "hidden", position: "relative" },
+  brandSheen: { position: "absolute", top: -16, bottom: -16, left: 0, backgroundColor: "rgba(243,210,122,0.45)" },
 });
