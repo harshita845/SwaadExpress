@@ -17,16 +17,16 @@ export function Page({ title, subtitle, back, actions, children }) {
   return (
     <div className="p-4 lg:p-6">
       <div className="max-w-7xl mx-auto space-y-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3 min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
             {back && (
-              <Link to={back} aria-label="Back" className="p-2 rounded-lg border border-border bg-white text-slate-600 hover:bg-gold-50 hover:text-gold-700">
+              <Link to={back} aria-label="Back" className="p-2 rounded-lg border border-border bg-white text-slate-600 hover:bg-gold-50 hover:text-gold-700 shrink-0">
                 <ArrowLeft className="w-4 h-4" />
               </Link>
             )}
             <div className="min-w-0">
-              <h1 className="text-2xl font-bold text-slate-900 break-words">{title}</h1>
-              {subtitle && <p className="text-sm text-slate-500">{subtitle}</p>}
+              <h1 className="text-lg font-bold leading-tight text-slate-900 break-words">{title}</h1>
+              {subtitle && <p className="text-xs text-slate-500">{subtitle}</p>}
             </div>
           </div>
           {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -42,7 +42,7 @@ export function Card({ title, actions, className, children, flush = false }) {
     <section className={cn("min-w-0 bg-white rounded-xl border border-border shadow-sm", className)}>
       {title && (
         <header className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4">
-          <h2 className="text-base font-semibold text-slate-900">{title}</h2>
+          <h2 className="text-sm font-semibold text-slate-900">{title}</h2>
           {actions}
         </header>
       )}
@@ -167,14 +167,29 @@ export function Pager({ data, onPage }) {
 }
 
 /** A card with filters on top, then the rows and the pager of a useQuery over a paged list. */
-export function ListCard({ query, columns, filters, onPage, onRow, empty, rowClass }) {
+export function ListCard({ query, columns, filters, onPage, onRow, empty, rowClass, renderCard }) {
   return (
     <Card flush>
-      {filters && <div className="flex flex-wrap items-end gap-3 px-4 pb-3 pt-1">{filters}</div>}
+      {filters && <div className="flex flex-wrap items-end gap-2.5 md:gap-3 px-3 md:px-4 pb-3 pt-1">{filters}</div>}
       <Loaded query={query}>
         {(data) => (
           <div className={cn("transition-opacity", query.loading && "opacity-50")}>
-            <Table columns={columns} rows={data.items} onRow={onRow} empty={empty} rowClass={rowClass} />
+            {renderCard ? (
+              <>
+                <div className="md:hidden divide-y divide-border border-t border-border">
+                  {data.items.length ? data.items.map((row) => (
+                    <div key={row._id} onClick={onRow ? () => onRow(row) : undefined} className={cn("px-3 py-3", onRow && "cursor-pointer active:bg-gold-50/60", rowClass?.(row))}>
+                      {renderCard(row)}
+                    </div>
+                  )) : (empty || <Empty />)}
+                </div>
+                <div className="hidden md:block">
+                  <Table columns={columns} rows={data.items} onRow={onRow} empty={empty} rowClass={rowClass} />
+                </div>
+              </>
+            ) : (
+              <Table columns={columns} rows={data.items} onRow={onRow} empty={empty} rowClass={rowClass} />
+            )}
             <Pager data={data} onPage={onPage} />
           </div>
         )}

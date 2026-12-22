@@ -8,6 +8,7 @@ import { inputFont } from "../../components/ui/primitives";
 import { toast } from "../../components/ui/Toast";
 import { groceryUser } from "../../api/grocery";
 import { useProfile } from "../../context/ProfileContext";
+import { useAppLocation } from "../../context/LocationContext";
 import { isPaymentCancelled, openRazorpayCheckout } from "../../lib/razorpay";
 import { store } from "../../storage";
 import Bill from "../../components/grocery/Bill";
@@ -19,6 +20,7 @@ import { Card, Choice, Empty, GButton, GoldFill, INK, Loaded, Picture, Price, Sh
 
 const TIPS = [10, 20, 30, 50];
 const PAY_KEY = "grocery_pay";
+const ADDR_KEY = "grocery_addr";
 
 /* Saved addresses come from the food app; these turn one into what grocery checkout needs. */
 const addressId = (address) => address?.id || address?._id || "";
@@ -26,6 +28,24 @@ function pointOf(address) {
   const [lng, lat] = address?.location?.coordinates || [];
   return Number.isFinite(Number(lat)) && Number.isFinite(Number(lng)) && (lat || lng) ? { lat: Number(lat), lng: Number(lng) } : null;
 }
+function fromEffectiveLocation(loc) {
+  const lat = Number(loc?.latitude);
+  const lng = Number(loc?.longitude);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || (!lat && !lng)) return null;
+  const label = String(loc?.label || loc?.area || loc?.mainTitle || "Current location").trim().slice(0, 30);
+  const line = String(loc?.formattedAddress || loc?.address || [loc?.additionalDetails, loc?.street, loc?.area, loc?.city].filter(Boolean).join(", ") || "Pinned location").trim().slice(0, 500);
+  return {
+    id: "__current__",
+    label,
+    street: line,
+    additionalDetails: "",
+    city: String(loc?.city || "").trim().slice(0, 80),
+    zipCode: String(loc?.pincode || loc?.zipCode || loc?.postalCode || "").trim().slice(0, 10),
+    phone: String(loc?.phone || "").trim().slice(0, 20),
+    location: { type: "Point", coordinates: [lng, lat] },
+  };
+}
+const sameSpot = (a, b) => Boolean(a && b && Math.abs(a.lat - b.lat) < 0.0025 && Math.abs(a.lng - b.lng) < 0.0025);
 const addressText = (address) => [address?.additionalDetails, address?.street, address?.city, address?.zipCode].filter(Boolean).join(", ");
 const toDelivery = (address, profile) => ({
   ...pointOf(address),
@@ -183,8 +203,9 @@ function CouponSheet({ onPick, onClose }) {
 
 export default function GroceryCartScreen() {
   const p = usePalette();
-  const { settings, cart, reloadCart, savingCart, itemCount, coupon: couponCode, setCoupon: setCouponCode } = useStore();
+  const { settings, cart, reloadCart, savingCart, itemCount, quantities, coupon: couponCode, setCoupon: setCouponCode } = useStore();
   const { addresses = [], userProfile } = useProfile();
+  const { effectiveLocation, setSavedLocation } = useAppLocation();
   const { busy, run } = useAction();
 
   const [chosenId, setChosenId] = useState("");
@@ -195,6 +216,7 @@ export default function GroceryCartScreen() {
   const [instructions, setInstructions] = useState("");
   useEffect(() => {
     store.get(PAY_KEY, "").then((saved) => setMethod((now) => now || saved || ""));
+    store.get(ADDR_KEY, "").then((saved) => setChosenId((now) => now || saved || ""));
   }, []);
 
   useEffect(() => {
@@ -202,8 +224,37 @@ export default function GroceryCartScreen() {
   }, [reloadCart]);
 
   const usable = addresses.filter(pointOf);
-  const address = usable.find((a) => addressId(a) === chosenId) || usable.find((a) => a.isDefault) || usable[0] || null;
+  const activeLoc = fromEffectiveLocation(effectiveLocation);
+  const activePoint = pointOf(activeLoc);
+  const matchedSaved = activePoint ? usable.find((a) => sameSpot(pointOf(a), activePoint)) : null;
+  const pickedSaved = chosenId ? usable.find((a) => addressId(a) === chosenId) : null;
+  const address =
+    pickedSaved && (!activePoint || sameSpot(pointOf(pickedSaved), activePoint))
+      ? pickedSaved
+      : matchedSaved || activeLoc || pickedSaved || usable.find((a) => a.isDefault) || usable[0] || null;
   const point = pointOf(address);
+
+  const selectAddress = (id) => {
+    setChosenId(id);
+    store.set(ADDR_KEY, id);
+    const found = usable.find((a) => addressId(a) === id);
+    const pt = pointOf(found);
+    if (found && pt && setSavedLocation) {
+      const line = addressText(found);
+      setSavedLocation({
+        latitude: pt.lat,
+        longitude: pt.lng,
+        address: line,
+        formattedAddress: line,
+        city: found.city || "",
+        state: found.state || "",
+        pincode: found.zipCode || "",
+        area: found.label || found.city || "Saved address",
+        mainTitle: found.label || found.city || "Saved address",
+      });
+    }
+    closeSheet();
+  };
   const contents = JSON.stringify(
     (cart?.shops || [])
       .flatMap((s) => s.items)
@@ -211,7 +262,10 @@ export default function GroceryCartScreen() {
       .map((i) => [i.variantId, i.quantity]),
   );
 
-  const quoteQuery = useQuery(() => groceryUser.post("/cart/quote", { address: point, couponCode, tip, useWallet }), [contents, point?.lat, point?.lng, couponCode, tip, useWallet]);
+  const quoteQuery = useQuery(
+    () => (contents === "[]" ? Promise.resolve(null) : groceryUser.post("/cart/quote", { address: point, couponCode, tip, useWallet })),
+    [contents, point?.lat, point?.lng, couponCode, tip, useWallet],
+  );
   const quote = quoteQuery.data;
   const fresh = quote && !quoteQuery.loading && !savingCart;
 
@@ -299,7 +353,7 @@ export default function GroceryCartScreen() {
 
   const closeSheet = () => setSheet("");
 
-  if (cart && !itemCount && !savingCart) {
+  if (cart && !itemCount) {
     return (
       <GroceryScreen title="Cart" back="/grocery">
         <Empty title="Your cart is empty" text="Add something from the shops near you.">
@@ -308,6 +362,8 @@ export default function GroceryCartScreen() {
       </GroceryScreen>
     );
   }
+
+  const hasQty = (item) => (quantities[item.variantId] ?? item.quantity) > 0;
 
   const data = quote;
   const footer = data ? (
@@ -332,25 +388,28 @@ export default function GroceryCartScreen() {
   return (
     <GroceryScreen title="Cart" subtitle={settings?.etaLabel && `Delivery in ${settings.etaLabel}`} back="/grocery" footer={footer}>
       <Loaded query={quoteQuery}>
-        {({ shops, issues, totals, coupon, walletBalance }) => (
+        {({ shops, issues, totals, coupon, walletBalance }) => {
+          const visibleIssues = issues.filter(hasQty);
+          const visibleShops = shops.filter((shop) => shop.items.some(hasQty));
+          return (
           <View style={{ gap: 16 }}>
-            {issues.length > 0 ? (
+            {visibleIssues.length > 0 ? (
               <Box title="Please fix these first" icon={TriangleAlert} style={{ borderColor: p.isDark ? "#7f1d1d" : "#fca5a5" }}>
-                {issues.map((i, n) => (
+                {visibleIssues.map((i, n) => (
                   <Row key={i.variantId} item={i} problem={i.problem} first={n === 0} />
                 ))}
               </Box>
             ) : null}
-            {shops.map((shop) => (
+            {visibleShops.map((shop) => (
               <Box key={shop.sellerId} title={shop.shopName} icon={Store} action={<Text style={{ fontSize: 14, color: p.soft }}>{address ? `${shop.distanceKm} km` : ""}</Text>}>
                 {shop.items.map((i, n) => (
                   <Row key={i.variantId} item={i} first={n === 0} />
                 ))}
               </Box>
             ))}
-            {shops.length > 1 ? (
+            {visibleShops.length > 1 ? (
               <Text style={{ paddingHorizontal: 4, fontSize: 14, color: p.soft }}>
-                Your items come from {shops.length} shops, so they arrive as {shops.length} deliveries.
+                Your items come from {visibleShops.length} shops, so they arrive as {visibleShops.length} deliveries.
               </Text>
             ) : null}
             <Box title="Note for the rider">
@@ -452,16 +511,14 @@ export default function GroceryCartScreen() {
               </View>
             </Box>
           </View>
-        )}
+          );
+        }}
       </Loaded>
       {sheet === "address" ? (
         <AddressSheet
           addresses={usable}
           selected={addressId(address)}
-          onPick={(id) => {
-            setChosenId(id);
-            closeSheet();
-          }}
+          onPick={selectAddress}
           onClose={closeSheet}
         />
       ) : null}

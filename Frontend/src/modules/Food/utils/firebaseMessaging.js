@@ -218,7 +218,13 @@ function getAudioContext() {
   return pushSoundContext;
 }
 
+function hasUserActivation() {
+  if (typeof navigator === "undefined" || !navigator.userActivation) return true;
+  return Boolean(navigator.userActivation.isActive || navigator.userActivation.hasBeenActive);
+}
+
 async function playSynthNotificationBeep() {
+  if (!hasUserActivation()) return false;
   const ctx = getAudioContext();
   if (!ctx) return false;
   pushDebugLog(PUSH_DEBUG_PREFIX, "Playing synth notification beep");
@@ -226,6 +232,7 @@ async function playSynthNotificationBeep() {
   if (ctx.state === "suspended") {
     await ctx.resume();
   }
+  if (ctx.state !== "running") return false;
 
   const now = ctx.currentTime;
   const pulses = [
@@ -263,6 +270,7 @@ function isPushSoundActive() {
 /** Prime Web Audio on a user gesture without playing notification MP3 (iOS-safe). */
 async function primeAudioGesture() {
   if (gestureAudioPrimed) return true;
+  if (!hasUserActivation()) return false;
 
   const ctx = getAudioContext();
   if (!ctx) return false;
@@ -270,6 +278,7 @@ async function primeAudioGesture() {
   if (ctx.state === "suspended") {
     await ctx.resume();
   }
+  if (ctx.state !== "running") return false;
 
   const now = ctx.currentTime;
   const oscillator = ctx.createOscillator();
@@ -394,15 +403,15 @@ function setupPushSoundUnlock() {
     }
 
     if (gestureAudioPrimed) {
-      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("click", unlock);
       window.removeEventListener("keydown", unlock);
-      window.removeEventListener("touchstart", unlock);
+      window.removeEventListener("touchend", unlock);
     }
   };
 
-  window.addEventListener("pointerdown", unlock, { passive: true });
+  window.addEventListener("click", unlock, { passive: true });
   window.addEventListener("keydown", unlock, { passive: true });
-  window.addEventListener("touchstart", unlock, { passive: true });
+  window.addEventListener("touchend", unlock, { passive: true });
 }
 
 export async function enablePushNotificationSound() {

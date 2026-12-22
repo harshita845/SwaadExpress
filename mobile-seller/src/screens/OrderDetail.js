@@ -93,8 +93,8 @@ export default function OrderDetail() {
       actions={o ? (
         <>
           <Pill status={o.status} />
-          <Button variant="outline" icon={Printer} onPress={() => printPackingSlip(o, seller)}>Packing slip</Button>
-          <Button variant="ghost" icon={LifeBuoy} onPress={() => router.push({ pathname: "/help", params: { orderId: o._id, number: o.orderNumber } })}>Get help</Button>
+          <Button size="sm" variant="outline" icon={Printer} onPress={() => printPackingSlip(o, seller)}>Packing slip</Button>
+          <Button size="sm" variant="ghost" icon={LifeBuoy} onPress={() => router.push({ pathname: "/help", params: { orderId: o._id, number: o.orderNumber } })}>Get help</Button>
           {["placed", "accepted", "packed"].includes(o.status) ? (
             <ConfirmButton variant="outline" danger title="Cancel this order?" confirmLabel="Cancel order" body="The customer is told and refunded. Cancelling often lowers your shop's place in the app." ask={{ label: "Reason, shown to the customer", required: true }} done="Order cancelled" onConfirm={(reason) => act("/cancel", { reason })}>Cancel order</ConfirmButton>
           ) : null}

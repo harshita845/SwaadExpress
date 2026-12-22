@@ -45,6 +45,7 @@ export function GroceryStoreProvider({ children }) {
   const [switchingStore, setSwitchingStore] = useState(false);
   const queue = useRef(new Map());
   const saving = useRef(false);
+  const cartSeq = useRef(0);
 
   const activeStore = useMemo(() => {
     if (cart?.store?.sellerId) return { sellerId: String(cart.store.sellerId), shopName: cart.store.shopName || "" };
@@ -73,8 +74,11 @@ export function GroceryStoreProvider({ children }) {
   }, [switchingStore]);
 
   const reloadCart = useCallback(async () => {
+    if (saving.current || queue.current.size) return;
+    const turn = ++cartSeq.current;
     try {
-      setCart(await groceryUser.get("/cart"));
+      const data = await groceryUser.get("/cart");
+      if (turn === cartSeq.current && !saving.current && !queue.current.size) setCart(data);
     } catch {
       // the cart screen shows its own error
     }
@@ -95,6 +99,7 @@ export function GroceryStoreProvider({ children }) {
   const save = useCallback(async () => {
     if (saving.current) return;
     saving.current = true;
+    const turn = ++cartSeq.current;
     let latest = null;
     while (queue.current.size) {
       const [variantId, row] = queue.current.entries().next().value;
@@ -106,7 +111,7 @@ export function GroceryStoreProvider({ children }) {
         latest = await groceryUser.get("/cart").catch(() => null);
       }
     }
-    if (latest) setCart(latest);
+    if (latest && turn === cartSeq.current) setCart(latest);
     setWanted({});
     saving.current = false;
   }, [openStoreConflict]);
@@ -114,23 +119,26 @@ export function GroceryStoreProvider({ children }) {
   const confirmChangeStore = useCallback(async () => {
     if (!storeConflict || switchingStore) return;
     const { pendingAction, productStoreName } = storeConflict;
+    const turn = ++cartSeq.current;
     setSwitchingStore(true);
     try {
       await groceryUser.del("/cart");
       if (pendingAction?.type === "item") {
         const nextCart = await groceryUser.put("/cart/items", pendingAction.row);
-        setCart(nextCart);
+        if (turn === cartSeq.current) setCart(nextCart);
         toast.success(productStoreName ? `Switched to ${productStoreName}` : "Store changed");
       } else if (typeof pendingAction?.run === "function") {
         setStoreConflict(null);
         await pendingAction.run();
       } else {
-        setCart(await groceryUser.get("/cart"));
+        const nextCart = await groceryUser.get("/cart");
+        if (turn === cartSeq.current) setCart(nextCart);
       }
       setStoreConflict(null);
     } catch (err) {
       toast.error(err.message);
-      setCart(await groceryUser.get("/cart").catch(() => null));
+      const nextCart = await groceryUser.get("/cart").catch(() => null);
+      if (nextCart && turn === cartSeq.current) setCart(nextCart);
     } finally {
       setSwitchingStore(false);
     }

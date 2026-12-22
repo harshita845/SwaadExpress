@@ -40,6 +40,7 @@ export function StoreProvider({ children }) {
   const [switchingStore, setSwitchingStore] = useState(false)
   const queue = useRef(new Map())
   const saving = useRef(false)
+  const cartSeq = useRef(0)
 
   const activeStore = useMemo(() => {
     if (cart?.store?.sellerId) return { sellerId: String(cart.store.sellerId), shopName: cart.store.shopName || "" }
@@ -68,7 +69,12 @@ export function StoreProvider({ children }) {
   }, [switchingStore])
 
   const reloadCart = useCallback(async () => {
-    try { setCart(await userApi.get("/cart")) } catch { /* the cart page shows its own error */ }
+    if (saving.current || queue.current.size) return
+    const turn = ++cartSeq.current
+    try {
+      const data = await userApi.get("/cart")
+      if (turn === cartSeq.current && !saving.current && !queue.current.size) setCart(data)
+    } catch { /* the cart page shows its own error */ }
   }, [])
   useEffect(() => { if (signedIn) reloadCart(); else setCart(null) }, [signedIn, reloadCart])
   useEffect(() => {
@@ -82,6 +88,7 @@ export function StoreProvider({ children }) {
   const save = useCallback(async () => {
     if (saving.current) return
     saving.current = true
+    const turn = ++cartSeq.current
     let latest = null
     while (queue.current.size) {
       const [variantId, row] = queue.current.entries().next().value
@@ -93,7 +100,7 @@ export function StoreProvider({ children }) {
         latest = await userApi.get("/cart").catch(() => null)
       }
     }
-    if (latest) setCart(latest)
+    if (latest && turn === cartSeq.current) setCart(latest)
     setWanted({})
     saving.current = false
   }, [openStoreConflict])
@@ -101,23 +108,26 @@ export function StoreProvider({ children }) {
   const confirmChangeStore = useCallback(async () => {
     if (!storeConflict || switchingStore) return
     const { pendingAction, productStoreName } = storeConflict
+    const turn = ++cartSeq.current
     setSwitchingStore(true)
     try {
       await userApi.del("/cart")
       if (pendingAction?.type === "item") {
         const nextCart = await userApi.put("/cart/items", pendingAction.row)
-        setCart(nextCart)
+        if (turn === cartSeq.current) setCart(nextCart)
         toast.success(productStoreName ? `Switched to ${productStoreName}` : "Store changed")
       } else if (typeof pendingAction?.run === "function") {
         setStoreConflict(null)
         await pendingAction.run()
       } else {
-        setCart(await userApi.get("/cart"))
+        const nextCart = await userApi.get("/cart")
+        if (turn === cartSeq.current) setCart(nextCart)
       }
       setStoreConflict(null)
     } catch (err) {
       toast.error(err.message)
-      setCart(await userApi.get("/cart").catch(() => null))
+      const nextCart = await userApi.get("/cart").catch(() => null)
+      if (nextCart && turn === cartSeq.current) setCart(nextCart)
     } finally {
       setSwitchingStore(false)
     }

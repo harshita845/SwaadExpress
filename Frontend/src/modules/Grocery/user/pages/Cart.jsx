@@ -4,10 +4,11 @@ import { Banknote, Check, CreditCard, MapPin, Plus, Store, Tag, TriangleAlert, W
 import { toast } from "sonner"
 import { cn } from "@food/utils/utils"
 import { useProfile } from "@food/context/ProfileContext"
+import { useAppLocation } from "@food/hooks/useAppLocation"
 import { offerText } from "../../shared/banner"
 import { useAction, useQuery } from "../../shared/hooks"
 import { formatDate, money } from "../../shared/format"
-import { addressId, addressText, pointOf, toDelivery } from "../address"
+import { addressId, addressText, fromEffectiveLocation, pointOf, sameSpot, toDelivery } from "../address"
 import { userApi } from "../api"
 import { Bill } from "../Bill"
 import { Screen } from "../Layout"
@@ -106,12 +107,13 @@ const Choice = ({ icon: Icon, title, note, on, disabled, onPick }) => (
 )
 
 export default function Cart() {
-  const { settings, cart, reloadCart, savingCart, itemCount, coupon: couponCode, setCoupon: setCouponCode } = useStore()
+  const { settings, cart, reloadCart, savingCart, itemCount, quantities, coupon: couponCode, setCoupon: setCouponCode } = useStore()
   const { addresses, userProfile } = useProfile()
+  const { effectiveLocation, setSavedLocation } = useAppLocation()
   const navigate = useNavigate()
   const { busy, run } = useAction()
 
-  const [chosenId, setChosenId] = useState("")
+  const [chosenId, setChosenId] = useState(() => localStorage.getItem("grocery_addr") || "")
   const [sheet, setSheet] = useState("")
   const [tip, setTip] = useState(0)
   const [useWallet, setUseWallet] = useState(false)
@@ -121,12 +123,40 @@ export default function Cart() {
   useEffect(() => { reloadCart() }, [reloadCart])
 
   const usable = addresses.filter(pointOf)
-  const address = usable.find((a) => addressId(a) === chosenId) || usable.find((a) => a.isDefault) || usable[0] || null
+  const activeLoc = fromEffectiveLocation(effectiveLocation)
+  const activePoint = pointOf(activeLoc)
+  const matchedSaved = activePoint ? usable.find((a) => sameSpot(pointOf(a), activePoint)) : null
+  const pickedSaved = chosenId ? usable.find((a) => addressId(a) === chosenId) : null
+  const address = (pickedSaved && (!activePoint || sameSpot(pointOf(pickedSaved), activePoint)))
+    ? pickedSaved
+    : matchedSaved || activeLoc || pickedSaved || usable.find((a) => a.isDefault) || usable[0] || null
   const point = pointOf(address)
+
+  const selectAddress = (id) => {
+    setChosenId(id)
+    localStorage.setItem("grocery_addr", id)
+    const found = usable.find((a) => addressId(a) === id)
+    const pt = pointOf(found)
+    if (found && pt && setSavedLocation) {
+      const line = addressText(found)
+      setSavedLocation({
+        latitude: pt.lat,
+        longitude: pt.lng,
+        address: line,
+        formattedAddress: line,
+        city: found.city || "",
+        state: found.state || "",
+        pincode: found.zipCode || "",
+        area: found.label || found.city || "Saved address",
+        mainTitle: found.label || found.city || "Saved address",
+      })
+    }
+    closeSheet()
+  }
   const contents = JSON.stringify((cart?.shops || []).flatMap((s) => s.items).concat(cart?.issues || []).map((i) => [i.variantId, i.quantity]))
 
   const quoteQuery = useQuery(
-    () => userApi.post("/cart/quote", { address: point, couponCode, tip, useWallet }),
+    () => (contents === "[]" ? Promise.resolve(null) : userApi.post("/cart/quote", { address: point, couponCode, tip, useWallet })),
     [contents, point?.lat, point?.lng, couponCode, tip, useWallet],
   )
   const quote = quoteQuery.data
@@ -189,27 +219,32 @@ export default function Cart() {
 
   const closeSheet = useCallback(() => setSheet(""), [])
 
-  if (cart && !itemCount && !savingCart) {
+  if (cart && !itemCount) {
     return <Screen title="Cart" back="/grocery"><Empty title="Your cart is empty" text="Add something from the shops near you."><Button as={Link} to="/grocery">Start shopping</Button></Empty></Screen>
   }
+
+  const hasQty = (item) => (quantities[item.variantId] ?? item.quantity) > 0
 
   return (
     <Screen title="Cart" subtitle={settings?.etaLabel && `Delivery in ${settings.etaLabel}`} back="/grocery">
       <Loaded query={quoteQuery}>
-        {({ shops, issues, totals, coupon, walletBalance, minOrderValue, belowMinimum }) => (
+        {({ shops, issues, totals, coupon, walletBalance, minOrderValue, belowMinimum }) => {
+          const visibleIssues = issues.filter(hasQty)
+          const visibleShops = shops.filter((shop) => shop.items.some(hasQty))
+          return (
           <div className="grid items-start gap-4 pb-36 lg:grid-cols-[1fr_380px] lg:gap-6 lg:pb-0">
             <div className="space-y-4">
-              {issues.length > 0 && (
+              {visibleIssues.length > 0 && (
                 <Box title="Please fix these first" icon={TriangleAlert} className="!border-red-300 dark:!border-red-900">
-                  <ul className="divide-y divide-[#F0EADB] dark:divide-[#2A2418]">{issues.map((i) => <Row key={i.variantId} item={i} problem={i.problem} />)}</ul>
+                  <ul className="divide-y divide-[#F0EADB] dark:divide-[#2A2418]">{visibleIssues.map((i) => <Row key={i.variantId} item={i} problem={i.problem} />)}</ul>
                 </Box>
               )}
-              {shops.map((shop) => (
+              {visibleShops.map((shop) => (
                 <Box key={shop.sellerId} title={shop.shopName} icon={Store} action={<span className={cn("text-sm", SOFT_TEXT)}>{address ? `${shop.distanceKm} km` : ""}</span>}>
                   <ul className="divide-y divide-[#F0EADB] dark:divide-[#2A2418]">{shop.items.map((i) => <Row key={i.variantId} item={i} />)}</ul>
                 </Box>
               ))}
-              {shops.length > 1 && <p className={cn("px-1 text-sm", SOFT_TEXT)}>Your items come from {shops.length} shops, so they arrive as {shops.length} deliveries.</p>}
+              {visibleShops.length > 1 && <p className={cn("px-1 text-sm", SOFT_TEXT)}>Your items come from {visibleShops.length} shops, so they arrive as {visibleShops.length} deliveries.</p>}
               <Box title="Note for the rider"><input value={instructions} onChange={(e) => setInstructions(e.target.value)} maxLength={500} placeholder="For example: ring the bell, second floor" aria-label="Note for the rider" className={INPUT} /></Box>
               <Box title="Tip your rider">
                 <div className="flex flex-wrap gap-2">
@@ -259,9 +294,10 @@ export default function Cart() {
               </div>
             </div>
           </div>
-        )}
+          )
+        }}
       </Loaded>
-      {sheet === "address" && <AddressSheet addresses={usable} selected={addressId(address)} onPick={(id) => { setChosenId(id); closeSheet() }} onClose={closeSheet} />}
+      {sheet === "address" && <AddressSheet addresses={usable} selected={addressId(address)} onPick={selectAddress} onClose={closeSheet} />}
       {sheet === "coupon" && <CouponSheet onPick={(code) => { setCouponCode(code); closeSheet() }} onClose={closeSheet} />}
     </Screen>
   )

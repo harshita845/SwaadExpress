@@ -42,8 +42,8 @@ export function Page({ title, subtitle, back, actions, children, scroll = true, 
           </Pressable>
         ) : null}
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text size={24} weight={700} style={{ lineHeight: 32 }}>{title}</Text>
-          {subtitle ? <Text size={14} color={slate[500]}>{subtitle}</Text> : null}
+          <Text size={18} weight={700} style={{ lineHeight: 24 }}>{title}</Text>
+          {subtitle ? <Text size={12} color={slate[500]}>{subtitle}</Text> : null}
         </View>
       </View>
       {actions ? <View style={styles.actions}>{actions}</View> : null}
@@ -74,7 +74,7 @@ export function Card({ title, actions, style, children, flush = false }) {
     <View style={[styles.card, style]}>
       {title ? (
         <View style={styles.cardHead}>
-          <Text size={16} weight={600} style={{ flexShrink: 1 }}>{title}</Text>
+          <Text size={14} weight={600} style={{ flexShrink: 1 }}>{title}</Text>
           {actions}
         </View>
       ) : null}

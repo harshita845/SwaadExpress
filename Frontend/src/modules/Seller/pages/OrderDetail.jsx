@@ -74,8 +74,8 @@ export default function OrderDetail() {
       actions={o && (
         <>
           <Pill status={o.status} />
-          <Button variant="outline" onClick={() => printPackingSlip(o, seller)}><Printer />Packing slip</Button>
-          <Button variant="ghost" asChild><Link to={`${BASE}/help?orderId=${o._id}&number=${encodeURIComponent(o.orderNumber)}`}><LifeBuoy />Get help</Link></Button>
+          <Button size="sm" variant="outline" onClick={() => printPackingSlip(o, seller)}><Printer />Packing slip</Button>
+          <Button size="sm" variant="ghost" asChild><Link to={`${BASE}/help?orderId=${o._id}&number=${encodeURIComponent(o.orderNumber)}`}><LifeBuoy />Get help</Link></Button>
           {["placed", "accepted", "packed"].includes(o.status) && (
             <ConfirmButton variant="outline" danger title="Cancel this order?" confirmLabel="Cancel order" body="The customer is told and refunded. Cancelling often lowers your shop's place in the app." ask={{ label: "Reason, shown to the customer", required: true }} done="Order cancelled" onConfirm={(reason) => act("/cancel", { reason })}>Cancel order</ConfirmButton>
           )}
