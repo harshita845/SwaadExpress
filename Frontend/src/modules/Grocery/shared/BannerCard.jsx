@@ -32,6 +32,8 @@ function Picture({ banner, big = false, eager = false }) {
             src={getMediaUrl(image)}
             alt=""
             loading={eager ? "eager" : "lazy"}
+            decoding="async"
+            fetchPriority={eager ? "high" : "auto"}
             className={cn("pointer-events-none absolute right-[5%] top-1/2 z-10 h-[78%] w-[36%] -translate-y-1/2 object-contain", !dark && "mix-blend-multiply")}
           />
         )}
@@ -40,7 +42,7 @@ function Picture({ banner, big = false, eager = false }) {
   }
   return (
     <span className={cn(shape, "bg-[#F6F1E4] dark:bg-[#1F1A10]")}>
-      {image && <img src={getMediaUrl(image)} alt={title} loading={eager ? "eager" : "lazy"} className="absolute inset-0 h-full w-full object-cover" />}
+      {image && <img src={getMediaUrl(image)} alt={title} loading={eager ? "eager" : "lazy"} decoding="async" fetchPriority={eager ? "high" : "auto"} className="absolute inset-0 h-full w-full object-cover" />}
       {(title || subtitle || buttonText) && (
         <span className="absolute inset-x-0 bottom-0 flex flex-col bg-gradient-to-t from-black/80 to-transparent p-4 pt-12 text-white">
           <span className={cn("line-clamp-2 font-extrabold leading-tight", big ? "text-lg @xl:text-3xl" : "text-base")}>{title}</span>

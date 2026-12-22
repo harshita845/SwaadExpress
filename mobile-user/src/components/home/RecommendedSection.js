@@ -39,6 +39,7 @@ function Card({ restaurant, width }) {
         <RestaurantImageCarousel
           restaurant={restaurant}
           showRecommended={false}
+          autoPlay
           height={MEDIA_HEIGHT}
           radiusStyle={styles.topRadius}
         />

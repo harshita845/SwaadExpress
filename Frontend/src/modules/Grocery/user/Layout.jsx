@@ -25,7 +25,7 @@ function PlaceButton({ className }) {
   const { effectiveLocation } = useAppLocation()
   return (
     <Link to="/grocery/address" state={{ backTo: "/grocery" }} className={cn("flex min-w-0 items-center gap-2", className)}>
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[linear-gradient(135deg,#F3D27A,#B8902A)]"><MapPin className="h-5 w-5 text-[#0B0B0B]" strokeWidth={2.4} /></span>
+      <span className="flex h-9 w-9 md:h-10 md:w-10 shrink-0 items-center justify-center rounded-full bg-[linear-gradient(135deg,#F3D27A,#B8902A)]"><MapPin className="h-[18px] w-[18px] md:h-5 md:w-5 text-[#0B0B0B]" strokeWidth={2.4} /></span>
       <span className="min-w-0">
         <span className="flex items-center gap-1 text-[15px] font-bold text-white"><span className="truncate">{placeName(effectiveLocation)}</span><ChevronDown className="h-4 w-4 shrink-0 text-[#F3D27A]" /></span>
         <span className="block truncate text-[11px] text-white/75">{effectiveLocation?.formattedAddress || effectiveLocation?.address || "Choose where to deliver"}</span>
@@ -37,7 +37,7 @@ function PlaceButton({ className }) {
 function CartLink() {
   const { itemCount } = useStore()
   return (
-    <Link to="/grocery/cart" aria-label={`Cart, ${itemCount} items`} className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#F3D27A]/50 text-[#F3D27A]">
+    <Link to="/grocery/cart" aria-label={`Cart, ${itemCount} items`} className="relative flex h-9 w-9 md:h-10 md:w-10 shrink-0 items-center justify-center rounded-full border border-[#F3D27A]/50 text-[#F3D27A]">
       <ShoppingCart className="h-[18px] w-[18px]" />
       {itemCount > 0 && <span key={itemCount} className="grocery-pop absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-gold-gradient px-1 text-[10px] font-extrabold text-[#17130B]">{itemCount}</span>}
     </Link>
@@ -45,8 +45,8 @@ function CartLink() {
 }
 
 const SearchLink = ({ className }) => (
-  <Link to="/grocery/search" className={cn("flex h-12 items-center gap-2.5 rounded-2xl border-[1.5px] border-[#D4AF37]/80 bg-white px-4 text-[13px] font-semibold text-gray-500", className)}>
-    <Search className="h-5 w-5 shrink-0 text-[#8C6914]" strokeWidth={2.4} /><SearchHint />
+  <Link to="/grocery/search" className={cn("flex h-11 items-center gap-2.5 rounded-2xl border-[1.5px] border-[#D4AF37]/80 bg-white px-3.5 text-[13px] font-semibold text-gray-500", className)}>
+    <Search className="h-[18px] w-[18px] shrink-0 text-[#8C6914]" strokeWidth={2.4} /><SearchHint />
   </Link>
 )
 
@@ -75,11 +75,11 @@ function DesktopBar() {
 
 function BottomTabs() {
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-50 px-3 pb-[max(env(safe-area-inset-bottom,0px),12px)] md:hidden">
-      <nav aria-label="Grocery" className="pointer-events-auto mx-auto flex h-[68px] max-w-md items-center gap-1 rounded-[26px] border border-[#ECE5D3] bg-white px-1.5 shadow-[0_14px_36px_-16px_rgba(23,19,11,0.35)] dark:border-gray-800 dark:bg-[#1a1a1a]">
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-50 px-3 pb-[max(env(safe-area-inset-bottom,0px),10px)] md:hidden">
+      <nav aria-label="Grocery" className="pointer-events-auto mx-auto flex h-[60px] max-w-md items-center gap-1 rounded-[22px] border border-[#ECE5D3] bg-white px-1.5 shadow-[0_14px_36px_-16px_rgba(23,19,11,0.35)] dark:border-gray-800 dark:bg-[#1a1a1a]">
         {TABS.map(({ to, label, Icon, end }) => (
-          <NavLink key={to} to={to} end={end} className={({ isActive }) => cn("flex h-[54px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[20px] text-[10px] font-semibold transition active:scale-95", isActive ? "bg-[#F6EDCF] font-bold text-[#8C6914] dark:bg-[#8C6914]/25 dark:text-[#F3D27A]" : "text-slate-500 dark:text-gray-400")}>
-            <Icon className="h-5 w-5" /><span className="leading-none">{label}</span>
+          <NavLink key={to} to={to} end={end} className={({ isActive }) => cn("flex h-[48px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[16px] text-[10px] font-semibold transition active:scale-95", isActive ? "bg-[#F6EDCF] font-bold text-[#8C6914] dark:bg-[#8C6914]/25 dark:text-[#F3D27A]" : "text-slate-500 dark:text-gray-400")}>
+            <Icon className="h-[19px] w-[19px]" /><span className="leading-none">{label}</span>
           </NavLink>
         ))}
       </nav>
@@ -91,13 +91,13 @@ function CartBar({ aboveTabs }) {
   const { itemCount, cart, savingCart } = useStore()
   if (!itemCount) return null
   return (
-    <div className={cn("grocery-slide-up pointer-events-none fixed inset-x-0 z-40 px-4 md:bottom-6", aboveTabs ? "bottom-[calc(88px+max(env(safe-area-inset-bottom,0px),8px))]" : "bottom-[max(env(safe-area-inset-bottom,0px),16px)]")}>
-      <Link to="/grocery/cart" className="pointer-events-auto mx-auto flex max-w-md items-center justify-between rounded-2xl bg-gold-gradient px-4 py-3 text-[#17130B] shadow-[0_18px_40px_-14px_rgba(0,0,0,0.6)]">
-        <span className="flex items-center gap-3">
-          <ShoppingCart className="h-5 w-5" />
-          <span className="text-sm font-extrabold">{itemCount} item{itemCount > 1 ? "s" : ""}{cart?.totals?.subtotal > 0 && <span className={cn(savingCart && "opacity-50")}> · {money(cart.totals.subtotal)}</span>}</span>
+    <div className={cn("grocery-slide-up pointer-events-none fixed inset-x-0 z-40 px-3 md:bottom-6", aboveTabs ? "bottom-[calc(76px+max(env(safe-area-inset-bottom,0px),8px))]" : "bottom-[max(env(safe-area-inset-bottom,0px),12px)]")}>
+      <Link to="/grocery/cart" className="pointer-events-auto mx-auto flex max-w-md items-center justify-between rounded-2xl bg-gold-gradient px-3.5 py-2.5 text-[#17130B] shadow-[0_16px_36px_-14px_rgba(0,0,0,0.55)]">
+        <span className="flex items-center gap-2.5">
+          <ShoppingCart className="h-[18px] w-[18px]" />
+          <span className="text-[13px] font-extrabold">{itemCount} item{itemCount > 1 ? "s" : ""}{cart?.totals?.subtotal > 0 && <span className={cn(savingCart && "opacity-50")}> · {money(cart.totals.subtotal)}</span>}</span>
         </span>
-        <span className="flex items-center text-sm font-extrabold">View cart<ChevronRight className="h-4 w-4" /></span>
+        <span className="flex items-center text-[13px] font-extrabold">View cart<ChevronRight className="h-4 w-4" /></span>
       </Link>
     </div>
   )
@@ -117,13 +117,13 @@ export default function Layout() {
     <div className="min-h-dvh bg-[#FAF8F3] text-gray-900 dark:bg-[#0a0a0a] dark:text-white">
       <DesktopBar />
       {isHome && (
-        <header className="rounded-b-[28px] bg-gradient-to-b from-[#1C170D] to-[#0B0B0B] px-4 pb-4 pt-[max(env(safe-area-inset-top),10px)] md:hidden">
-          <div className="flex items-center justify-between gap-3"><PlaceButton className="flex-1" /><Link to="/grocery/wishlist" aria-label="Wishlist" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#F3D27A]"><Heart className="h-[18px] w-[18px]" /></Link><CartLink /></div>
-          <ServiceSwitch side="grocery" className="mt-3" />
-          {!off && <SearchLink className="mt-3" />}
+        <header className="rounded-b-[24px] bg-gradient-to-b from-[#1C170D] to-[#0B0B0B] px-4 pb-3 pt-[max(env(safe-area-inset-top),10px)] md:hidden">
+          <div className="flex items-center justify-between gap-2.5"><PlaceButton className="flex-1" /><Link to="/grocery/wishlist" aria-label="Wishlist" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#F3D27A]"><Heart className="h-[18px] w-[18px]" /></Link><CartLink /></div>
+          <ServiceSwitch side="grocery" className="mt-2.5" />
+          {!off && <SearchLink className="mt-2.5" />}
         </header>
       )}
-      <main className={cn("mx-auto max-w-7xl px-4 md:px-6 md:pb-16", withTabs ? "pb-44" : withCartBar ? "pb-28" : "pb-8")}>
+      <main className={cn("mx-auto max-w-7xl px-4 md:px-6 md:pb-16", withTabs ? "pb-36" : withCartBar ? "pb-24" : "pb-8")}>
         {off && !path.startsWith("/grocery/orders") && !path.startsWith("/grocery/address") ? (
           <Empty title="Grocery is taking a short break" text="We are not taking grocery orders right now. Food delivery is open as usual.">
             <Button as={Link} to="/food/user">Order food</Button>

@@ -11,24 +11,42 @@ export const onOrderEvent = (fn) => {
 };
 export const emitOrderEvent = (data) => orderListeners.forEach((fn) => fn(data));
 
+const QUERY_CACHE = new Map();
+const MAX_CACHE = 60;
+const setCached = (key, data) => {
+  if (!key) return;
+  if (QUERY_CACHE.has(key)) QUERY_CACHE.delete(key);
+  QUERY_CACHE.set(key, data);
+  if (QUERY_CACHE.size > MAX_CACHE) QUERY_CACHE.delete(QUERY_CACHE.keys().next().value);
+};
+
 /**
  * Loads data and keeps it fresh. `load` runs again when `deps` change, every `every` ms while the
  * app is in front, and on order events when `orders` is set. Answers that arrive out of order are dropped.
  */
-export function useQuery(load, deps = [], { every = 0, orders = false } = {}) {
-  const [state, setState] = useState({ data: null, loading: true, error: "" });
+export function useQuery(load, deps = [], { every = 0, orders = false, cacheKey = "" } = {}) {
+  const [state, setState] = useState(() => {
+    const cached = cacheKey ? QUERY_CACHE.get(cacheKey) : undefined;
+    return { data: cached ?? null, loading: cached === undefined, error: "" };
+  });
   const latest = useRef(0);
   const loader = useRef(load);
+  const keyRef = useRef(cacheKey);
   useEffect(() => {
     loader.current = load;
+    keyRef.current = cacheKey;
   });
 
   const run = useCallback(async (quiet = false) => {
     const turn = ++latest.current;
+    const activeKey = keyRef.current;
     if (!quiet) setState((s) => ({ ...s, loading: true, error: "" }));
     try {
       const data = await loader.current();
-      if (turn === latest.current) setState({ data, loading: false, error: "" });
+      if (turn === latest.current) {
+        setCached(activeKey, data);
+        setState({ data, loading: false, error: "" });
+      }
     } catch (err) {
       // A failed background refresh keeps what is on screen.
       if (turn === latest.current) {
@@ -37,8 +55,16 @@ export function useQuery(load, deps = [], { every = 0, orders = false } = {}) {
     }
   }, []);
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- the caller lists what the request depends on
-  useEffect(() => { run(); }, deps);
+  useEffect(() => {
+    const cached = cacheKey ? QUERY_CACHE.get(cacheKey) : undefined;
+    if (cached !== undefined) {
+      setState({ data: cached, loading: false, error: "" });
+      run(true);
+    } else {
+      run(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the caller lists what the request depends on
+  }, deps);
   useEffect(() => () => { latest.current += 1; }, []);
   useEffect(() => {
     const refresh = () => {

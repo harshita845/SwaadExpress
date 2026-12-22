@@ -2,9 +2,9 @@
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { ChevronDown, Heart, Minus, Plus, ShoppingBasket, Star, X } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, AppState, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
-import Animated, { ZoomIn } from "react-native-reanimated";
+import Animated, { ZoomIn, useReducedMotion } from "react-native-reanimated";
 import { resolveMediaUrl } from "../ui/AppImage";
 import { BottomSheet } from "../ui/Sheet";
 import Text from "../ui/Text";
@@ -428,9 +428,40 @@ export function ProductGrid({ products, inset }) {
   );
 }
 
-export function ProductRow({ products }) {
+export function ProductRow({ products, autoPlay = false }) {
+  const still = useReducedMotion();
+  const strip = useRef(null);
+  const [held, setHeld] = useState(false);
+  const offsetRef = useRef(0);
+  const { width: screen } = useWindowDimensions();
+
+  useEffect(() => {
+    if (!autoPlay || held || still || products.length <= 2) return undefined;
+    const contentWidth = 32 + products.length * 136 + (products.length - 1) * 10;
+    const maxScroll = Math.max(0, contentWidth - screen);
+    if (maxScroll <= 4) return undefined;
+    const timer = setInterval(() => {
+      if (AppState.currentState !== "active") return;
+      const next = offsetRef.current + 146 >= maxScroll - 4 ? 0 : offsetRef.current + 146;
+      offsetRef.current = next;
+      strip.current?.scrollTo({ x: next, animated: true });
+    }, 1600);
+    return () => clearInterval(timer);
+  }, [autoPlay, held, still, products.length, screen]);
+
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 10 }}>
+    <ScrollView
+      ref={strip}
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      onScrollBeginDrag={() => setHeld(true)}
+      onScrollEndDrag={() => setHeld(false)}
+      onMomentumScrollEnd={(e) => {
+        offsetRef.current = Math.max(0, e.nativeEvent.contentOffset.x);
+      }}
+      style={{ marginHorizontal: -16 }}
+      contentContainerStyle={{ paddingHorizontal: 16, gap: 10 }}
+    >
       {products.map((p) => (
         <ProductCard key={p._id} product={p} width={136} />
       ))}

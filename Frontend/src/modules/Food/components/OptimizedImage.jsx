@@ -95,69 +95,46 @@ const OptimizedImage = React.memo(({
   const imgRef = useRef(null)
   const observerRef = useRef(null)
 
-  // Check if image URL supports optimization (external URLs)
+  // Check if image URL supports native CDN optimization (Cloudinary only — never proxy
+  // our own /uploads/ or external hosts through third-party wsrv.nl, which adds slow hops).
   const supportsOptimization = (imageSrc) => {
     if (!imageSrc || typeof imageSrc !== 'string' || imageSrc === '') return false
     if (imageSrc.startsWith('data:') || imageSrc.startsWith('/')) return false
-    // Don't proxy localhost
-    if (/localhost|127\.0\.0\.1/i.test(imageSrc)) return false;
     // Don't transform disabled Cloudinary accounts
-    if (/xv4gkshv/i.test(imageSrc)) return false;
-    // Native Cloudinary URLs can be optimized natively instead of via proxy
-    if (/res\.cloudinary\.com/i.test(imageSrc)) return true;
-    // Don't proxy signed URLs (Firebase, AWS, etc) as they break
-    if (/[?&](X-Amz-|Signature=|Expires=|AWSAccessKeyId=|GoogleAccessId=|token=|sig=|se=|sp=|sv=|alt=)/i.test(imageSrc)) return false;
-    // Check if it's an external URL (http/https)
-    return /^https?:\/\//.test(imageSrc)
+    if (/xv4gkshv/i.test(imageSrc)) return false
+    // Only optimize native Cloudinary URLs directly on Cloudinary's edge CDN
+    return /res\.cloudinary\.com/i.test(imageSrc) && /\/image\/upload\//i.test(imageSrc)
   }
 
   const getOptimizedUrl = (imageSrc, params) => {
-    if (!imageSrc) return imageSrc;
-    const { w, format, q = 80 } = params;
-    
-    // Native Cloudinary optimization (bypasses wsrv proxy for faster loading)
+    if (!imageSrc) return imageSrc
+    const { w, format, q = 'auto' } = params
     if (/res\.cloudinary\.com/i.test(imageSrc) && /\/image\/upload\//i.test(imageSrc)) {
-      const transforms = [];
-      if (format === 'webp') transforms.push('f_webp');
-      else if (format) transforms.push(`f_${format}`);
-      else transforms.push('f_auto');
-      transforms.push(`q_${q}`);
-      if (w) transforms.push(`w_${w}`);
-      
-      const hasTransform = /\/image\/upload\/(?:f_|q_|w_|h_|c_|dpr_|g_)/i.test(imageSrc);
-      if (!hasTransform) {
-        return imageSrc.replace('/image/upload/', `/image/upload/${transforms.join(',')}/`);
-      }
-      return imageSrc; // Return as-is if already transformed
+      const hasTransform = /\/image\/upload\/(?:f_|q_|w_|h_|c_|dpr_|g_)/i.test(imageSrc)
+      if (hasTransform) return imageSrc
+      const transforms = [format ? `f_${format}` : 'f_auto', `q_${q}`]
+      if (w) transforms.push(`w_${w}`, 'c_limit')
+      return imageSrc.replace('/image/upload/', `/image/upload/${transforms.join(',')}/`)
     }
-    
-    // Use wsrv.nl as a fallback for other generic URLs
-    let proxyUrl = `https://wsrv.nl/?url=${encodeURIComponent(imageSrc)}&q=${q}&we=1`;
-    if (w) proxyUrl += `&w=${w}`;
-    if (format) proxyUrl += `&output=${format}`;
-    return proxyUrl;
+    return imageSrc
   }
 
-  // Generate responsive srcset
+  // Generate responsive srcset (skip oversized 1200w for small thumbnails via sizes)
   const srcSet = useMemo(() => {
     if (!supportsOptimization(processedSrc)) return undefined
-    const sizesArr = [200, 400, 600, 800, 1200]
+    const sizesArr = [240, 480, 720, 1080]
     return sizesArr
-      .map(size => `${getOptimizedUrl(processedSrc, { w: size, q: 80 })} ${size}w`)
+      .map(size => `${getOptimizedUrl(processedSrc, { w: size, q: 'auto' })} ${size}w`)
       .join(', ')
   }, [processedSrc])
 
   // Generate WebP srcset
   const webPSrcSet = useMemo(() => {
     if (!supportsOptimization(processedSrc)) return undefined
-    
-    // If the source URL explicitly forces a non-webp format (e.g. Cloudinary f_jpg),
-    // we must NOT generate a webp source tag, otherwise Chrome will reject the mismatched MIME type.
-    if (/f_(jpg|png|gif)/i.test(processedSrc)) return undefined;
-
-    const sizesArr = [200, 400, 600, 800, 1200]
+    if (/f_(jpg|png|gif)/i.test(processedSrc)) return undefined
+    const sizesArr = [240, 480, 720, 1080]
     return sizesArr
-      .map(size => `${getOptimizedUrl(processedSrc, { w: size, q: 80, format: 'webp' })} ${size}w`)
+      .map(size => `${getOptimizedUrl(processedSrc, { w: size, q: 'auto', format: 'webp' })} ${size}w`)
       .join(', ')
   }, [processedSrc])
 
@@ -179,7 +156,7 @@ const OptimizedImage = React.memo(({
         })
       },
       {
-        rootMargin: '50px', // Start loading 50px before entering viewport
+        rootMargin: '300px', // Start loading well before entering viewport
         threshold: 0.01
       }
     )

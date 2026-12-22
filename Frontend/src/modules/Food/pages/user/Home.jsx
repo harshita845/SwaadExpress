@@ -2270,9 +2270,9 @@ export default function Home() {
                   );
                 })}
                 <div className="absolute inset-0 z-[3] bg-[linear-gradient(180deg,rgba(11,11,11,0.7)_0%,rgba(11,11,11,0.12)_38%,rgba(11,11,11,0.25)_72%,rgba(11,11,11,0.55)_100%)]" />
-                <div className="absolute left-5 bottom-[118px] z-[4] flex flex-col gap-1 md:hidden">
-                  <img src="/brand/swaadexpress-wordmark.png" alt="" className="h-8 w-auto self-start drop-shadow-[0_4px_18px_rgba(0,0,0,0.6)]" draggable={false} />
-                  <span className="text-[22px] leading-[1.15] font-extrabold text-white drop-shadow-[0_2px_14px_rgba(0,0,0,0.6)]">Taste, delivered<br />with care</span>
+                <div className="absolute left-4 bottom-[106px] z-[4] flex flex-col gap-1 md:hidden">
+                  <img src="/brand/swaadexpress-wordmark.png" alt="" className="h-7 w-auto self-start drop-shadow-[0_4px_18px_rgba(0,0,0,0.6)]" draggable={false} />
+                  <span className="text-[20px] leading-[1.15] font-extrabold text-white drop-shadow-[0_2px_14px_rgba(0,0,0,0.6)]">Taste, delivered<br />with care</span>
                 </div>
               </div>
             )}
@@ -2334,15 +2334,15 @@ export default function Home() {
                   className={`sticky top-[60px] md:static z-[50] w-full transition-all duration-300 ${isCategoryStuck ? "bg-white/95 dark:bg-[#0a0a0a]/95 backdrop-blur-2xl shadow-[0_4px_30px_rgba(0,0,0,0.05)] pb-2 pt-2 border-b border-white/50 dark:border-white/10 px-4 md:bg-transparent md:shadow-none md:backdrop-blur-none md:border-transparent md:py-2.5" : "bg-transparent px-4 py-2.5"} space-y-3`}
                 >
                   <div className={`flex items-center gap-2 min-w-0 ${isCategoryStuck ? 'hidden md:flex' : ''}`}>
-                    <h2 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white min-w-0 flex-shrink leading-tight">What's on your mind today?</h2>
+                    <h2 className="text-[17px] sm:text-xl font-bold text-gray-900 dark:text-white min-w-0 flex-shrink leading-tight truncate">What's on your mind today?</h2>
                     <div className="h-[1px] bg-gradient-to-r from-[#D4AF37]/50 to-transparent flex-1"></div>
-                    <Link to="/food/user/under-250" className="text-sm font-bold text-[#8C6914] dark:text-[#E6C35C] flex items-center gap-0.5 whitespace-nowrap shrink-0 hover:text-[#5E4710] transition-colors">
+                    <Link to="/food/user/under-250" className="text-xs sm:text-sm font-bold text-[#8C6914] dark:text-[#E6C35C] flex items-center gap-0.5 whitespace-nowrap shrink-0 hover:text-[#5E4710] transition-colors">
                       View All <ArrowDownUp className="h-3 w-3 rotate-90" />
                     </Link>
                   </div>
 
                   {/* Categories Horizontal Slider */}
-                  <div className="flex overflow-x-auto gap-1.5 sm:gap-3 md:gap-5 lg:gap-7 pb-2 scrollbar-hide -mx-4 px-4 mask-edge-fade">
+                  <div className="flex overflow-x-auto gap-2 sm:gap-3 md:gap-5 lg:gap-7 pb-1.5 scrollbar-hide -mx-4 px-4 mask-edge-fade">
                     {[
                       {
                         id: "all",
@@ -2358,9 +2358,9 @@ export default function Home() {
                         key={category.id || index}
                         to={category.slug === 'all' ? '/food/user/under-250' : `/food/user/category/${category.slug || category.name.toLowerCase().replace(/\s+/g, "-")}`}
                         onClick={() => setSelectedCategory(category.name)}
-                        className={`flex-shrink-0 flex flex-col items-center gap-1.5 group w-[76px] sm:w-[92px] transition-transform ${isActive ? 'scale-105' : ''}`}
+                        className={`flex-shrink-0 flex flex-col items-center gap-1 group w-[68px] sm:w-[92px] transition-transform ${isActive ? 'scale-105' : ''}`}
                       >
-                        <div className={`relative w-[68px] h-[68px] sm:w-[84px] sm:h-[84px] rounded-full p-[3px] transition-all duration-300 group-active:scale-95 ${isActive ? 'bg-[linear-gradient(135deg,#F3D27A,#8C6914)] shadow-[0_10px_22px_-10px_rgba(140,105,20,0.8)]' : 'bg-transparent shadow-[0_6px_16px_-8px_rgba(23,19,11,0.45)]'}`}>
+                        <div className={`relative w-[60px] h-[60px] sm:w-[84px] sm:h-[84px] rounded-full p-[3px] transition-all duration-300 group-active:scale-95 ${isActive ? 'bg-[linear-gradient(135deg,#F3D27A,#8C6914)] shadow-[0_10px_22px_-10px_rgba(140,105,20,0.8)]' : 'bg-transparent shadow-[0_6px_16px_-8px_rgba(23,19,11,0.45)]'}`}>
                         <div className="relative w-full h-full rounded-full overflow-hidden border-2 border-[#FAF8F3] dark:border-[#0a0a0a] bg-white dark:bg-[#1a1a1a]">
                           {/* Shining Glint Effect */}
                           <div className="absolute inset-0 z-10 pointer-events-none overflow-hidden">
@@ -2412,9 +2412,9 @@ export default function Home() {
 
 
                 {/* Filters Sticky Sidebar Header */}
-                <section className="bg-[#FAF8F3]/95 dark:bg-[#0a0a0a]/95 backdrop-blur-md sticky top-0 md:static z-[40] -mx-4 w-[calc(100%+2rem)] md:mx-0 md:w-full border-b border-[#ECE5D3] dark:border-white/5 transition-colors duration-300">
+                <section className="bg-[#FAF8F3]/95 dark:bg-[#0a0a0a]/95 backdrop-blur-md sticky top-0 md:static z-[40] mx-0 w-full border-b border-[#ECE5D3] dark:border-white/5 transition-colors duration-300">
                   <div
-                    className="flex items-center gap-2 overflow-x-auto scrollbar-hide px-4 py-2.5"
+                    className="flex items-center gap-2 overflow-x-auto scrollbar-hide px-4 py-2 sm:py-2.5"
                     style={{
                       scrollbarWidth: "none",
                       msOverflowStyle: "none",
@@ -2423,10 +2423,10 @@ export default function Home() {
                     <button
                       type="button"
                       onClick={() => setIsFilterOpen(true)}
-                      className="h-10 px-4 rounded-[14px] flex items-center gap-1.5 whitespace-nowrap flex-shrink-0 font-bold transition-all bg-white dark:bg-[#1a1a1a] border-[1.5px] border-[#D4AF37] shadow-[0_8px_18px_-14px_rgba(140,105,20,0.6)] active:scale-95"
+                      className="h-9 px-3 sm:h-10 sm:px-4 rounded-[12px] sm:rounded-[14px] flex items-center gap-1.5 whitespace-nowrap flex-shrink-0 font-bold transition-all bg-white dark:bg-[#1a1a1a] border-[1.5px] border-[#D4AF37] shadow-[0_8px_18px_-14px_rgba(140,105,20,0.6)] active:scale-95"
                     >
-                      <SlidersHorizontal className="h-4 w-4 text-[#8C6914]" />
-                      <span className="text-xs font-bold text-[#8C6914] uppercase tracking-tight">
+                      <SlidersHorizontal className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[#8C6914]" />
+                      <span className="text-[11px] sm:text-xs font-bold text-[#8C6914] uppercase tracking-tight">
                         Filters
                       </span>
                     </button>
@@ -2457,7 +2457,7 @@ export default function Home() {
                               selectedCuisine,
                             );
                           }}
-                          className={`h-10 px-4 rounded-[14px] flex items-center gap-2 whitespace-nowrap flex-shrink-0 transition-all duration-200 font-bold active:scale-95 ${isActive
+                          className={`h-9 px-3 sm:h-10 sm:px-4 rounded-[12px] sm:rounded-[14px] flex items-center gap-1.5 sm:gap-2 whitespace-nowrap flex-shrink-0 transition-all duration-200 font-bold active:scale-95 ${isActive
                             ? "bg-[linear-gradient(135deg,#F3D27A,#B8902A)] text-[#0B0B0B] border border-[#B8902A] shadow-[0_10px_20px_-12px_rgba(140,105,20,0.9)]"
                             : "bg-white dark:bg-[#1a1a1a] border-[1.5px] border-[#E6DEC8] dark:border-gray-800 hover:border-[#D4AF37] text-[#17130B] dark:text-gray-300"
                             }`}
@@ -2519,6 +2519,7 @@ export default function Home() {
                         <RestaurantImageCarousel
                           restaurant={restaurant}
                           showRecommended={false}
+                          autoPlay
                           backendOrigin={BACKEND_ORIGIN}
                           className="h-32 sm:h-32 md:h-36"
                           roundedClass="rounded-t-[20px]"

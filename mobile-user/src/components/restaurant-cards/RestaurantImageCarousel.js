@@ -192,7 +192,7 @@ function Shimmer() {
 /**
  * restaurant: restaurant object from the list API. height: dp (web className h-*, default 208).
  * radiusStyle: corner radii (web roundedClass, e.g. {borderTopLeftRadius: 20, borderTopRightRadius: 20}).
- * autoPlay: advance every 7 s. priority: load the first image at high priority.
+ * autoPlay: advance every 2.5 s. priority: load the first image at high priority.
  * showRecommended: false shows only the restaurant's own photos (web Home's Top Restaurants and
  * Gourmet rows); by default recommended dish photos come first.
  * onSlideClick(slide): tap on the strip; slide = {url, id?, name?, price?, foodType?, isRecommended}.
@@ -251,7 +251,7 @@ function RestaurantImageCarousel({
 
   useEffect(() => {
     if (!autoPlay || count <= 1) return undefined;
-    const interval = setInterval(() => goTo(currentIndex + 1), 7000);
+    const interval = setInterval(() => goTo(currentIndex + 1), 2500);
     return () => clearInterval(interval);
   }, [autoPlay, count, currentIndex, goTo]);
 

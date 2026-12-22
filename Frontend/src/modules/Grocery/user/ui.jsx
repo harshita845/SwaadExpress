@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { Link } from "react-router-dom"
 import { ChevronDown, Heart, Loader2, Minus, Plus, ShoppingBasket, Star, X } from "lucide-react"
@@ -13,7 +13,7 @@ export const GOLD_TEXT = "text-[#8C6914] dark:text-[#F3D27A]"
 export const SOFT_TEXT = "text-gray-500 dark:text-gray-400"
 export const INPUT = "w-full rounded-xl border border-[#ECE5D3] bg-white px-4 py-3 text-base text-gray-900 outline-none focus:border-[#B8902A] dark:border-[#2A2418] dark:bg-[#0F0D0A] dark:text-white"
 
-export function Picture({ src, alt = "", className = "", fit = "object-contain" }) {
+export function Picture({ src, alt = "", className = "", fit = "object-contain", eager = false }) {
   const [broken, setBroken] = useState(false)
   useEffect(() => { setBroken(false) }, [src])
   if (!src || broken) {
@@ -23,7 +23,7 @@ export function Picture({ src, alt = "", className = "", fit = "object-contain" 
       </span>
     )
   }
-  return <img src={getMediaUrl(src)} alt={alt} loading="lazy" onError={() => setBroken(true)} className={cn(fit, className)} />
+  return <img src={getMediaUrl(src)} alt={alt} loading={eager ? "eager" : "lazy"} decoding="async" fetchPriority={eager ? "high" : "auto"} onError={() => setBroken(true)} className={cn(fit, className)} />
 }
 
 export function Button({ tone = "gold", busy, className, children, disabled, as: Tag = "button", ...props }) {
@@ -198,9 +198,38 @@ export function ProductCard({ product, className }) {
 export const ProductGrid = ({ products, className }) => (
   <div className={cn("grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5", className)}>{products.map((p) => <ProductCard key={p._id} product={p} />)}</div>
 )
-export const ProductRow = ({ products }) => (
-  <div className="-mx-4 flex snap-x scroll-pl-4 gap-2.5 overflow-x-auto px-4 pb-1 scrollbar-hide">{products.map((p) => <ProductCard key={p._id} product={p} className="w-[136px] shrink-0 snap-start sm:w-[162px]" />)}</div>
-)
+export function ProductRow({ products, autoPlay = false }) {
+  const strip = useRef(null)
+  const [held, setHeld] = useState(false)
+  useEffect(() => {
+    if (!autoPlay || held || products.length <= 2) return undefined
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return undefined
+    const timer = setInterval(() => {
+      const el = strip.current
+      if (!el || document.hidden) return
+      const maxScroll = el.scrollWidth - el.clientWidth
+      if (maxScroll <= 4) return
+      const next = el.scrollLeft + 146
+      el.scrollTo({ left: next >= maxScroll - 4 ? 0 : next, behavior: "smooth" })
+    }, 1600)
+    return () => clearInterval(timer)
+  }, [autoPlay, held, products.length])
+
+  return (
+    <div
+      ref={strip}
+      onMouseEnter={() => setHeld(true)}
+      onMouseLeave={() => setHeld(false)}
+      onTouchStart={() => setHeld(true)}
+      onTouchEnd={() => setHeld(false)}
+      onFocus={() => setHeld(true)}
+      onBlur={() => setHeld(false)}
+      className="-mx-4 flex snap-x scroll-pl-4 gap-2.5 overflow-x-auto px-4 pb-1 scrollbar-hide"
+    >
+      {products.map((p) => <ProductCard key={p._id} product={p} className="w-[136px] shrink-0 snap-start sm:w-[162px]" />)}
+    </div>
+  )
+}
 export const GridSkeleton = ({ count = 10 }) => (
   <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5">{Array.from({ length: count }, (_, i) => <Skeleton key={i} className="h-[212px]" />)}</div>
 )

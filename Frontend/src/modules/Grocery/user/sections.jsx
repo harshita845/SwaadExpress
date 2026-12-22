@@ -52,13 +52,13 @@ function Banners({ section }) {
     <div onMouseEnter={() => setHeld(true)} onMouseLeave={() => setHeld(false)} onTouchStart={() => setHeld(true)} onTouchEnd={() => setHeld(false)} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}>
       <div ref={strip} onScroll={onScroll} className="relative -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 scrollbar-hide md:-mx-6 md:px-6">
         {banners.map((banner, i) => (
-          <MaybeLink key={banner._id || i} to={bannerLink(banner)} className={cn("block shrink-0 snap-center rounded-2xl", hero ? (many ? "w-[92%] md:w-[70%]" : "w-full") : "w-[78%] sm:w-[44%] lg:w-[32%]")}>
+          <MaybeLink key={banner._id || i} to={bannerLink(banner)} className={cn("block shrink-0 snap-center rounded-2xl", hero ? (many ? "w-full md:w-[70%]" : "w-full") : "w-[82%] sm:w-[44%] lg:w-[32%]")}>
             <BannerCard banner={banner} big={hero} eager={hero && i === 0} active={i === at} />
           </MaybeLink>
         ))}
       </div>
       {many && (
-        <div className="mt-2.5 flex justify-center">
+        <div className="mt-2 flex justify-center">
           {banners.map((b, i) => (
             <button key={b._id || i} type="button" aria-label={`Show banner ${i + 1} of ${banners.length}`} aria-current={i === at} onClick={() => show(i)} className="px-1 py-1.5">
               <span className={cn("block h-1.5 rounded-full", i === at ? "w-6 bg-[#B8902A]" : "w-1.5 bg-[#D9CDAE] dark:bg-[#3A3222]")} />
@@ -91,6 +91,8 @@ function Notice({ messages, backgroundColor }) {
   )
 }
 
+const couponStub = (c) => (c.type === "free_delivery" ? ["FREE", "DELIVERY"] : c.type === "percent" ? [`${c.value}%`, "OFF"] : [money(c.value), "OFF"])
+
 function Coupons({ coupons }) {
   const { coupon, setCoupon } = useStore()
   const pick = (code) => {
@@ -99,17 +101,42 @@ function Coupons({ coupons }) {
     toast.success(`${code} will be used in your cart`)
   }
   return (
-    <div className="-mx-4 flex snap-x scroll-pl-4 gap-3 overflow-x-auto px-4 pb-1 scrollbar-hide">
-      {coupons.map((c) => {
+    <div className="-mx-4 flex snap-x scroll-pl-4 gap-2.5 sm:gap-3 overflow-x-auto px-4 py-1 scrollbar-hide">
+      {coupons.map((c, i) => {
         const worth = offerText(c, money)
+        const [top, bottom] = couponStub(c)
         const on = coupon === c.code
         return (
-          <button key={c.code} type="button" onClick={() => pick(c.code)} aria-pressed={on} className={cn(CARD, "group relative flex w-[270px] shrink-0 snap-start items-stretch overflow-hidden text-left", on && "border-[#B8902A]")}>
-            <span className="flex w-14 shrink-0 items-center justify-center bg-gold-gradient text-[#17130B]"><TicketPercent className="h-6 w-6 transition group-hover:rotate-12" /></span>
-            <span className="min-w-0 flex-1 border-l-2 border-dashed border-[#ECE5D3] p-3 dark:border-[#2A2418]">
-              <span className="block truncate text-sm font-extrabold">{c.title || worth}</span>
-              <span className={cn("line-clamp-2 block text-[11px]", SOFT_TEXT)}>{[c.title && worth, c.minOrder > 0 && `on orders above ${money(c.minOrder)}`, c.firstOrderOnly && "first order only", `until ${formatDate(c.endsAt)}`].filter(Boolean).join(", ")}</span>
-              <span className={cn("mt-1.5 flex items-center gap-1.5 text-xs font-extrabold tracking-wider", GOLD_TEXT)}>{c.code}{on ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}</span>
+          <button
+            key={c.code}
+            type="button"
+            onClick={() => pick(c.code)}
+            aria-pressed={on}
+            className={cn(
+              CARD,
+              "group relative flex w-[252px] sm:w-[276px] shrink-0 snap-start items-stretch overflow-hidden text-left transition duration-200 hover:-translate-y-0.5 hover:shadow-md active:scale-[0.97]",
+              on ? "border-[#B8902A] ring-2 ring-[#D4AF37]/30" : "hover:border-[#D4AF37]/70",
+            )}
+          >
+            <span aria-hidden className="pointer-events-none absolute -top-2 left-[58px] sm:left-[68px] z-10 h-4 w-4 rounded-full border border-[#ECE5D3] bg-[#FAF8F3] dark:border-[#2A2418] dark:bg-[#0a0a0a]" />
+            <span aria-hidden className="pointer-events-none absolute -bottom-2 left-[58px] sm:left-[68px] z-10 h-4 w-4 rounded-full border border-[#ECE5D3] bg-[#FAF8F3] dark:border-[#2A2418] dark:bg-[#0a0a0a]" />
+            <span style={{ "--sheen-delay": `${(i % 5) * 0.5}s` }} className="grocery-brand-tile flex w-[66px] sm:w-[76px] shrink-0 flex-col items-center justify-center bg-gold-gradient px-1.5 py-2.5 text-center text-[#17130B]">
+              <span className="text-[14px] sm:text-[15px] font-black leading-none">{top}</span>
+              <span className="mt-1 text-[8px] sm:text-[9px] font-extrabold tracking-widest opacity-80">{bottom}</span>
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col justify-between border-l-2 border-dashed border-[#E6D6A6] p-2.5 sm:p-3 dark:border-[#3A3222]">
+              <div className="min-w-0">
+                <span className="block truncate text-[12.5px] sm:text-[13px] font-extrabold text-gray-900 dark:text-white">{c.title || worth}</span>
+                <span className={cn("mt-0.5 line-clamp-2 block text-[10.5px] sm:text-[11px] leading-snug", SOFT_TEXT)}>{[c.title && worth, c.minOrder > 0 && `on orders above ${money(c.minOrder)}`, c.firstOrderOnly && "first order only", `until ${formatDate(c.endsAt)}`].filter(Boolean).join(", ")}</span>
+              </div>
+              <span className="mt-2 flex items-center justify-between gap-2">
+                <span className={cn("inline-flex min-w-0 items-center gap-1 rounded-md border border-dashed border-[#B8902A]/60 bg-[#FBF7EB] px-1.5 py-0.5 text-[10.5px] font-extrabold tracking-wider dark:bg-[#8C6914]/20", GOLD_TEXT)}>
+                  <span className="truncate">{c.code}</span>{on ? <Check className="h-3 w-3 shrink-0" /> : <Copy className="h-3 w-3 shrink-0" />}
+                </span>
+                <span className={cn("shrink-0 whitespace-nowrap text-[10px] font-extrabold uppercase tracking-wide", on ? "text-[#067647] dark:text-[#48c479]" : GOLD_TEXT)}>
+                  {on ? "Applied ✓" : "Apply"}
+                </span>
+              </span>
             </span>
           </button>
         )
@@ -141,16 +168,61 @@ function Countdown({ endsAt, onEnd }) {
 }
 
 const Campaign = ({ campaign, onEnd }) => (
-  <div className="overflow-hidden rounded-3xl bg-gold-gradient p-4 text-[#17130B]">
-    {campaign.bannerImage && <Link to={listLink({ campaignId: campaign._id, title: campaign.name })}><Picture src={campaign.bannerImage} alt={campaign.name} fit="object-cover" className="mb-3 aspect-[16/6] w-full rounded-2xl" /></Link>}
+  <div className="overflow-hidden rounded-2xl sm:rounded-3xl border border-[#E6D5A3] bg-gradient-to-br from-[#FFFDF8] via-[#FAF3E0] to-[#F4E9C9] p-3.5 sm:p-4 text-gray-900 shadow-sm dark:border-[#3A301C] dark:from-[#1C1810] dark:via-[#16130C] dark:to-[#110F0A] dark:text-white">
+    {campaign.bannerImage && <Link to={listLink({ campaignId: campaign._id, title: campaign.name })}><Picture src={campaign.bannerImage} alt={campaign.name} fit="object-cover" className="mb-3 aspect-[16/6] w-full rounded-xl sm:rounded-2xl" /></Link>}
     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-      <div className="min-w-0"><h2 className="text-lg font-extrabold leading-tight">{campaign.name}</h2><p className="text-xs font-semibold opacity-80">{campaign.description || offerText(campaign, money)}</p></div>
+      <div className="min-w-0 flex-1"><h2 className="truncate text-base sm:text-lg font-extrabold leading-tight">{campaign.name}</h2><p className={cn("line-clamp-1 text-xs font-medium", SOFT_TEXT)}>{campaign.description || offerText(campaign, money)}</p></div>
       <Countdown endsAt={campaign.endsAt} onEnd={onEnd} />
     </div>
-    <ProductRow products={campaign.products} />
-    <Link to={listLink({ campaignId: campaign._id, title: campaign.name })} className="mt-3 inline-block text-sm font-extrabold underline underline-offset-4">See all</Link>
+    <ProductRow products={campaign.products} autoPlay />
+    <Link to={listLink({ campaignId: campaign._id, title: campaign.name })} className={cn("mt-2.5 inline-block text-xs sm:text-sm font-extrabold underline underline-offset-4", GOLD_TEXT)}>See all</Link>
   </div>
 )
+
+function CampaignCarousel({ campaigns, onEnd }) {
+  const strip = useRef(null)
+  const [at, setAt] = useState(0)
+  const [held, setHeld] = useState(false)
+  const many = campaigns.length > 1
+
+  const show = (i) => {
+    const el = strip.current
+    const item = el?.children[i]
+    if (item) el.scrollTo({ left: item.offsetLeft - (el.clientWidth - item.clientWidth) / 2, behavior: "smooth" })
+  }
+  const onScroll = () => {
+    const el = strip.current
+    if (!el) return
+    const middle = el.scrollLeft + el.clientWidth / 2
+    const gaps = [...el.children].map((c) => Math.abs(c.offsetLeft + c.clientWidth / 2 - middle))
+    setAt(gaps.indexOf(Math.min(...gaps)))
+  }
+  useEffect(() => {
+    if (!many || held || stillPlease()) return undefined
+    const timer = setInterval(() => { if (!document.hidden) show((at + 1) % campaigns.length) }, 1800)
+    return () => clearInterval(timer)
+  }, [many, held, at, campaigns.length])
+
+  if (!many) return <Campaign campaign={campaigns[0]} onEnd={onEnd} />
+  return (
+    <div onMouseEnter={() => setHeld(true)} onMouseLeave={() => setHeld(false)} onTouchStart={() => setHeld(true)} onTouchEnd={() => setHeld(false)} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}>
+      <div ref={strip} onScroll={onScroll} className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 scrollbar-hide md:mx-0 md:px-0">
+        {campaigns.map((c) => (
+          <div key={c._id} className="w-full shrink-0 snap-center md:w-[calc(50%-6px)]">
+            <Campaign campaign={c} onEnd={onEnd} />
+          </div>
+        ))}
+      </div>
+      <div className="mt-2 flex justify-center gap-1.5">
+        {campaigns.map((c, i) => (
+          <button key={c._id} type="button" aria-label={`Show campaign ${i + 1}`} aria-current={i === at} onClick={() => show(i)} className="px-0.5 py-1">
+            <span className={cn("block h-1.5 rounded-full transition-all", i === at ? "w-5 bg-[#B8902A]" : "w-1.5 bg-[#D9CDAE] dark:bg-[#3A3222]")} />
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
 
 const Brands = ({ brands, grid }) => (
   <div className={cn("gap-2.5 sm:gap-3", grid ? "grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-8" : "-mx-4 flex overflow-x-auto px-4 pb-1 pt-1 scrollbar-hide [&>*]:w-[72px] [&>*]:shrink-0 sm:[&>*]:w-[84px]")}>
@@ -203,7 +275,7 @@ const BODY = {
   banners: (s) => <Banners section={s} />,
   notice: (s) => <Notice {...s} />,
   coupons: (s) => <Coupons coupons={s.coupons} />,
-  campaign: (s, reload) => <div className="space-y-4">{s.campaigns.map((c) => <Campaign key={c._id} campaign={c} onEnd={reload} />)}</div>,
+  campaign: (s, reload) => <CampaignCarousel campaigns={s.campaigns} onEnd={reload} />,
   brands: (s) => <Brands brands={s.brands} grid={s.layout === "grid"} />,
   sellers: (s) => <div className="-mx-4 flex snap-x scroll-pl-4 gap-3 overflow-x-auto px-4 pb-1 scrollbar-hide">{s.sellers.map((x) => <ShopCard key={x._id} shop={x} />)}</div>,
   categories: (s) => (

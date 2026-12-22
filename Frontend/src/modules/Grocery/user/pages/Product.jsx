@@ -121,7 +121,7 @@ function Details({ data: { product, seller, similar, reviews } }) {
 export default function Product() {
   const { id } = useParams()
   const { place, wishlist, toggleWish } = useStore()
-  const query = useQuery(() => publicApi.get(`/products/${id}`, place), [id, place])
+  const query = useQuery(() => publicApi.get(`/products/${id}`, place), [id, place], { cacheKey: `grocery:product:${id}:${place?.lat ?? ""},${place?.lng ?? ""}` })
   const product = query.data?.product
   const current = product && (product._id === id || product.slug === id)
   const wished = current && wishlist.has(product._id)

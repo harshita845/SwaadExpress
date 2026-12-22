@@ -8,7 +8,7 @@ import { Empty, Loaded, SectionTitle, TileGrid } from "../../components/grocery/
 
 export default function GroceryCategoriesScreen() {
   const off = useGroceryOff();
-  const query = useQuery(() => groceryPublic.get("/categories"));
+  const query = useQuery(() => groceryPublic.get("/categories"), [], { cacheKey: "grocery:categories" });
   return (
     <GroceryScreen title="Categories" back="/grocery">
       {off ? (

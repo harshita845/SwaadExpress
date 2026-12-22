@@ -23,7 +23,7 @@ export default function GroceryProductsScreen() {
   const filters = Object.fromEntries(FILTERS.map((k) => [k, params[k]]).filter(([, v]) => v));
   const storeScoped = Boolean(activeStore?.sellerId && !filters.sellerId && !showAllStores);
   const effectiveFilters = storeScoped ? { ...filters, sellerId: activeStore.sellerId } : filters;
-  const tree = useQuery(() => groceryPublic.get("/categories"));
+  const tree = useQuery(() => groceryPublic.get("/categories"), [], { cacheKey: "grocery:categories" });
 
   const headers = tree.data || [];
   const all = headers.flatMap((h) => [h, ...h.children, ...h.children.flatMap((c) => c.children)]);

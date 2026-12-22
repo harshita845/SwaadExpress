@@ -1,6 +1,6 @@
 // The blocks of grocery home, as the admin set them up (web: Grocery/user/sections.jsx).
 import * as Clipboard from "expo-clipboard";
-import { Check, Copy, Megaphone, TicketPercent, Timer } from "lucide-react-native";
+import { Check, Copy, Megaphone, Timer } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { AppState, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming } from "react-native-reanimated";
@@ -100,6 +100,8 @@ const Row = ({ children }) => (
   </ScrollView>
 );
 
+const couponStub = (c) => (c.type === "free_delivery" ? ["FREE", "DELIVERY"] : c.type === "percent" ? [`${c.value}%`, "OFF"] : [money(c.value), "OFF"]);
+
 function Coupons({ coupons }) {
   const p = usePalette();
   const { coupon, setCoupon } = useStore();
@@ -112,25 +114,36 @@ function Coupons({ coupons }) {
     <Row>
       {coupons.map((c) => {
         const worth = offerText(c);
+        const [top, bottom] = couponStub(c);
         const on = coupon === c.code;
         const Mark = on ? Check : Copy;
         return (
           <Pressable key={c.code} onPress={() => pick(c.code)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`Use coupon ${c.code}, ${worth}`} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.97 : 1 }] })}>
             <Card style={[styles.coupon, on && { borderColor: "#B8902A" }]}>
+              <View pointerEvents="none" style={[styles.notch, { top: -8, backgroundColor: p.page, borderColor: p.border }]} />
+              <View pointerEvents="none" style={[styles.notch, { bottom: -8, backgroundColor: p.page, borderColor: p.border }]} />
               <View style={styles.couponSide}>
                 <GoldFill />
-                <TicketPercent size={24} color={INK} />
+                <Text style={{ fontSize: 14, fontWeight: "900", color: INK, lineHeight: 16 }}>{top}</Text>
+                <Text style={{ marginTop: 2, fontSize: 8, fontWeight: "800", letterSpacing: 1, color: INK, opacity: 0.8 }}>{bottom}</Text>
               </View>
-              <View style={{ flex: 1, padding: 12 }}>
-                <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: "800", color: p.text }}>
-                  {c.title || worth}
-                </Text>
-                <Text numberOfLines={2} style={{ fontSize: 11, color: p.soft }}>
-                  {[c.title && worth, c.minOrder > 0 && `on orders above ${money(c.minOrder)}`, c.firstOrderOnly && "first order only", `until ${formatDate(c.endsAt)}`].filter(Boolean).join(", ")}
-                </Text>
-                <View style={styles.code}>
-                  <Text style={{ fontSize: 12, fontWeight: "800", letterSpacing: 1, color: p.gold }}>{c.code}</Text>
-                  <Mark size={14} color={p.gold} />
+              <View style={[styles.couponBody, { borderLeftColor: p.isDark ? "#3A3222" : "#E6D6A6" }]}>
+                <View>
+                  <Text numberOfLines={1} style={{ fontSize: 12.5, fontWeight: "800", color: p.text }}>
+                    {c.title || worth}
+                  </Text>
+                  <Text numberOfLines={2} style={{ marginTop: 2, fontSize: 10.5, lineHeight: 14, color: p.soft }}>
+                    {[c.title && worth, c.minOrder > 0 && `on orders above ${money(c.minOrder)}`, c.firstOrderOnly && "first order only", `until ${formatDate(c.endsAt)}`].filter(Boolean).join(", ")}
+                  </Text>
+                </View>
+                <View style={styles.couponFoot}>
+                  <View style={[styles.codePill, { backgroundColor: p.tint }]}>
+                    <Text numberOfLines={1} style={{ fontSize: 10.5, fontWeight: "800", letterSpacing: 0.8, color: p.gold }}>{c.code}</Text>
+                    <Mark size={11} color={p.gold} />
+                  </View>
+                  <Text style={{ fontSize: 10, fontWeight: "800", color: on ? p.green : p.gold }}>
+                    {on ? "APPLIED ✓" : "APPLY"}
+                  </Text>
                 </View>
               </View>
             </Card>
@@ -172,27 +185,76 @@ function Countdown({ endsAt, onEnd }) {
   );
 }
 
-function Campaign({ campaign, onEnd }) {
+function Campaign({ campaign, onEnd, width }) {
+  const p = usePalette();
   const open = () => openList({ campaignId: campaign._id, title: campaign.name });
   return (
-    <View style={styles.campaign}>
-      <GoldFill radius={24} />
+    <View style={[styles.campaign, { backgroundColor: p.isDark ? "#18140D" : "#FAF3E0", borderColor: p.isDark ? "#3A301C" : "#E6D5A3", borderWidth: 1 }, width ? { width } : null]}>
       {campaign.bannerImage ? (
         <Pressable onPress={open} accessibilityRole="link" accessibilityLabel={campaign.name}>
-          <Picture src={campaign.bannerImage} fit="cover" style={{ width: "100%", aspectRatio: 16 / 6, borderRadius: 16 }} />
+          <Picture src={campaign.bannerImage} fit="cover" style={{ width: "100%", aspectRatio: 16 / 6, borderRadius: 14 }} />
         </Pressable>
       ) : null}
       <View style={styles.campaignHead}>
         <View style={{ flexGrow: 1, flexShrink: 1, minWidth: 140 }}>
-          <Text style={{ fontSize: 18, fontWeight: "800", lineHeight: 23, color: INK }}>{campaign.name}</Text>
-          <Text style={{ fontSize: 12, fontWeight: "600", color: INK, opacity: 0.8 }}>{campaign.description || offerText(campaign)}</Text>
+          <Text numberOfLines={1} style={{ fontSize: 16, fontWeight: "800", lineHeight: 21, color: p.text }}>{campaign.name}</Text>
+          <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: "500", color: p.soft }}>{campaign.description || offerText(campaign)}</Text>
         </View>
         <Countdown endsAt={campaign.endsAt} onEnd={onEnd} />
       </View>
-      <ProductRow products={campaign.products} />
+      <ProductRow products={campaign.products} autoPlay />
       <Pressable onPress={open} hitSlop={8} accessibilityRole="button">
-        <Text style={{ fontSize: 14, fontWeight: "800", color: INK, textDecorationLine: "underline" }}>See all</Text>
+        <Text style={{ fontSize: 13, fontWeight: "800", color: p.gold, textDecorationLine: "underline" }}>See all</Text>
       </Pressable>
+    </View>
+  );
+}
+
+function CampaignCarousel({ campaigns, onEnd }) {
+  const p = usePalette();
+  const still = useReducedMotion();
+  const { width } = useWindowDimensions();
+  const cardWidth = Math.round(width - 32);
+  const strip = useRef(null);
+  const [at, setAt] = useState(0);
+  const [held, setHeld] = useState(false);
+  const many = campaigns.length > 1;
+
+  useEffect(() => {
+    if (!many || held || still) return undefined;
+    const timer = setInterval(() => {
+      if (AppState.currentState !== "active") return;
+      const next = (at + 1) % campaigns.length;
+      strip.current?.scrollTo({ x: next * (cardWidth + 12), animated: true });
+      setAt(next);
+    }, 1800);
+    return () => clearInterval(timer);
+  }, [many, held, still, at, campaigns.length, cardWidth]);
+
+  if (!many) return <Campaign campaign={campaigns[0]} onEnd={onEnd} />;
+  return (
+    <View>
+      <ScrollView
+        ref={strip}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        snapToInterval={cardWidth + 12}
+        decelerationRate="fast"
+        onScrollBeginDrag={() => setHeld(true)}
+        onScrollEndDrag={() => setHeld(false)}
+        onMomentumScrollEnd={(e) => setAt(Math.min(campaigns.length - 1, Math.max(0, Math.round(e.nativeEvent.contentOffset.x / (cardWidth + 12)))))}
+        style={{ marginHorizontal: -16 }}
+        contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}
+      >
+        {campaigns.map((c) => (
+          <Campaign key={c._id} campaign={c} onEnd={onEnd} width={cardWidth} />
+        ))}
+      </ScrollView>
+      <View style={styles.dots}>
+        {campaigns.map((c, i) => (
+          <View key={c._id} style={{ height: 6, borderRadius: 3, width: i === at ? 20 : 6, backgroundColor: i === at ? "#B8902A" : p.isDark ? "#3A3222" : "#D9CDAE" }} />
+        ))}
+      </View>
     </View>
   );
 }
@@ -314,13 +376,7 @@ const BODY = {
   banners: (s) => <Banners section={s} />,
   notice: (s) => <Notice messages={s.messages} backgroundColor={s.backgroundColor} />,
   coupons: (s) => <Coupons coupons={s.coupons} />,
-  campaign: (s, reload) => (
-    <View style={{ gap: 16 }}>
-      {s.campaigns.map((c) => (
-        <Campaign key={c._id} campaign={c} onEnd={reload} />
-      ))}
-    </View>
-  ),
+  campaign: (s, reload) => <CampaignCarousel campaigns={s.campaigns} onEnd={reload} />,
   brands: (s) => <Brands brands={s.brands} grid={s.layout === "grid"} />,
   sellers: (s) => (
     <Row>
@@ -355,9 +411,12 @@ export default function Section({ section, reload }) {
 const styles = StyleSheet.create({
   dots: { marginTop: 12, flexDirection: "row", justifyContent: "center", gap: 8 },
   notice: { flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 16 },
-  coupon: { width: 270, minHeight: 92, flexDirection: "row", overflow: "hidden" },
-  couponSide: { width: 56, alignItems: "center", justifyContent: "center" },
-  code: { marginTop: 6, flexDirection: "row", alignItems: "center", gap: 6 },
+  coupon: { width: 252, minHeight: 88, flexDirection: "row", overflow: "hidden", position: "relative" },
+  couponSide: { width: 66, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
+  couponBody: { flex: 1, padding: 10, borderLeftWidth: 2, borderStyle: "dashed", justifyContent: "space-between" },
+  couponFoot: { marginTop: 6, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 6 },
+  codePill: { flexDirection: "row", alignItems: "center", gap: 4, borderWidth: 1, borderStyle: "dashed", borderColor: "rgba(184,144,42,0.6)", borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2, flexShrink: 1 },
+  notch: { position: "absolute", left: 58, width: 16, height: 16, borderRadius: 8, borderWidth: 1, zIndex: 2 },
   timer: { flexDirection: "row", alignItems: "center", gap: 4 },
   timerPart: { borderRadius: 6, backgroundColor: INK, paddingHorizontal: 6, paddingVertical: 4 },
   campaign: { borderRadius: 24, overflow: "hidden", padding: 16, gap: 12 },

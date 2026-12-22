@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react"
+import { lazy, Suspense, useEffect } from "react"
 import { Navigate, Route, Routes } from "react-router-dom"
 import { LocationProvider } from "@food/context/LocationProvider"
 import { ProfileProvider } from "@food/context/ProfileContext"
@@ -25,8 +25,26 @@ const Address = page(() => import("@food/pages/user/cart/AddressSelectorPage"))
 const open = (Page) => <Suspense fallback={<Spinner />}><Page /></Suspense>
 const mine = (Page) => <ProtectedRoute requiredRole="user">{open(Page)}</ProtectedRoute>
 
+const WARM_PAGES = [
+  () => import("./pages/Cart"),
+  () => import("./pages/Categories"),
+  () => import("./pages/Products"),
+  () => import("./pages/Product"),
+  () => import("./pages/Search"),
+]
+
 /** The customer's grocery pages, at /grocery. */
 export default function GroceryUserApp() {
+  useEffect(() => {
+    const warm = () => WARM_PAGES.forEach((load) => load().catch(() => {}))
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(warm, { timeout: 1500 })
+      return () => window.cancelIdleCallback(id)
+    }
+    const id = window.setTimeout(warm, 600)
+    return () => window.clearTimeout(id)
+  }, [])
+
   return (
     <ProfileProvider>
       <LocationProvider>

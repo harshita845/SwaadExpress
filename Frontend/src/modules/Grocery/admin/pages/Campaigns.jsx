@@ -11,10 +11,24 @@ const DAY = 24 * 60 * 60 * 1000
 const at = (days) => new Date(Date.now() + days * DAY).toISOString()
 const blank = () => ({ name: "", description: "", bannerImage: "", discountType: "percent", discountValue: "", maxDiscount: 0, categoryIds: [], joinBy: at(3), startsAt: at(4), endsAt: at(11), status: "draft" })
 
+const CAMPAIGN_PRESETS = [
+  { label: "Winter Sale 15%", name: "Winter Grocery Fest", discountType: "percent", discountValue: 15, maxDiscount: 100, status: "published", description: "Join our winter grocery sale and boost store visibility." },
+  { label: "Weekend ₹20 Off", name: "Weekend Mega Saver", discountType: "flat", discountValue: 20, maxDiscount: 0, status: "published", description: "Flat ₹20 off per unit on daily essentials for weekend shoppers." },
+  { label: "Flash 25% Off", name: "Super Flash Sale", discountType: "percent", discountValue: 25, maxDiscount: 150, status: "published", description: "Limited-time 25% discount campaign on top-selling groceries." },
+]
+
 function CampaignForm({ campaign, categories, onClose, onSaved }) {
   const { busy, run } = useAction()
   const { values: v, bind, set } = useForm(() => Object.fromEntries(Object.entries(blank()).map(([k, d]) => [k, campaign[k] ?? d])))
   const date = (field) => ({ value: toLocalInput(v[field]), onChange: (text) => text && set(field, fromLocalInput(text)) })
+  const applyPreset = (p) => {
+    set("name", p.name)
+    set("discountType", p.discountType)
+    set("discountValue", p.discountValue)
+    set("maxDiscount", p.maxDiscount)
+    set("status", p.status)
+    set("description", p.description)
+  }
   const save = async () => {
     const body = { ...v, maxDiscount: v.discountType === "percent" ? v.maxDiscount : 0 }
     if (await run(() => (campaign._id ? adminApi.patch(`/campaigns/${campaign._id}`, body) : adminApi.post("/campaigns", body)), { done: "Campaign saved" })) onSaved()
@@ -22,6 +36,23 @@ function CampaignForm({ campaign, categories, onClose, onSaved }) {
   return (
     <FormModal open wide onClose={onClose} busy={busy} onSave={save} title={campaign._id ? "Edit campaign" : "Add campaign"} subtitle="Sellers join with their own products and pay for the discount">
       <div className="grid sm:grid-cols-2 gap-4">
+        {!campaign._id && (
+          <div className="sm:col-span-2">
+            <p className="mb-1.5 text-xs font-semibold text-slate-600">Quick templates</p>
+            <div className="flex flex-wrap gap-1.5">
+              {CAMPAIGN_PRESETS.map((p) => (
+                <button
+                  key={p.name}
+                  type="button"
+                  onClick={() => applyPreset(p)}
+                  className={`rounded-full border px-3 py-1 text-xs font-bold transition active:scale-95 ${v.name === p.name ? "border-[#B8902A] bg-[#FBF7EB] text-[#8C6914]" : "border-border bg-white text-slate-700 hover:border-[#D4AF37] hover:bg-[#FFFDF6]"}`}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <Field label="Name" required className="sm:col-span-2"><TextInput required maxLength={120} autoFocus placeholder="Diwali grocery sale" {...bind("name")} /></Field>
         <Field label="Discount"><Select {...bind("discountType")} options={[["percent", "Percent"], ["flat", "Fixed amount per unit"]]} /></Field>
         <Field label={v.discountType === "percent" ? "Percent off" : "Amount off"} required><NumberInput required min="0.01" max={v.discountType === "percent" ? 100 : undefined} suffix={v.discountType === "percent" ? "%" : "₹"} {...bind("discountValue")} /></Field>

@@ -37,7 +37,11 @@ export default function GroceryHomeScreen() {
   const { place, settings, activeStore } = useStore();
   const off = useGroceryOff();
   const [headerId, setHeaderId] = useState("");
-  const query = useQuery(() => groceryPublic.get("/home", { ...place, headerId, sellerId: activeStore?.sellerId }), [place, headerId, activeStore?.sellerId], { every: 60000 }); // a change by the admin shows within a minute
+  const query = useQuery(
+    () => groceryPublic.get("/home", { ...place, headerId, sellerId: activeStore?.sellerId }),
+    [place, headerId, activeStore?.sellerId],
+    { every: 60000, cacheKey: `grocery:home:${place?.lat ?? ""},${place?.lng ?? ""},${headerId},${activeStore?.sellerId || ""}` },
+  ); // a change by the admin shows within a minute
 
   return (
     <Screen edges={[]} background={p.page} statusBarStyle="light">

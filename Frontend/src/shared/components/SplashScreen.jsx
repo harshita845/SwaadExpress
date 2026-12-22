@@ -15,8 +15,8 @@ export default function SplashScreen({ onFinish }) {
     let done;
     const timer = setTimeout(() => {
       setLeaving(true);
-      done = setTimeout(() => finishRef.current?.(), 550);
-    }, 1700);
+      done = setTimeout(() => finishRef.current?.(), 300);
+    }, 650);
     return () => {
       clearTimeout(timer);
       clearTimeout(done);

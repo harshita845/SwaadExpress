@@ -5,7 +5,7 @@ import { categoryLink } from "../links"
 import { CategoryTile, Empty, Loaded, SectionTitle } from "../ui"
 
 export default function Categories() {
-  const query = useQuery(() => publicApi.get("/categories"))
+  const query = useQuery(() => publicApi.get("/categories"), [], { cacheKey: "grocery:categories" })
   return (
     <Screen title="Categories">
       <Loaded query={query}>

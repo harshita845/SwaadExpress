@@ -141,8 +141,13 @@ app.use((req, res, next) => {
 app.use('/api', routes);
 app.use('/', routes);
 
-// Static file serving for uploads
-app.use('/uploads', express.static(path.resolve(config.uploadPath)));
+// Static file serving for uploads (long cache: uploaded filenames are unique)
+app.use('/uploads', express.static(path.resolve(config.uploadPath), {
+    maxAge: '30d',
+    etag: true,
+    lastModified: true,
+    immutable: true,
+}));
 
 // Error Handling
 app.use(errorHandler);

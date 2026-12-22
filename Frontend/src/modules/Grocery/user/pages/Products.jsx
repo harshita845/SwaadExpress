@@ -66,7 +66,7 @@ export default function Products() {
   const [params, setParams] = useSearchParams()
   const [showAllStores, setShowAllStores] = useState(false)
   const { title, ...filters } = Object.fromEntries(params)
-  const tree = useQuery(() => publicApi.get("/categories"))
+  const tree = useQuery(() => publicApi.get("/categories"), [], { cacheKey: "grocery:categories" })
   const storeScoped = Boolean(activeStore?.sellerId && !filters.sellerId && !showAllStores)
   const effectiveFilters = storeScoped ? { ...filters, sellerId: activeStore.sellerId } : filters
 

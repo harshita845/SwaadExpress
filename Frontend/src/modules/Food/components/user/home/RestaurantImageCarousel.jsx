@@ -483,7 +483,7 @@ const RestaurantImageCarousel = React.memo(
       const interval = setInterval(() => {
         setSlideDirection(1);
         setCurrentIndex((prev) => (prev + 1) % images.length);
-      }, 7000);
+      }, 2500);
       return () => clearInterval(interval);
     }, [autoPlay, images.length]);
 
@@ -705,7 +705,7 @@ const RestaurantImageCarousel = React.memo(
 
         {/* Image Indicators - only show if more than 1 image */}
         {showMultipleImages && (
-          <div className="absolute bottom-2 left-1/2 transform -translate-x-1/2 flex items-center z-10 -space-x-2">
+          <div className="absolute bottom-2.5 right-2.5 flex items-center gap-1 rounded-full bg-black/35 px-1.5 py-1 backdrop-blur-sm z-10">
             {images.map((_, index) => (
               <button
                 key={index}
@@ -715,14 +715,14 @@ const RestaurantImageCarousel = React.memo(
                   setSlideDirection(index > safeIndex ? 1 : -1);
                   setCurrentIndex(index);
                 }}
-                className="w-10 h-10 flex items-center justify-center focus:outline-none group/btn rounded-full"
+                className="flex items-center justify-center focus:outline-none group/btn"
                 aria-label={`Go to image ${index + 1}`}
               >
                 <div
                   className={`h-1.5 rounded-full transition-all duration-300 ${
                     index === currentIndex
-                      ? "w-6 bg-white"
-                      : "w-1.5 bg-white/50 group-hover/btn:bg-white/75"
+                      ? "w-4 bg-white"
+                      : "w-1.5 bg-white/55 group-hover/btn:bg-white/80"
                   }`}
                 />
               </button>
