@@ -57,6 +57,12 @@ export async function createSeller({ location, ...data }, adminId) {
 }
 
 export async function updateSeller(sellerId, { location, ...changes }) {
+    if (changes.phone) {
+        const current = must(await GrocerySeller.findById(sellerId).select('phone').lean(), 'Seller');
+        if (changes.phone !== current.phone && await phoneInUse(changes.phone)) {
+            throw new ConflictError('Another account already uses this mobile number');
+        }
+    }
     const set = { ...changes, ...(location ? { location: { type: 'Point', coordinates: [location.lng, location.lat] } } : {}) };
     return must(await GrocerySeller.findByIdAndUpdate(sellerId, { $set: set }, { new: true, runValidators: true }).select(HIDDEN).lean(), 'Seller');
 }

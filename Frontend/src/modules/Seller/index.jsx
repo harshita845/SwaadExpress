@@ -9,6 +9,7 @@ import { MENU, allowedMenu } from "./menu"
 const Login = lazy(() => import("./pages/Login"))
 const Register = lazy(() => import("./pages/Register"))
 const ResetPassword = lazy(() => import("./pages/ResetPassword"))
+const LegalPage = lazy(() => import("./pages/LegalPage"))
 const Home = lazy(() => import("./pages/Home"))
 const Orders = lazy(() => import("./pages/Orders"))
 const OrderDetail = lazy(() => import("./pages/OrderDetail"))
@@ -60,6 +61,8 @@ function Panel() {
         <Route path="login" element={open(<Login />)} />
         <Route path="register" element={open(<Register />)} />
         <Route path="reset-password" element={<ResetPassword />} />
+        <Route path="terms" element={<LegalPage key="terms" kind="terms" />} />
+        <Route path="privacy" element={<LegalPage key="privacy" kind="privacy" />} />
         <Route element={page(<Layout />)}>
           <Route index element={<Home />} />
           <Route path="shop" element={<Shop />} />

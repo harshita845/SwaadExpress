@@ -8,7 +8,7 @@ import { GROCERY_ADMIN as BASE } from "../menu"
 function Form({ seller }) {
   const navigate = useNavigate()
   const { busy, run } = useAction()
-  const form = useForm(() => (seller ? shopValues(seller) : { ...NEW_SHOP, phone: "", password: "" }))
+  const form = useForm(() => (seller ? { ...shopValues(seller), phone: seller.phone || "" } : { ...NEW_SHOP, phone: "", password: "" }))
   const save = async (event) => {
     event.preventDefault()
     const result = await run(() => (seller ? adminApi.patch(`/sellers/${seller._id}`, form.values) : adminApi.post("/sellers", form.values)), { done: seller ? "Seller saved" : "Seller added" })
@@ -17,11 +17,9 @@ function Form({ seller }) {
   return (
     <form onSubmit={save} className="space-y-4">
       <ShopFields form={form}>
+        <Field label="Mobile number" required hint="The seller signs in with this number"><TextInput required type="tel" inputMode="numeric" pattern="[6-9][0-9]{9}" title="10-digit mobile number" maxLength={10} autoComplete="off" {...form.bind("phone")} /></Field>
         {!seller && (
-          <>
-            <Field label="Mobile number" required hint="The seller signs in with this number"><TextInput required type="tel" inputMode="numeric" pattern="[6-9][0-9]{9}" title="10-digit mobile number" maxLength={10} autoComplete="off" {...form.bind("phone")} /></Field>
-            <Field label="First password" required hint="Give it to the seller; they can change it"><TextInput required minLength={6} maxLength={72} autoComplete="new-password" {...form.bind("password")} /></Field>
-          </>
+          <Field label="First password" required hint="Give it to the seller; they can change it"><TextInput required minLength={6} maxLength={72} autoComplete="new-password" {...form.bind("password")} /></Field>
         )}
       </ShopFields>
       <div className="flex justify-end gap-2">

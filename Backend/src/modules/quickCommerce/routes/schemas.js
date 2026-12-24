@@ -59,7 +59,7 @@ export const sellerLogin = z.object({ phone: t.phone, password: z.string().min(1
 export const sellerReset = z.object({ phone: t.phone, otp, password });
 export const passwordChange = z.object({ currentPassword: z.string().min(1).max(72), newPassword: password });
 export const sellerProfile = z.object(shopFields).partial();
-export const sellerAdminUpdate = z.object({ ...shopFields, isActive: bool }).partial();
+export const sellerAdminUpdate = z.object({ ...shopFields, phone: t.phone, isActive: bool }).partial();
 export const sellerReview = z.object({ status: z.enum(['approved', 'rejected']), reason: t.text(500).default('') });
 export const sellerAvailability = z.object({
     isOpen: bool, useHours: bool, hours: z.object({ open: hhmm, close: hhmm, days: z.array(z.number().int().min(0).max(6)).max(7) }),

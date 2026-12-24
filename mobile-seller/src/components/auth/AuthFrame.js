@@ -2,7 +2,7 @@
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import { ArrowRight, CheckCircle2, Eye, EyeOff, Headphones, Heart, Lock, MessageCircle, Phone, ShieldCheck, Store, X } from "lucide-react-native";
+import { ArrowRight, CheckCircle2, Eye, EyeOff, Headphones, Heart, Lock, Phone, ShieldCheck, Store, X } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, TextInput as RNTextInput, View, KeyboardAvoidingView, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -41,8 +41,6 @@ export default function AuthFrame({ title, accent, subtitle, wide = false, child
   useEffect(() => {
     loadSupportPhone().then(setPhone).catch(() => {});
   }, []);
-  const digits = String(phone || "").replace(/\D/g, "").slice(-10);
-  const whatsapp = digits ? `https://wa.me/91${digits}` : "https://wa.me/917357190567";
   const heroHeight = wide ? 200 : 240;
 
   return (
@@ -106,9 +104,9 @@ export default function AuthFrame({ title, accent, subtitle, wide = false, child
             {footer ? <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center" }}>{footer}</View> : null}
             <Text size={12} weight={500} color="#6B7280" align="center">
               {"By continuing, you agree to SwaadExpress's\n"}
-              <Text size={12} weight={700} color={GOLD} style={{ textDecorationLine: "underline" }} onPress={() => openSite("/food/restaurant/profile/terms")}>Terms of Service</Text>
+              <Text size={12} weight={700} color={GOLD} style={{ textDecorationLine: "underline" }} onPress={() => openSite("/seller/terms")}>Terms of Service</Text>
               {" & "}
-              <Text size={12} weight={700} color={GOLD} style={{ textDecorationLine: "underline" }} onPress={() => openSite("/food/restaurant/profile/privacy")}>Privacy Policy</Text>
+              <Text size={12} weight={700} color={GOLD} style={{ textDecorationLine: "underline" }} onPress={() => openSite("/seller/privacy")}>Privacy Policy</Text>
             </Text>
           </View>
 
@@ -125,7 +123,6 @@ export default function AuthFrame({ title, accent, subtitle, wide = false, child
       )}>
         <View style={{ gap: 10 }}>
           <Contact icon={Phone} tint="#059669" title="Seller Helpline" text={phone} onPress={() => Linking.openURL(telHref(phone)).catch(() => {})} />
-          <Contact icon={MessageCircle} tint="#25D366" title="WhatsApp Help" text="Instant Chat" onPress={() => Linking.openURL(whatsapp).catch(() => {})} />
           <Text size={10} weight={700} color="#9CA3AF" style={{ letterSpacing: 1, marginTop: 6 }}>COMMON QUESTIONS</Text>
           <Faq q="Registering a new shop?" a="Enter your 10-digit mobile number to verify via OTP, then add your shop details and location. Documents can also be uploaded later." />
           <Faq q="Staff member cannot log in?" a="Ask your shop owner to verify your registered mobile number and permissions under Seller > Staff." />

@@ -11,7 +11,6 @@ import {
   CheckCircle2,
   X,
   Phone,
-  MessageCircle,
   HelpCircle,
   Sparkles
 } from "lucide-react"
@@ -437,7 +436,7 @@ export default function RestaurantLogin() {
 
           <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto text-xs">
             {/* Direct Helpline Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 gap-2.5">
               <a
                 href={telHref(supportContact.supportPhone)}
                 className="p-3 rounded-2xl bg-gray-50 hover:bg-gray-100 border border-gray-100 transition-colors flex items-center gap-2.5"
@@ -448,21 +447,6 @@ export default function RestaurantLogin() {
                 <div>
                   <p className="font-bold text-gray-900 text-xs">Partner Helpline</p>
                   <p className="text-[11px] text-gray-500">{supportContact.supportPhone}</p>
-                </div>
-              </a>
-
-              <a
-                href="https://wa.me/919876543210"
-                target="_blank"
-                rel="noreferrer"
-                className="p-3 rounded-2xl bg-gray-50 hover:bg-gray-100 border border-gray-100 transition-colors flex items-center gap-2.5"
-              >
-                <div className="w-8 h-8 rounded-xl bg-[#25D366]/10 text-[#25D366] flex items-center justify-center shrink-0">
-                  <MessageCircle className="w-4 h-4" />
-                </div>
-                <div>
-                  <p className="font-bold text-gray-900 text-xs">WhatsApp Help</p>
-                  <p className="text-[11px] text-gray-500">Instant Chat</p>
                 </div>
               </a>
             </div>

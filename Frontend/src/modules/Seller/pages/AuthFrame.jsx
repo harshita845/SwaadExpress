@@ -10,7 +10,6 @@ import {
   Heart,
   Loader2,
   Lock,
-  MessageCircle,
   Phone,
   ShieldCheck,
   Store,
@@ -70,9 +69,6 @@ function BotanicalLeaf({ className = "w-8 h-8", rotate = 0, opacity = 0.9 }) {
 export default function AuthFrame({ title, accent, subtitle, wide = false, children, footer }) {
   const supportContact = useSupportContact()
   const [showSupportModal, setShowSupportModal] = useState(false)
-
-  const whatsappDigits = String(supportContact.supportPhone || "").replace(/\D/g, "").slice(-10)
-  const whatsappUrl = whatsappDigits ? `https://wa.me/91${whatsappDigits}` : "https://wa.me/917357190567"
 
   return (
     <div className="min-h-dvh bg-[#FFF9F4] text-[#1e293b] flex justify-center items-center relative overflow-x-hidden font-['Poppins']">
@@ -213,14 +209,14 @@ export default function AuthFrame({ title, accent, subtitle, wide = false, child
           <p className="text-[12px] text-gray-500 font-medium leading-relaxed">
             By continuing, you agree to SwaadExpress&apos;s <br />
             <Link
-              to="/food/restaurant/profile/terms"
+              to="/seller/terms"
               className="text-[#8C6914] font-bold underline hover:text-[#5E4710] mx-1"
             >
               Terms of Service
             </Link>
             &amp;
             <Link
-              to="/food/restaurant/profile/privacy"
+              to="/seller/privacy"
               className="text-[#8C6914] font-bold underline hover:text-[#5E4710] ml-1"
             >
               Privacy Policy
@@ -270,7 +266,7 @@ export default function AuthFrame({ title, accent, subtitle, wide = false, child
           </DialogHeader>
 
           <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto text-xs">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 gap-2.5">
               <a
                 href={telHref(supportContact.supportPhone)}
                 className="p-3 rounded-2xl bg-gray-50 hover:bg-gray-100 border border-gray-100 transition-colors flex items-center gap-2.5"
@@ -281,21 +277,6 @@ export default function AuthFrame({ title, accent, subtitle, wide = false, child
                 <div>
                   <p className="font-bold text-gray-900 text-xs">Seller Helpline</p>
                   <p className="text-[11px] text-gray-500">{supportContact.supportPhone}</p>
-                </div>
-              </a>
-
-              <a
-                href={whatsappUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="p-3 rounded-2xl bg-gray-50 hover:bg-gray-100 border border-gray-100 transition-colors flex items-center gap-2.5"
-              >
-                <div className="w-8 h-8 rounded-xl bg-[#25D366]/10 text-[#25D366] flex items-center justify-center shrink-0">
-                  <MessageCircle className="w-4 h-4" />
-                </div>
-                <div>
-                  <p className="font-bold text-gray-900 text-xs">WhatsApp Help</p>
-                  <p className="text-[11px] text-gray-500">Instant Chat</p>
                 </div>
               </a>
             </div>
