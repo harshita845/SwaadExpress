@@ -2,14 +2,13 @@ import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import { 
   GoogleMap, 
   Marker, 
-  DirectionsService, 
   Polygon,
   Polyline,
   useJsApiLoader,
   OverlayView
 } from '@react-google-maps/api';
 import { useDeliveryStore } from '@/modules/DeliveryV2/store/useDeliveryStore';
-import { calculateHeading } from '@/modules/DeliveryV2/utils/geo';
+import { calculateHeading, getHaversineDistance } from '@/modules/DeliveryV2/utils/geo';
 import { zoneAPI } from '@food/api';
 import { getGoogleMapsApiKeySync } from '@/modules/Food/utils/googleMapsApiKey';
 import { installMapsCompat } from "@/modules/Food/utils/mapsCompat"
@@ -42,9 +41,22 @@ const mapOptions = {
   ]
 };
 const LIBRARIES = ['places', 'geometry'];
+const OFF_ROUTE_DEGREES = 100 / 111320; // 100 m
+const RETRY_MS = 10000;
+const STILL_M = 20;
+const MIN_VIEW_DEGREES = 0.0012; // about 130 m: any closer and no street is visible
+const MIN_ROOM_PX = 60;
+const EDGES = { top: 44, right: 0, bottom: 0, left: 0 };
+// The route in use outlives the map, which is built again on every tab change: Google is not asked twice.
+let lastRoute = { key: '', directions: null, from: null, at: 0 };
+const NO_ROUTE = { directions: null, from: null, at: 0 };
 
-const LiveMapWithApiKey = ({ googleMapsApiKey, onMapClick, onMapLoad, onPathReceived, onPolylineReceived, zoom = 12 }) => {
-  const { riderLocation, activeOrder, tripStatus } = useDeliveryStore();
+// trip: {activeOrder, tripStatus} to draw in place of the food order (grocery jobs, Grocery/delivery/trip.js).
+// edges: pixels of the map that are covered at each side (header, open trip card); a trip is shown in the rest.
+const LiveMapWithApiKey = ({ googleMapsApiKey, trip, edges = EDGES, onMapClick, onMapLoad, onPathReceived, onPolylineReceived, zoom = 12 }) => {
+  const { riderLocation, ...food } = useDeliveryStore();
+  const { activeOrder, tripStatus } = trip || food;
+  const routeKey = `${tripStatus}:${activeOrder?._id || ''}`;
   
   const { isLoaded, loadError } = useJsApiLoader(
     {
@@ -54,12 +66,11 @@ const LiveMapWithApiKey = ({ googleMapsApiKey, onMapClick, onMapLoad, onPathRece
     }
   );
 
-  const [directions, setDirections] = useState(null);
-  const [baselineDirections, setBaselineDirections] = useState(null);
-  const [baselineFailed, setBaselineFailed] = useState(false);
+  const [route, setRoute] = useState(() => (lastRoute.key === routeKey ? lastRoute : NO_ROUTE));
+  const { directions, from: routeFrom, at: lastDirectionsAt } = route;
   const [map, setMapInternal] = useState(null);
   const [zones, setZones] = useState([]);
-  const [lastDirectionsAt, setLastDirectionsAt] = useState(0);
+  const lastBoundsUpdateRef = useRef(0);
 
   const handleMapLoad = (mapInstance) => {
     mapInstance.setOptions({
@@ -76,12 +87,13 @@ const LiveMapWithApiKey = ({ googleMapsApiKey, onMapClick, onMapLoad, onPathRece
     if (onMapLoad) onMapLoad(mapInstance);
   };
 
+  const routeKeyRef = useRef(routeKey);
   useEffect(() => {
-    setLastDirectionsAt(0);
-    setDirections(null);
-    setBaselineDirections(null);
-    setBaselineFailed(false);
-  }, [tripStatus, activeOrder?._id]);
+    if (routeKeyRef.current === routeKey) return;
+    routeKeyRef.current = routeKey;
+    lastBoundsUpdateRef.current = 0;
+    setRoute(lastRoute.key === routeKey ? lastRoute : NO_ROUTE);
+  }, [routeKey]);
 
   const parsePoint = useCallback((raw) => {
     if (!raw) return null;
@@ -179,43 +191,26 @@ const LiveMapWithApiKey = ({ googleMapsApiKey, onMapClick, onMapLoad, onPathRece
   useEffect(() => { if (map) map.setZoom(zoom); }, [zoom, map]);
 
   const isOffCurrentRoute = useMemo(() => {
-    if (!directions || !parsedRiderLocation || !window.google?.maps?.geometry) return false;
+    if (!directions || !parsedRiderLocation || !window.google?.maps?.geometry?.poly) return false;
     const fullPath = directions.routes?.[0]?.overview_path;
     if (!fullPath?.length) return false;
 
-    const riderLatLng = new window.google.maps.LatLng(
-      parsedRiderLocation.lat,
-      parsedRiderLocation.lng,
+    // Measured to the road itself: on a straight road the route's corner points are far apart.
+    return !window.google.maps.geometry.poly.isLocationOnEdge(
+      new window.google.maps.LatLng(parsedRiderLocation.lat, parsedRiderLocation.lng),
+      new window.google.maps.Polyline({ path: fullPath }),
+      OFF_ROUTE_DEGREES,
     );
-    let minDistance = Infinity;
-    for (let i = 0; i < fullPath.length; i += 1) {
-      const distance = window.google.maps.geometry.spherical.computeDistanceBetween(
-        riderLatLng,
-        fullPath[i],
-      );
-      if (distance < minDistance) minDistance = distance;
-    }
-    return minDistance > 100;
   }, [directions, parsedRiderLocation]);
 
-  const shouldUpdateRoute = useMemo(() => {
-    const now = Date.now();
-    if (!directions) return true;
-    if (isOffCurrentRoute) return true;
-
-    let throttleMs = 20000;
-    if (parsedRiderLocation && targetLocation && window.google) {
-      try {
-        const p1 = new window.google.maps.LatLng(parsedRiderLocation.lat, parsedRiderLocation.lng);
-        const p2 = new window.google.maps.LatLng(targetLocation.lat, targetLocation.lng);
-        const dist = window.google.maps.geometry.spherical.computeDistanceBetween(p1, p2);
-        if (dist > 2000) throttleMs = 60000;
-        else if (dist > 500) throttleMs = 20000;
-        else throttleMs = 5000;
-      } catch (e) {}
-    }
-    return (now - lastDirectionsAt) >= throttleMs;
-  }, [lastDirectionsAt, directions, parsedRiderLocation, targetLocation, isOffCurrentRoute]);
+  // No route yet: asked again after a while, also when the rider stands still.
+  const [retry, setRetry] = useState(0);
+  const isMissing = Boolean(targetLocation) && !directions;
+  useEffect(() => {
+    if (!isMissing) return undefined;
+    const timer = setInterval(() => setRetry((n) => n + 1), RETRY_MS);
+    return () => clearInterval(timer);
+  }, [isMissing]);
 
   useEffect(() => {
     if (directions && onPathReceived) {
@@ -230,25 +225,60 @@ const LiveMapWithApiKey = ({ googleMapsApiKey, onMapClick, onMapLoad, onPathRece
     }
   }, [directions, onPathReceived]);
 
-  const directionsCallback = useCallback((result, status) => {
-    // Always update lastDirectionsAt to prevent infinite loop on failure
-    setLastDirectionsAt(Date.now());
-    if (status === 'OK' && result) {
-      setDirections(result);
-      const rawPolyline = result.routes?.[0]?.overview_polyline;
-      const encodedPolyline =
-        typeof rawPolyline === 'string' ? rawPolyline : rawPolyline?.points || '';
-      if (encodedPolyline && onPolylineReceived) onPolylineReceived(encodedPolyline);
-    }
-  }, [onPolylineReceived]);
+  // The route goes to the parent, which shows its distance and time and sends it to the customer's map.
+  const polylineCallbackRef = useRef(onPolylineReceived);
+  useEffect(() => { polylineCallbackRef.current = onPolylineReceived; });
+  useEffect(() => {
+    const found = directions?.routes?.[0];
+    const rawPolyline = found?.overview_polyline;
+    const encodedPolyline = typeof rawPolyline === 'string' ? rawPolyline : rawPolyline?.points || '';
+    if (!encodedPolyline) return;
+    polylineCallbackRef.current?.(encodedPolyline, {
+      key: routeKeyRef.current,
+      path: found.overview_path.map((p) => ({
+        lat: typeof p.lat === 'function' ? p.lat() : p.lat,
+        lng: typeof p.lng === 'function' ? p.lng() : p.lng,
+      })),
+      metres: found.legs?.[0]?.distance?.value,
+      seconds: found.legs?.[0]?.duration?.value,
+    });
+  }, [directions]);
 
-  const baselineDirectionsCallback = useCallback((result, status) => {
-    if (status === 'OK' && result) {
-      setBaselineDirections(result);
-    } else {
-      setBaselineFailed(true);
-    }
-  }, []);
+  // A new route after 5 s (<500 m) / 20 s (<2 km) / 60 s, or 10 s without one or off its road; one request at
+  // a time, not one for every redraw. The road from the same place is the same: a rider who waits at a stop
+  // needs no new one.
+  const requestRef = useRef({ key: '', at: 0 });
+  useEffect(() => {
+    if (!isLoaded || !parsedRiderLocation || !targetLocation) return;
+    const metresFrom = (point) => getHaversineDistance(point.lat, point.lng, parsedRiderLocation.lat, parsedRiderLocation.lng);
+    if (directions && routeFrom && metresFrom(routeFrom) < STILL_M) return;
+
+    const now = Date.now();
+    const left = metresFrom(targetLocation);
+    const wait = !directions || isOffCurrentRoute ? RETRY_MS : left > 2000 ? 60000 : left > 500 ? 20000 : 5000;
+    if (now - lastDirectionsAt < wait) return;
+
+    const pending = requestRef.current;
+    if (pending.key === routeKey && now - pending.at < RETRY_MS) return;
+    requestRef.current = { key: routeKey, at: now };
+    // Legacy DirectionsService -> Routes API for keys without the legacy APIs (utils/mapsCompat).
+    installMapsCompat();
+    new window.google.maps.DirectionsService().route(
+      { origin: { lat: parsedRiderLocation.lat, lng: parsedRiderLocation.lng }, destination: targetLocation, travelMode: 'DRIVING' },
+      (result, status) => {
+        if (requestRef.current.key === routeKey) requestRef.current = { key: '', at: 0 };
+        if (routeKeyRef.current !== routeKey) return; // the trip has moved on
+        // After a failure the old route stays, and the next request waits.
+        lastRoute = {
+          key: routeKey,
+          ...(status === 'OK' && result ? { directions: result, from: parsedRiderLocation } : { directions, from: routeFrom }),
+          at: Date.now(),
+        };
+        setRoute(lastRoute);
+        lastBoundsUpdateRef.current = 0;
+      },
+    );
+  }, [isLoaded, parsedRiderLocation, targetLocation, isOffCurrentRoute, directions, routeFrom, lastDirectionsAt, routeKey, retry]);
 
   useEffect(() => {
     (async () => {
@@ -278,33 +308,36 @@ const LiveMapWithApiKey = ({ googleMapsApiKey, onMapClick, onMapLoad, onPathRece
     return activeOrder.customerImage || activeOrder.user?.logo || activeOrder.user?.profileImage || 'https://cdn-icons-png.flaticon.com/512/1275/1275302.png';
   }, [activeOrder]);
 
-  const lastCenteredPosRef = useRef(null);
-  const lastBoundsUpdateRef = useRef(0);
+  // On a trip: the rider, the next stop and the road between them, in the part of the map that is not
+  // covered. Without one the map follows the rider (`center` below) at the usual zoom.
+  const isFramedRef = useRef(false);
+  const { top, right, bottom, left } = edges;
+  useEffect(() => { lastBoundsUpdateRef.current = 0; }, [top, right, bottom, left]);
   useEffect(() => {
     if (!map || !window.google?.maps) return;
-
-    const hasAnchors = restaurantPoint || customerPoint;
-    if (!hasAnchors && !parsedRiderLocation) return;
+    if (!targetLocation) {
+      if (isFramedRef.current) map.setZoom(zoom);
+      isFramedRef.current = false;
+      return;
+    }
 
     const now = Date.now();
     if (now - lastBoundsUpdateRef.current < 12000) return;
     lastBoundsUpdateRef.current = now;
+    isFramedRef.current = true;
 
-    if (!hasAnchors && parsedRiderLocation) {
-      map.panTo(parsedRiderLocation);
-    } else {
-      const bounds = new window.google.maps.LatLngBounds();
-      if (restaurantPoint) bounds.extend(restaurantPoint);
-      if (customerPoint) bounds.extend(customerPoint);
-      if (parsedRiderLocation) bounds.extend(parsedRiderLocation);
+    const bounds = new window.google.maps.LatLngBounds();
+    [targetLocation, parsedRiderLocation, ...(directions?.routes?.[0]?.overview_path || [])]
+      .filter(Boolean)
+      .forEach((point) => bounds.extend(point));
+    const [lat, lng] = [bounds.getCenter().lat(), bounds.getCenter().lng()];
+    [-1, 1].forEach((side) => bounds.extend({ lat: lat + (side * MIN_VIEW_DEGREES) / 2, lng: lng + (side * MIN_VIEW_DEGREES) / 2 }));
 
-      map.fitBounds(bounds, { top: 70, right: 70, bottom: 120, left: 70 });
-    }
-
-    if (parsedRiderLocation) {
-      lastCenteredPosRef.current = parsedRiderLocation;
-    }
-  }, [map, parsedRiderLocation, restaurantPoint, customerPoint]);
+    const room = map.getDiv().offsetHeight - top - bottom;
+    const margin = Math.min(36, Math.max(12, room / 6)); // for the rider's and the stop's picture
+    const under = Math.max(0, MIN_ROOM_PX - room); // low screens: a part goes under the card
+    map.fitBounds(bounds, { top: top + margin, right: right + 36, bottom: Math.max(0, bottom - under) + margin, left: left + 36 });
+  }, [map, zoom, parsedRiderLocation, targetLocation, directions, top, right, bottom, left]);
 
   const { remainingPath, traveledPath } = useMemo(() => {
     const maps = window.google?.maps;
@@ -353,24 +386,12 @@ const LiveMapWithApiKey = ({ googleMapsApiKey, onMapClick, onMapLoad, onPathRece
     return { remainingPath: remaining, traveledPath: traveled };
   }, [directions, parsedRiderLocation]);
 
+  const mapCenter = parsedRiderLocation || targetLocation;
+  const [center, setCenter] = useState(null);
+  if (mapCenter && mapCenter !== center && (!center || !targetLocation)) setCenter(mapCenter);
+
   if (loadError) return <div className="absolute inset-0 flex items-center justify-center bg-gray-50 text-red-500 font-bold">Map Load Error</div>;
   if (!isLoaded) return <div className="absolute inset-0 flex items-center justify-center bg-gray-50"><div className="w-10 h-10 border-4 border-green-500 border-t-transparent rounded-full animate-spin" /></div>;
-  // Legacy DirectionsService -> Routes API for keys without the legacy APIs (utils/mapsCompat).
-  installMapsCompat();
-
-  const directionsServiceOptions = (parsedRiderLocation && targetLocation) ? {
-    origin: parsedRiderLocation,
-    destination: targetLocation,
-    travelMode: 'DRIVING',
-  } : null;
-
-  const baselineServiceOptions = (restaurantPoint && customerPoint) ? {
-    origin: restaurantPoint,
-    destination: customerPoint,
-    travelMode: 'DRIVING',
-  } : null;
-
-  const mapCenter = parsedRiderLocation || targetLocation;
 
   if (!mapCenter) {
     return (
@@ -388,21 +409,13 @@ const LiveMapWithApiKey = ({ googleMapsApiKey, onMapClick, onMapLoad, onPathRece
       <GoogleMap
         onLoad={handleMapLoad}
         mapContainerStyle={mapContainerStyle}
-        center={mapCenter}
+        center={center || mapCenter}
         zoom={zoom}
         heading={parsedRiderLocation?.heading || 0}
         tilt={45}
         onClick={(e) => onMapClick?.(e.latLng.lat(), e.latLng.lng())}
         options={mapOptions}
       >
-        {directionsServiceOptions && shouldUpdateRoute && (
-          <DirectionsService options={directionsServiceOptions} callback={directionsCallback} />
-        )}
-
-        {baselineServiceOptions && !baselineDirections && !baselineFailed && (
-          <DirectionsService options={baselineServiceOptions} callback={baselineDirectionsCallback} />
-        )}
-
         {traveledPath.length > 0 && (
           <Polyline 
             path={traveledPath} 

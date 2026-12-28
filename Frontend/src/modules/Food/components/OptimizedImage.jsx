@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react'
-import { motion } from 'framer-motion'
 import { ConciergeBell } from 'lucide-react'
 import { getMediaUrl } from '@/shared/utils/media.js'
 
@@ -60,7 +59,7 @@ export const FoodPlaceholder = () => (
  * - Lazy loading with Intersection Observer
  * - Responsive srcset for different screen sizes
  * - WebP/AVIF format support with fallback
- * - Blur placeholder (LQIP) for smooth loading
+ * - Placeholder while the picture is loading
  * - Preloading for critical images
  * - Proper decoding and fetchpriority
  * - Error handling with fallback
@@ -72,9 +71,7 @@ const OptimizedImage = React.memo(({
   priority = false, // For above-the-fold images
   sizes = '100vw',
   objectFit = 'cover',
-  placeholder = 'blur',
   placeholderType = 'food',
-  blurDataURL,
   fallbackSrc,
   onLoad,
   onError,
@@ -180,9 +177,6 @@ const OptimizedImage = React.memo(({
     if (onError) onError(e)
   }
 
-  // Default blur placeholder (tiny gray square)
-  const defaultBlurDataURL = blurDataURL || 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCIgZmlsbD0iI2U1ZTdlYiIvPjwvc3ZnPg=='
-
   // Don't render if src is empty or null
   if (!processedSrc || processedSrc === '') {
     return (
@@ -204,26 +198,9 @@ const OptimizedImage = React.memo(({
 
   return (
     <div className={`relative overflow-hidden ${className}`} ref={imgRef}>
-      {/* Blur Placeholder */}
-      {placeholder === 'blur' && !isLoaded && (
-        <motion.div
-          className="absolute inset-0"
-          initial={{ opacity: 1 }}
-          animate={{ opacity: isLoaded ? 0 : 1 }}
-          transition={{ duration: 0.3 }}
-          style={{
-            backgroundImage: `url(${defaultBlurDataURL})`,
-            backgroundSize: 'cover',
-            backgroundPosition: 'center',
-            filter: 'blur(20px)',
-            transform: 'scale(1.1)',
-          }}
-        />
-      )}
-
-      {/* Loading Skeleton */}
+      {/* Loading Skeleton: only moves while the picture is really on its way */}
       {!isLoaded && !hasError && (
-        <div className="absolute inset-0 bg-[#f7f5f2] dark:bg-zinc-800 flex flex-col items-center justify-center animate-pulse">
+        <div className={`absolute inset-0 bg-[#f7f5f2] dark:bg-zinc-800 flex flex-col items-center justify-center ${isInView ? 'animate-pulse' : ''}`}>
            {placeholderType === 'shop' ? <ShopPlaceholder /> : <FoodPlaceholder />}
         </div>
       )}
@@ -241,7 +218,7 @@ const OptimizedImage = React.memo(({
           )}
 
           {/* Fallback to original format */}
-          <motion.img
+          <img
             src={optimizedSrc}
             srcSet={srcSet}
             sizes={supportsOptimization(processedSrc) ? sizes : undefined}

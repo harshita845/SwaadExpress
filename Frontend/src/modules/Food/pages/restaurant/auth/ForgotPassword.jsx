@@ -5,7 +5,6 @@ import { Button } from "@food/components/ui/button"
 import { Input } from "@food/components/ui/input"
 import { Label } from "@food/components/ui/label"
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "@food/components/ui/card"
-import loginBg from "@food/assets/loginbanner.png"
 import { restaurantAPI } from "@food/api"
 
 export default function RestaurantForgotPassword() {
@@ -198,7 +197,7 @@ export default function RestaurantForgotPassword() {
       {/* Left image section */}
       <div className="hidden lg:flex lg:w-1/2 relative">
         <img
-          src={loginBg}
+          src="/restaurant-banner.jpg"
           alt="Restaurant background"
           className="w-full h-full object-cover"
         />

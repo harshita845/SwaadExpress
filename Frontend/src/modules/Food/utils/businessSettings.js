@@ -89,7 +89,10 @@ if (cachedSettings) {
   }, 0);
 }
 
+// Many parts of a page ask for the settings at the start; within this time they share one answer.
+const SHARE_ANSWER_MS = 10 * 1000;
 let inFlightSettingsPromise = null;
+let answeredAt = 0;
 
 export const loadBusinessSettings = async () => {
   try {
@@ -101,6 +104,9 @@ export const loadBusinessSettings = async () => {
     if (inFlightSettingsPromise) {
       return await inFlightSettingsPromise;
     }
+    if (cachedSettings && Date.now() - answeredAt < SHARE_ANSWER_MS) {
+      return cachedSettings;
+    }
 
     inFlightSettingsPromise = (async () => {
       const response = await publicGetOnce(endpoint, { noCache: true });
@@ -109,6 +115,7 @@ export const loadBusinessSettings = async () => {
       if (rawSettings) {
         const settings = normalizeSettingsUrls(rawSettings);
         cachedSettings = settings;
+        answeredAt = Date.now();
         writeScopedCachedValue(SETTINGS_SCOPE, SETTINGS_KEY, settings, { ttlMs: SETTINGS_TTL_MS });
 
         updateFavicon(settings.favicon?.url);

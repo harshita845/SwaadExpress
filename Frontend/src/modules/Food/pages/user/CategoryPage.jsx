@@ -36,6 +36,8 @@ const filterOptions = [
 // Mock data removed - using backend data only
 
 const CATEGORY_PAGE_FILTERS_STORAGE_KEY = "food-category-page-filters-v1"
+const debugWarn = (...args) => {}
+const debugError = (...args) => {}
 
 
 
@@ -52,7 +54,6 @@ export default function CategoryPage() {
   const [isFilterOpen, setIsFilterOpen] = useState(false)
   const [activeFilterTab, setActiveFilterTab] = useState('sort')
   const [activeScrollSection, setActiveScrollSection] = useState('sort')
-  const [isLoadingFilterResults, setIsLoadingFilterResults] = useState(false)
   const filterSectionRefs = useRef({})
   const rightContentRef = useRef(null)
   const categoryScrollRef = useRef(null)
@@ -1110,11 +1111,6 @@ export default function CategoryPage() {
       }
       return newSet
     })
-    // Show loading when filter is toggled
-    setIsLoadingFilterResults(true)
-    setTimeout(() => {
-      setIsLoadingFilterResults(false)
-    }, 500)
   }
 
   // Scroll tracking effect for filter modal
@@ -1224,10 +1220,8 @@ export default function CategoryPage() {
     return applyFiltersAndSorting(filtered)
   }, [selectedCategory, activeFilters, deferredSearchQuery, restaurantsData, categoryKeywords, vegMode, vegModeOption, approvedFoodsData, sortBy])
 
-  const showRestaurantSkeleton = useDelayedLoading(
-    isLoadingFilterResults || loadingRestaurants || (isEnrichingMenus && selectedCategory !== 'all' && filteredRecommended.length === 0),
-    { delay: 140, minDuration: 360 }
-  )
+  const stillLoading = loadingRestaurants || (isEnrichingMenus && selectedCategory !== 'all' && filteredRecommended.length === 0)
+  const showRestaurantSkeleton = useDelayedLoading(stillLoading, { delay: 140, minDuration: 360 })
 
   const handleCategorySelect = (category) => {
     const categorySlug = category.slug || category.id
@@ -1649,9 +1643,9 @@ export default function CategoryPage() {
               </div>
             )}
 
-            {/* Empty State */}
+            {/* Empty State. While the page is still loading it only keeps the room for the skeleton above. */}
             {filteredAllRestaurants.length === 0 && (
-              <div className="text-center py-12 md:py-16">
+              <div className={`text-center py-12 md:py-16 ${stillLoading ? "invisible" : ""}`}>
                 <p className="text-gray-500 dark:text-gray-400 text-sm md:text-base">
                   {searchQuery
                     ? `No restaurants found for "${searchQuery}"`
@@ -1661,14 +1655,12 @@ export default function CategoryPage() {
                   variant="outline"
                   className="mt-4 md:mt-6"
                   onClick={() => {
-                    setIsLoadingFilterResults(true)
                     setActiveFilters(new Set())
                     setSearchQuery("")
                     setSortBy(null)
                     // Trigger a gentle refresh to ensure data freshness
                     menuEnrichmentRequestRef.current += 1
                     setIsEnrichingMenus(false)
-                    setTimeout(() => setIsLoadingFilterResults(false), 500)
                   }}
                 >
                   Clear all filters
@@ -1698,10 +1690,8 @@ export default function CategoryPage() {
                     <h2 className="text-lg md:text-xl font-bold text-gray-900 dark:text-white">Filters and sorting</h2>
                     <button
                       onClick={() => {
-                        setIsLoadingFilterResults(true)
                         setActiveFilters(new Set())
                         setSortBy(null)
-                        setTimeout(() => setIsLoadingFilterResults(false), 500)
                       }}
                       className="text-primary font-medium text-sm md:text-base hover:underline"
                     >
@@ -1978,14 +1968,7 @@ export default function CategoryPage() {
                       Close
                     </button>
                     <button
-                      onClick={() => {
-                        setIsLoadingFilterResults(true)
-                        setIsFilterOpen(false)
-                        // Simulate loading for 500ms
-                        setTimeout(() => {
-                          setIsLoadingFilterResults(false)
-                        }, 500)
-                      }}
+                      onClick={() => setIsFilterOpen(false)}
                       className={`flex-1 py-3 md:py-4 font-semibold rounded-xl transition-colors text-sm md:text-base ${activeFilters.size > 0 || sortBy
                         ? 'bg-primary text-white hover:bg-secondary'
                         : 'bg-gray-200 dark:bg-gray-700 text-gray-500 dark:text-gray-400'

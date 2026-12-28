@@ -69,7 +69,7 @@ export default function Search() {
     <Screen title="Search" action={q && <SortSelect value={sort} onChange={(value) => setParams(value ? { q, sort: value } : { q }, { replace: true })} />}>
       <div className="mb-4 flex h-12 items-center gap-2.5 rounded-2xl border-[1.5px] border-[#D4AF37]/80 bg-white px-4 dark:bg-[#151310]">
         <SearchIcon className={`h-5 w-5 shrink-0 ${GOLD_TEXT}`} strokeWidth={2.4} />
-        <input ref={input} type="search" enterKeyHint="search" value={text} onChange={(e) => setText(e.target.value)} placeholder={settings?.searchHints?.length ? `Search for ${settings.searchHints.slice(0, 3).join(", ")}` : "Search groceries"} aria-label="Search groceries" className="min-w-0 flex-1 bg-transparent text-sm font-medium outline-none [&::-webkit-search-cancel-button]:hidden" />
+        <input ref={input} type="search" name="search" enterKeyHint="search" value={text} onChange={(e) => setText(e.target.value)} placeholder={settings?.searchHints?.length ? `Search for ${settings.searchHints.slice(0, 3).join(", ")}` : "Search groceries"} aria-label="Search groceries" className="min-w-0 flex-1 bg-transparent text-sm font-medium outline-none [&::-webkit-search-cancel-button]:hidden" />
         {text && <button type="button" aria-label="Clear" onClick={() => { setText(""); input.current?.focus() }}><X className="h-4 w-4 text-gray-400" /></button>}
         <button type="button" aria-label="Search by voice" onClick={startListening}><Mic className={`h-5 w-5 ${isListening ? "animate-pulse text-red-500" : GOLD_TEXT}`} /></button>
       </div>

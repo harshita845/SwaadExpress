@@ -3,6 +3,7 @@ import { Outlet, useLocation } from "react-router-dom"
 import RestaurantNavbar from "./RestaurantNavbar"
 import RestaurantSidebar from "./RestaurantSidebar"
 import BottomNavOrders from "./BottomNavOrders"
+import GlobalPickupOtpModal from "./GlobalPickupOtpModal"
 import { RestaurantLayoutProvider, useRestaurantLayout } from "./RestaurantLayoutContext"
 import { RestaurantNotificationProvider } from "@food/context/RestaurantNotificationContext"
 import { getRestaurantLayoutOptions, getRestaurantHeaderOptions } from "@food/utils/restaurantLayoutConfig"
@@ -67,6 +68,7 @@ export default function RestaurantLayout() {
           onToggleCollapse={handleCollapse}
         />
       </RestaurantLayoutProvider>
+      <GlobalPickupOtpModal />
     </RestaurantNotificationProvider>
   )
 }

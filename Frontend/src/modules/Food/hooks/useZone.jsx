@@ -133,15 +133,18 @@ export function useZone(location) {
       if (coordsChanged) {
         setZoneStatus('loading')
         if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current)
+        // The first position is looked up at once; later ones wait until the position settles.
         debounceTimerRef.current = setTimeout(() => {
           debounceTimerRef.current = null
           // Mark coords as handled only once detection really starts: if this timer is cancelled
           // (StrictMode remount, quick re-render), the next run still sees them as new.
           prevCoordsRef.current = { latitude: lat, longitude: lng }
           detectZone(lat, lng)
-        }, 350)
+        }, prevLat === null ? 0 : 350)
       }
     } else {
+      // A position that comes back later is looked up again.
+      prevCoordsRef.current = { latitude: null, longitude: null }
       const cachedZoneContext = readStoredZoneContext()
       if (cachedZoneContext.zoneId) {
         setZoneId(cachedZoneContext.zoneId)
@@ -170,11 +173,16 @@ export function useZone(location) {
     }
   }, [location?.latitude, location?.longitude, detectZone])
 
+  // A position whose zone is not known yet counts as loading from its very first render: pages
+  // would otherwise ask for everything twice, once without and once with the zone.
+  const hasPosition = Number.isFinite(location?.latitude ?? location?.lat) && Number.isFinite(location?.longitude ?? location?.lng)
+  const notKnownYet = !zoneId && (zoneStatus === 'loading' || (zoneStatus === 'IDLE' && hasPosition))
+
   return {
     zoneId,
     zone,
     zoneStatus,
-    loading,
+    loading: loading || notKnownYet,
     error,
     isInService: zoneStatus === 'IN_SERVICE',
     isOutOfService: OUT_OF_SERVICE_STATUSES.has(zoneStatus),

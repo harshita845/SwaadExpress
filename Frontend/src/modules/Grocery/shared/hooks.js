@@ -13,7 +13,8 @@ const setCached = (key, data) => {
 
 /**
  * Loads data and keeps it fresh. `load` runs again when `deps` change, every `every` ms while the
- * tab is visible, and when `event` fires on the window. Answers that arrive out of order are dropped.
+ * tab is visible, when `event` fires on the window, and when a live page comes back to the front.
+ * Answers that arrive out of order are dropped.
  */
 export function useQuery(load, deps = [], { every = 0, event = "", cacheKey = "" } = {}) {
   const [state, setState] = useState(() => {
@@ -55,15 +56,18 @@ export function useQuery(load, deps = [], { every = 0, event = "", cacheKey = ""
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the caller lists what the request depends on
   }, deps)
   useEffect(() => () => { latest.current += 1 }, [])
+  const pause = typeof every === "function" ? every(state.data) : every // a function decides by what is on screen
   useEffect(() => {
     const refresh = () => { if (!document.hidden) run(true) }
-    const timer = every ? setInterval(refresh, every) : null
+    const timer = pause ? setInterval(refresh, pause) : null
     if (event) window.addEventListener(event, refresh)
+    if (pause || event) document.addEventListener("visibilitychange", refresh)
     return () => {
       if (timer) clearInterval(timer)
       if (event) window.removeEventListener(event, refresh)
+      document.removeEventListener("visibilitychange", refresh)
     }
-  }, [every, event, run])
+  }, [pause, event, run])
 
   return { ...state, reload: () => run(true), setData: (data) => setState({ data, loading: false, error: "" }) }
 }

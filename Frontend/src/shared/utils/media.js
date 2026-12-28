@@ -11,6 +11,17 @@ const escapeSvgText = (value) => String(value || '')
   .replace(/"/g, '&quot;')
   .replace(/'/g, '&#39;');
 
+const PICTURE_WIDTHS = [200, 400, 600, 800, 1200, 1600];
+
+/** The same picture in the size it is shown (`width` in CSS px). Only for Cloudinary; any other address stays as it is. */
+export const sizedMediaUrl = (url, width) => {
+  if (!url || !width || !/res\.cloudinary\.com\/.+\/image\/upload\//i.test(url)) return url;
+  if (/\/image\/upload\/(?:f_|q_|w_|h_|c_|dpr_|g_)/i.test(url)) return url;
+  const target = width * Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 3);
+  const size = PICTURE_WIDTHS.find((w) => w >= target) || PICTURE_WIDTHS[PICTURE_WIDTHS.length - 1];
+  return url.replace('/image/upload/', `/image/upload/f_auto,q_auto,w_${size},c_limit/`);
+};
+
 export const getPlaceholderImage = ({ width = 40, height = 40, text = 'Image' } = {}) => {
   const safeWidth = Number.isFinite(Number(width)) ? Number(width) : 40;
   const safeHeight = Number.isFinite(Number(height)) ? Number(height) : 40;
@@ -117,7 +128,7 @@ export const getMediaUrl = (path) => {
 
 
 /** Built-in hero photo (Frontend/public/images), shown when the admin has uploaded no image. */
-export const DEFAULT_HERO_IMAGE = '/images/hero_bg.png';
+export const DEFAULT_HERO_IMAGE = '/images/hero_bg.webp';
 
 const VIDEO_URL_REGEX = /\.(mp4|webm|mov|ogg)(\?.*)?$/i;
 export const isVideoUrl = (url) =>

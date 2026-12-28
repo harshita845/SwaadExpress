@@ -49,19 +49,29 @@ export function StoreProvider({ children }) {
     return null
   }, [cart])
 
-  const openStoreConflict = useCallback((err, pendingAction) => {
-    const data = err?.response?.data
-    if (data?.code !== "DIFFERENT_STORE") return false
+  const showStoreConflict = useCallback((stores, pendingAction) => {
     setConflictSeq((n) => n + 1)
     setStoreConflict({
-      currentStoreId: data.details?.currentStoreId || "",
-      currentStoreName: data.details?.currentStoreName || "another store",
-      productStoreId: data.details?.productStoreId || "",
-      productStoreName: data.details?.productStoreName || "",
+      currentStoreId: stores?.currentStoreId || "",
+      currentStoreName: stores?.currentStoreName || "another store",
+      productStoreId: stores?.productStoreId || "",
+      productStoreName: stores?.productStoreName || "",
       pendingAction,
     })
     return true
   }, [])
+  const openStoreConflict = useCallback((err, pendingAction) => {
+    const data = err?.response?.data
+    return data?.code === "DIFFERENT_STORE" && showStoreConflict(data.details, pendingAction)
+  }, [showStoreConflict])
+  /** A cart holds one shop. Both shops are known here, so ask at once; the server still checks every change. */
+  const askBeforeOtherStore = useCallback((seller, pendingAction) => {
+    if (!seller?._id || !activeStore || saving.current || activeStore.sellerId === String(seller._id)) return false
+    return showStoreConflict({
+      currentStoreId: activeStore.sellerId, currentStoreName: activeStore.shopName,
+      productStoreId: String(seller._id), productStoreName: seller.shopName,
+    }, pendingAction)
+  }, [activeStore, showStoreConflict])
 
   const dismissStoreConflict = useCallback(() => {
     if (switchingStore) return
@@ -138,12 +148,14 @@ export function StoreProvider({ children }) {
     return { ...Object.fromEntries(rows.map((row) => [row.variantId, row.quantity])), ...wanted }
   }, [cart, wanted])
 
-  const setQuantity = useCallback((productId, variantId, quantity) => {
+  const setQuantity = useCallback((productId, variantId, quantity, seller) => {
     if (!signedIn) { askLogin(); return }
-    queue.current.set(variantId, { productId, variantId, quantity })
+    const row = { productId, variantId, quantity }
+    if (quantity > 0 && askBeforeOtherStore(seller, { type: "item", row })) return
+    queue.current.set(variantId, row)
     setWanted((now) => ({ ...now, [variantId]: quantity }))
     save()
-  }, [signedIn, askLogin, save])
+  }, [signedIn, askLogin, askBeforeOtherStore, save])
 
   // A coupon tapped on the home page waits here for the cart.
   const [coupon, setCoupon] = useState("")
@@ -201,7 +213,7 @@ export function StoreProvider({ children }) {
   const itemCount = Object.values(quantities).reduce((sum, n) => sum + n, 0)
   const value = {
     settings, place, signedIn, askLogin,
-    cart, setCart, reloadCart, activeStore, openStoreConflict, conflictSeq,
+    cart, setCart, reloadCart, activeStore, openStoreConflict, askBeforeOtherStore, conflictSeq,
     quantities, setQuantity, itemCount, savingCart: Object.keys(wanted).length > 0,
     wishlist, toggleWish, coupon, setCoupon,
   }

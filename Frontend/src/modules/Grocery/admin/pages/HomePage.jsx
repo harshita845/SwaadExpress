@@ -28,7 +28,7 @@ const ColourField = ({ label = "Background colour", hint, value, onChange, swatc
   <Field group label={label} hint={hint}>
     <div className="space-y-2">
       <div className="flex items-center gap-2">
-        <input type="color" aria-label={`Pick: ${label}`} value={/^#[0-9a-f]{6}$/i.test(value) ? value : "#F7E7C6"} onChange={(e) => onChange(e.target.value.toUpperCase())} className="h-9 w-11 shrink-0 cursor-pointer rounded-lg border border-input bg-white p-1" />
+        <input type="color" name="colour" aria-label={`Pick: ${label}`} value={/^#[0-9a-f]{6}$/i.test(value) ? value : "#F7E7C6"} onChange={(e) => onChange(e.target.value.toUpperCase())} className="h-9 w-11 shrink-0 cursor-pointer rounded-lg border border-input bg-white p-1" />
         <TextInput aria-label={label} placeholder="#F7E7C6" pattern="#[0-9A-Fa-f]{6}" title="A colour like #F7E7C6" value={value} onChange={onChange} />
       </div>
       {swatches && (

@@ -7,7 +7,7 @@ import OptimizedImage from "@food/components/OptimizedImage";
 import { useCart } from "@food/context/CartContext";
 import { isModuleAuthenticated } from "@food/utils/auth";
 
-export default function MealsUnderSection({ config, zoneId }) {
+export default function MealsUnderSection({ config, zoneId, zoneLoading }) {
   const [foods, setFoods] = useState([]);
   const enabled = config?.enabled !== false;
   const priceLimit = Number(config?.priceLimit) || 200;
@@ -18,7 +18,7 @@ export default function MealsUnderSection({ config, zoneId }) {
   const { addToCart, updateQuantity, getCartItem, cart } = useCart();
 
   useEffect(() => {
-    if (!enabled) return undefined;
+    if (!enabled || zoneLoading) return undefined;
     let cancelled = false;
     getPublicFoods({ maxPrice: priceLimit, limit: maxItems, ...(zoneId ? { zoneId } : {}) })
       .then((data) => {
@@ -30,7 +30,7 @@ export default function MealsUnderSection({ config, zoneId }) {
     return () => {
       cancelled = true;
     };
-  }, [enabled, priceLimit, maxItems, zoneId]);
+  }, [enabled, priceLimit, maxItems, zoneId, zoneLoading]);
 
   const handleAddToCart = (e, food) => {
     e.preventDefault();

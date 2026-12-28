@@ -14,6 +14,7 @@ export const useGroceryJobs = create((set, get) => ({
   active: [],
   openKey: "", // the job shown full screen
   finished: null, // the job just completed, for the "well done" message
+  route: { leg: "", polyline: "", road: null }, // the route on the rider's map, sent on to the customer's (trip.js legKey)
 
   load: async () => {
     try {
@@ -24,6 +25,7 @@ export const useGroceryJobs = create((set, get) => ({
   },
   open: (job) => set({ openKey: job ? jobKey(job) : "" }),
   closeFinished: () => set({ finished: null }),
+  setRoute: (leg, polyline, road) => set({ route: { leg, polyline, road } }),
 
   accept: async (job) => {
     try {

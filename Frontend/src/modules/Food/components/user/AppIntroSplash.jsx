@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "@food/api";
-import { Loader2, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { getMediaUrl } from "@/shared/utils/media";
 import { readStoredZoneContext } from "@food/utils/locationPersistence";
 
@@ -17,25 +17,32 @@ const safeSetIntroSeen = (fingerprint) => {
   try { if (fingerprint) sessionStorage.setItem(SEEN_KEY, fingerprint); } catch (e) {}
 };
 
+// Later than this the visitor is already using the page: the intro waits for the next open.
+const ANSWER_WITHIN_MS = 4000;
+
 export default function AppIntroSplash({ onComplete }) {
   const navigate = useNavigate();
   const [screens, setScreens] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [loading, setLoading] = useState(true);
-  // Already watched intros this session: check quietly in the background, no full-screen loader.
-  const [quietCheck] = useState(() => !!safeGetIntroSeen());
   const fingerprint = screensFingerprint(screens);
   const finish = () => {
     safeSetIntroSeen(fingerprint);
     onComplete();
   };
 
+  // The page stays visible while the server is asked; an intro then comes on top of it.
   useEffect(() => {
+    let over = false;
+    const tooLate = setTimeout(() => {
+      over = true;
+      onComplete();
+    }, ANSWER_WITHIN_MS);
     const fetchScreens = async () => {
       try {
         const { zoneId } = readStoredZoneContext() || {};
         const query = zoneId ? `?zoneId=${encodeURIComponent(zoneId)}` : '';
         const res = await api.get(`/food/app-intro-ads/public${query}`);
+        if (over) return;
         const list = res.data?.success && Array.isArray(res.data.data) ? res.data.data : [];
         if (list.length > 0 && screensFingerprint(list) !== safeGetIntroSeen()) {
           setScreens(list);
@@ -44,12 +51,16 @@ export default function AppIntroSplash({ onComplete }) {
         }
       } catch (err) {
         console.error("Failed to fetch intro screens", err);
-        onComplete();
+        if (!over) onComplete();
       } finally {
-        setLoading(false);
+        clearTimeout(tooLate);
       }
     };
     fetchScreens();
+    return () => {
+      over = true;
+      clearTimeout(tooLate);
+    };
   }, [onComplete]);
 
   useEffect(() => {
@@ -74,14 +85,6 @@ export default function AppIntroSplash({ onComplete }) {
     }
   }, [currentIndex]);
 
-  if (loading) {
-    if (quietCheck) return null;
-    return (
-      <div className="fixed inset-0 z-[100000] bg-white flex items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
-      </div>
-    );
-  }
   if (screens.length === 0) return null;
 
   const currentScreen = screens[currentIndex];

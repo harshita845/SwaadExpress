@@ -377,6 +377,13 @@
   border-radius: 1.5rem !important;
 }
 
+/* left: 50% leaves an auto width only half of a phone's screen; the native app uses the full width. */
+@media (max-width: 640px) {
+  .restaurant-theme .restaurant-modal-sheet {
+    width: calc(100vw - 2rem) !important;
+  }
+}
+
 .restaurant-theme .restaurant-modal-inline {
   display: inline-block;
   width: auto !important;

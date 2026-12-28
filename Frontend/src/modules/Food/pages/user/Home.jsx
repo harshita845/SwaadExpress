@@ -8,7 +8,7 @@ import React, {
   startTransition,
 } from "react";
 import { createPortal } from "react-dom";
-import { getMediaUrl, isVideoUrl, withDefaultHeroImage } from "@/shared/utils/media";
+import { withDefaultHeroImage } from "@/shared/utils/media";
 import {
   Star,
   Clock,
@@ -95,6 +95,7 @@ import OptimizedImage, { ShopPlaceholder } from "@food/components/OptimizedImage
 import { getRestaurantAvailabilityStatus } from "@food/utils/restaurantAvailability";
 import HomeHeader from "@food/components/user/home/HomeHeader";
 import HeroBanner from "@food/components/user/home/HeroBanner";
+import HomeHeroMedia from "@food/components/user/home/HomeHeroMedia";
 import RestaurantGrid from "@food/components/user/home/RestaurantGrid";
 import MealsUnderSection from "@food/components/user/home/MealsUnderSection";
 import ExploreMoreSection from "@food/components/user/home/ExploreMoreSection";
@@ -103,7 +104,6 @@ import QuickSection from "@food/components/user/home/QuickSection";
 import PromoRow from "@food/components/user/home/PromoRow";
 import FestBanner from "@food/components/user/home/FestBanner";
 import chefMascot from "@food/assets/chef-mascot.png";
-import AdsBannerCarousel from "@food/components/user/home/AdsBannerCarousel";
 import { getRestaurantDisplayName } from "@food/utils/restaurantDisplayName";
 import { primeOutletTimingsCache } from "@food/utils/outletTimingsCache";
 
@@ -141,9 +141,6 @@ const homePageCache = {
   heroBannerImages: null,
   heroBannersData: null,
   heroBannersFetched: false,
-  adsBannerImages: null,
-  adsBannersData: null,
-  adsBannersFetched: false,
   gourmetRestaurants: null,
   showGourmet: true,
 };
@@ -173,73 +170,19 @@ export default function Home() {
   const [showSwitchOffPopup, setShowSwitchOffPopup] = useState(false);
 
   const [isApplyingVegMode, setIsApplyingVegMode] = useState(false);
-  const [isSwitchingOffVegMode, setIsSwitchingOffVegMode] = useState(false);
   const [popupPosition, setPopupPosition] = useState({ top: 0, left: 0, triangleLeft: 0 });
   const vegModeToggleRef = useRef(null);
-  const [isStickyHeaderVisible, setIsStickyHeaderVisible] = useState(false);
-  const [showStickySearch, setShowStickySearch] = useState(false);
   const [isCategoryStuck, setIsCategoryStuck] = useState(false);
   const categoryAnchorRef = useRef(null);
-  const lastScrollY = useRef(0);
-  const scrollRafRef = useRef(null);
-
-  useEffect(() => {
-    const runScrollWork = () => {
-      scrollRafRef.current = null;
-      const currentScrollY = window.scrollY;
-
-      const categoriesSection = document.getElementById("categories-section");
-      if (categoriesSection) {
-        const rect = categoriesSection.getBoundingClientRect();
-        const sectionBottom = rect.bottom + currentScrollY;
-        setIsStickyHeaderVisible(currentScrollY > sectionBottom);
-        setShowStickySearch(currentScrollY < lastScrollY.current);
-      }
-
-      const heroShell = heroShellRef.current;
-      const stickyHeader = stickyHeaderRef.current;
-      if (heroShell) {
-        const heroRect = heroShell.getBoundingClientRect();
-        const stickyHeight = stickyHeader?.getBoundingClientRect().height || 0;
-        setHasScrolledPastBanner(heroRect.bottom <= stickyHeight);
-      } else {
-        setHasScrolledPastBanner(false);
-      }
-
-      lastScrollY.current = currentScrollY;
-    };
-
-    const onScrollOrResize = () => {
-      if (scrollRafRef.current != null) return;
-      scrollRafRef.current = window.requestAnimationFrame(runScrollWork);
-    };
-
-    runScrollWork();
-    window.addEventListener("scroll", onScrollOrResize, { passive: true });
-    window.addEventListener("resize", onScrollOrResize);
-
-    return () => {
-      window.removeEventListener("scroll", onScrollOrResize);
-      window.removeEventListener("resize", onScrollOrResize);
-      if (scrollRafRef.current != null) {
-        window.cancelAnimationFrame(scrollRafRef.current);
-      }
-    };
-  }, []);
 
   const [heroBannerImages, setHeroBannerImages] = useState(() => homePageCache.heroBannerImages ?? []);
   const [heroBannersData, setHeroBannersData] = useState(() => homePageCache.heroBannersData ?? []);
   const [loadingBanners, setLoadingBanners] = useState(() => !homePageCache.heroBannersFetched);
-  const [adsBannerImages, setAdsBannerImages] = useState(() => homePageCache.adsBannerImages ?? []);
-  const [adsBannersData, setAdsBannersData] = useState(() => homePageCache.adsBannersData ?? []);
-  const [loadingAdsBanners, setLoadingAdsBanners] = useState(() => !homePageCache.adsBannersFetched);
-  const [hasScrolledPastBanner, setHasScrolledPastBanner] = useState(false);
   const [landingCategories, setLandingCategories] = useState([]);
   const [landingExploreMore, setLandingExploreMore] = useState(() => homePageCache.landingExploreMore || []);
   const [mealsUnderConfig, setMealsUnderConfig] = useState(() => homePageCache.mealsUnder || null);
   const [exploreMoreHeading, setExploreMoreHeading] = useState(() => homePageCache.exploreMoreHeading || "Explore More");
   const [festBannerImages, setFestBannerImages] = useState(() => homePageCache.festBannerImages ?? []);
-  const [bgIndex, setBgIndex] = useState(0);
   const [recommendedRestaurantIds, setRecommendedRestaurantIds] = useState(() => homePageCache.recommendedRestaurantIds || []);
   const [under250PriceLimit, setUnder250PriceLimit] = useState(() => homePageCache.under250PriceLimit || 250);
   const [
@@ -257,8 +200,6 @@ export default function Home() {
   const [loadingMenuCategories, setLoadingMenuCategories] = useState(false);
   const [showAllCategoriesModal, setShowAllCategoriesModal] = useState(false);
   const isHandlingSwitchOff = useRef(false);
-  const heroShellRef = useRef(null);
-  const stickyHeaderRef = useRef(null);
   const slugifyCategory = useCallback(
     (value) =>
       String(value || "")
@@ -270,32 +211,6 @@ export default function Home() {
   // Hero slider: admin's fest videos/images, plus the default food photo when no image was uploaded
   const heroMedia = useMemo(() => withDefaultHeroImage(festBannerImages), [festBannerImages]);
   const festVideoActive = heroMedia.length > 0;
-  const heroVideoRefs = useRef([]);
-  const activeHeroIndex = heroMedia.length > 0 ? bgIndex % heroMedia.length : 0;
-  const activeHeroIsVideo = isVideoUrl(heroMedia[activeHeroIndex]);
-  const advanceHero = useCallback(() => {
-    setBgIndex((prev) => (prev + 1) % Math.max(heroMedia.length, 1));
-  }, [heroMedia.length]);
-
-  // Images stay 2.5s; a video plays to its end (onEnded), capped at 15s so the slider keeps moving.
-  useEffect(() => {
-    if (heroMedia.length <= 1) return;
-    const timer = setTimeout(advanceHero, activeHeroIsVideo ? 15000 : 2500);
-    return () => clearTimeout(timer);
-  }, [activeHeroIndex, activeHeroIsVideo, heroMedia.length, advanceHero]);
-
-  // Restart the active video from the beginning; pause the hidden ones.
-  useEffect(() => {
-    heroVideoRefs.current.forEach((video, index) => {
-      if (!video) return;
-      if (index === activeHeroIndex) {
-        try { video.currentTime = 0; } catch { /* not loaded yet */ }
-        video.play?.().catch(() => {});
-      } else {
-        video.pause?.();
-      }
-    });
-  }, [activeHeroIndex, heroMedia]);
 
   // Stable list of restaurant ids for menu-category union so we don't refetch menus
   // when `restaurantsData` changes for reasons like distance recalculation or outletTimings enrichment.
@@ -950,54 +865,6 @@ export default function Home() {
     };
   }, [effectiveZoneId, effectiveZoneLoading]);
 
-  // Fetch ads banners from public API (no auth required)
-  useEffect(() => {
-    if (effectiveZoneLoading) return;
-
-    if (homePageCache.adsBannersFetched && homePageCache.effectiveZoneId === effectiveZoneId) {
-      setLoadingAdsBanners(false);
-      return;
-    }
-    let cancelled = false;
-    setLoadingAdsBanners(true);
-    publicGetOnce("/food/hero-banners/ads/public", { params: { zoneId: effectiveZoneId } })
-      .then((response) => {
-        if (cancelled) return;
-        const data = response?.data?.data;
-        const list = Array.isArray(data?.banners)
-          ? data.banners
-          : Array.isArray(data)
-            ? data
-            : [];
-        const images = list
-          .map((b) => (b && typeof b.imageUrl === "string" ? b.imageUrl : ""))
-          .filter(Boolean);
-        setAdsBannerImages(images);
-        setAdsBannersData(list);
-
-        homePageCache.adsBannerImages = images;
-        homePageCache.adsBannersData = list;
-        homePageCache.adsBannersFetched = true;
-        homePageCache.effectiveZoneId = effectiveZoneId;
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        debugError("Failed to fetch ads banners", err);
-        setAdsBannerImages([]);
-        setAdsBannersData([]);
-        homePageCache.adsBannerImages = [];
-        homePageCache.adsBannersData = [];
-        homePageCache.adsBannersFetched = true;
-        homePageCache.effectiveZoneId = effectiveZoneId;
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingAdsBanners(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [effectiveZoneId, effectiveZoneLoading]);
-
   const shouldShowOutOfZoneHome =
     !effectiveZoneLoading &&
     isEffectiveLocationOutOfZone;
@@ -1006,7 +873,6 @@ export default function Home() {
   // Mock points value - replace with actual points from context/store
   const userPoints = 99;
 
-  const [placeholderIndex, setPlaceholderIndex] = useState(0);
   const [activeTab, setActiveTab] = useState("food");
   const [headerBgHeight, setHeaderBgHeight] = useState(0);
 
@@ -2033,15 +1899,6 @@ export default function Home() {
   // Removed GSAP animations - using CSS and ScrollReveal components instead for better performance
   // Auto-scroll removed - manual scroll only
 
-  // Animated placeholder cycling - same as RestaurantDetails highlight offer animation
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setPlaceholderIndex((prev) => (prev + 1) % placeholders.length);
-    }, 2000); // Change placeholder every 2 seconds (same as RestaurantDetails)
-
-    return () => clearInterval(interval);
-  }, []); // placeholders is a constant, no need for dependency
-
   const handleRestaurantFavoriteToggle = useCallback(
     (event, restaurant, restaurantSlug, favorite) => {
       event.preventDefault();
@@ -2105,41 +1962,8 @@ export default function Home() {
         <div className="absolute top-0 left-0 right-0 bottom-0 pointer-events-none overflow-hidden z-0">
           {/* Main Background */}
           <div className="absolute inset-0 bg-white dark:bg-[#0a0a0a]"></div>
-          {/* Background Elements - Reduced to 2 blobs with CSS animations for better performance */}
-          <div className="absolute inset-0 overflow-hidden opacity-20">
-            {/* Top right blob - CSS animation */}
-            <div
-              style={{
-                animation: "blob 8s ease-in-out infinite",
-                willChange: "transform",
-              }}
-            />
-            {/* Bottom left blob - CSS animation */}
-            <div
-              style={{
-                animation: "blob-reverse 10s ease-in-out infinite",
-                willChange: "transform",
-              }}
-            />
-          </div>
           {/* CSS keyframes for animations */}
           <style>{`
-          @keyframes blob {
-            0%, 100% {
-              transform: translate(0, 0) scale(1);
-            }
-            50% {
-              transform: translate(50px, -30px) scale(1.2);
-            }
-          }
-          @keyframes blob-reverse {
-            0%, 100% {
-              transform: translate(0, 0) scale(1);
-            }
-            50% {
-              transform: translate(-40px, 40px) scale(1.3);
-            }
-          }
           @keyframes fade-in {
             from {
               opacity: 0;
@@ -2232,50 +2056,7 @@ export default function Home() {
             {/* SwaadExpress gold glow + hairline */}
             <div className="absolute inset-0 z-0" style={{ background: 'radial-gradient(80% 60% at 85% 0%, rgba(212,175,55,0.22) 0%, transparent 60%), radial-gradient(60% 50% at 0% 100%, rgba(140,105,20,0.18) 0%, transparent 70%)' }} />
             <div className="absolute bottom-0 left-6 right-6 z-0 h-px bg-gradient-to-r from-transparent via-[#D4AF37]/60 to-transparent" />
-            {festVideoActive && (
-              <div className="absolute inset-0 z-0 overflow-hidden bg-slate-900 pointer-events-auto">
-                {heroMedia.map((image, index) => {
-                  const mediaUrl = getMediaUrl(image);
-                  const isVideo = isVideoUrl(image);
-                  return isVideo ? (
-                    <video
-                      key={`hero-bg-${index}-${mediaUrl}`}
-                      ref={(el) => { heroVideoRefs.current[index] = el; }}
-                      src={mediaUrl}
-                      className="absolute inset-0 w-full h-full object-cover transition-opacity duration-500 ease-in-out"
-                      style={{
-                        opacity: activeHeroIndex === index ? 1 : 0,
-                        zIndex: activeHeroIndex === index ? 2 : 1,
-                      }}
-                      autoPlay={index === activeHeroIndex}
-                      loop={heroMedia.length === 1}
-                      onEnded={index === activeHeroIndex ? advanceHero : undefined}
-                      muted
-                      playsInline
-                      preload={index === activeHeroIndex ? "auto" : "metadata"}
-                    />
-                  ) : (
-                    <img
-                      key={`hero-bg-${index}-${mediaUrl}`}
-                      src={mediaUrl}
-                      alt=""
-                      className="absolute inset-0 w-full h-full object-cover transition-opacity duration-500 ease-in-out"
-                      style={{
-                        opacity: activeHeroIndex === index ? 1 : 0,
-                        zIndex: activeHeroIndex === index ? 2 : 1,
-                      }}
-                      loading={index === 0 ? "eager" : "lazy"}
-                      draggable={false}
-                    />
-                  );
-                })}
-                <div className="absolute inset-0 z-[3] bg-[linear-gradient(180deg,rgba(11,11,11,0.7)_0%,rgba(11,11,11,0.12)_38%,rgba(11,11,11,0.25)_72%,rgba(11,11,11,0.55)_100%)]" />
-                <div className="absolute left-4 bottom-[106px] z-[4] flex flex-col gap-1 md:hidden">
-                  <img src="/brand/swaadexpress-wordmark.png" alt="" className="h-7 w-auto self-start drop-shadow-[0_4px_18px_rgba(0,0,0,0.6)]" draggable={false} />
-                  <span className="text-[20px] leading-[1.15] font-extrabold text-white drop-shadow-[0_2px_14px_rgba(0,0,0,0.6)]">Taste, delivered<br />with care</span>
-                </div>
-              </div>
-            )}
+            {festVideoActive && <HomeHeroMedia media={heroMedia} />}
           </div>
 
           {/* Unified Scroll Container so Sticky Search Bar works for the whole page */}
@@ -2288,7 +2069,6 @@ export default function Home() {
               location={effectiveLocation}
               handleLocationClick={handleLocationClick}
               handleSearchFocus={handleSearchFocus}
-              placeholderIndex={placeholderIndex}
               placeholders={placeholders}
               vegMode={vegMode}
               handleVegModeChange={handleVegModeChange}
@@ -2331,7 +2111,7 @@ export default function Home() {
                 <div ref={categoryAnchorRef} className="h-0 w-full" />
                 <div
                   id="categories-section"
-                  className={`sticky top-[60px] md:static z-[50] w-full transition-all duration-300 ${isCategoryStuck ? "bg-white/95 dark:bg-[#0a0a0a]/95 backdrop-blur-2xl shadow-[0_4px_30px_rgba(0,0,0,0.05)] pb-2 pt-2 border-b border-white/50 dark:border-white/10 px-4 md:bg-transparent md:shadow-none md:backdrop-blur-none md:border-transparent md:py-2.5" : "bg-transparent px-4 py-2.5"} space-y-3`}
+                  className={`sticky top-[60px] md:static z-[50] w-full transition-all duration-300 ${isCategoryStuck ? "bg-white dark:bg-[#0a0a0a] shadow-[0_4px_30px_rgba(0,0,0,0.05)] pb-2 pt-2 border-b border-white/50 dark:border-white/10 px-4 md:bg-transparent md:shadow-none md:border-transparent md:py-2.5" : "bg-transparent px-4 py-2.5"} space-y-3`}
                 >
                   <div className={`flex items-center gap-2 min-w-0 ${isCategoryStuck ? 'hidden md:flex' : ''}`}>
                     <h2 className="text-[17px] sm:text-xl font-bold text-gray-900 dark:text-white min-w-0 flex-shrink leading-tight truncate">What's on your mind today?</h2>
@@ -2364,17 +2144,9 @@ export default function Home() {
                         <div className="relative w-full h-full rounded-full overflow-hidden border-2 border-[#FAF8F3] dark:border-[#0a0a0a] bg-white dark:bg-[#1a1a1a]">
                           {/* Shining Glint Effect */}
                           <div className="absolute inset-0 z-10 pointer-events-none overflow-hidden">
-                            <motion.div
-                              animate={{
-                                x: ['-200%', '200%'],
-                              }}
-                              transition={{
-                                duration: 2,
-                                repeat: Infinity,
-                                repeatDelay: 3 + index * 0.5,
-                                ease: "easeInOut"
-                              }}
-                              className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent skew-x-[-20deg] w-[150%] h-full"
+                            <div
+                              style={{ "--glint": `${5 + index * 0.5}s` }}
+                              className="animate-glint absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent w-[150%] h-full"
                             />
                           </div>
 
@@ -2407,12 +2179,11 @@ export default function Home() {
                   images={heroBannerImages}
                   bannersData={heroBannersData}
                   loading={showBannerSkeleton}
-                  shellRef={heroShellRef}
                 />
 
 
                 {/* Filters Sticky Sidebar Header */}
-                <section className="bg-[#FAF8F3]/95 dark:bg-[#0a0a0a]/95 backdrop-blur-md sticky top-0 md:static z-[40] mx-0 w-full border-b border-[#ECE5D3] dark:border-white/5 transition-colors duration-300">
+                <section className="bg-[#FAF8F3] dark:bg-[#0a0a0a] sticky top-0 md:static z-[40] mx-0 w-full border-b border-[#ECE5D3] dark:border-white/5 transition-colors duration-300">
                   <div
                     className="flex items-center gap-2 overflow-x-auto scrollbar-hide px-4 py-2 sm:py-2.5"
                     style={{
@@ -2520,6 +2291,7 @@ export default function Home() {
                           restaurant={restaurant}
                           showRecommended={false}
                           autoPlay
+                          swipe={false}
                           backendOrigin={BACKEND_ORIGIN}
                           className="h-32 sm:h-32 md:h-36"
                           roundedClass="rounded-t-[20px]"
@@ -2556,7 +2328,7 @@ export default function Home() {
           showSkeleton={showExploreSkeleton}
         />
 
-        <MealsUnderSection config={mealsUnderConfig} zoneId={effectiveZoneId} />
+        <MealsUnderSection config={mealsUnderConfig} zoneId={effectiveZoneId} zoneLoading={effectiveZoneLoading} />
 
         {/* Restaurants - Enhanced with Animations */}
         <section
@@ -2594,7 +2366,8 @@ export default function Home() {
                               <div className="relative h-32 sm:h-36 bg-gray-50 dark:bg-gray-900">
                                 <RestaurantImageCarousel
                                   restaurant={restaurant}
-                          showRecommended={false}
+                                  showRecommended={false}
+                                  swipe={false}
                                   backendOrigin={BACKEND_ORIGIN}
                                   className="h-32 sm:h-36"
                                   roundedClass="rounded-t-2xl"
@@ -3049,7 +2822,7 @@ export default function Home() {
                           }`}>
                         <span
                           className={`text-sm font-medium ${activeFilters.has("price-under-200") ? "text-primary" : "text-gray-700 dark:text-gray-300"}`}>
-                          Under â‚¹200
+                          Under ₹200
                         </span>
                       </button>
                       <button
@@ -3060,7 +2833,7 @@ export default function Home() {
                           }`}>
                         <span
                           className={`text-sm font-medium ${activeFilters.has("price-under-500") ? "text-primary" : "text-gray-700 dark:text-gray-300"}`}>
-                          Under â‚¹500
+                          Under ₹500
                         </span>
                       </button>
                     </div>
@@ -3265,10 +3038,9 @@ export default function Home() {
                   // Confirm veg mode is ON by updating context and prevVegMode
                   setVegModeContext(true);
                   setPrevVegMode(true);
-                  // Simulate applying veg mode settings
                   setTimeout(() => {
                     setIsApplyingVegMode(false);
-                  }, 2000);
+                  }, 1000);
                 }}
                 className="w-full bg-primary text-white font-semibold py-2.5 rounded-xl hover:bg-secondary transition-colors mb-2 text-sm">
                 Apply
@@ -3337,14 +3109,9 @@ export default function Home() {
                   <button
                     onClick={() => {
                       setShowSwitchOffPopup(false);
-                      setIsSwitchingOffVegMode(true);
-                      // Simulate switching off veg mode
-                      setTimeout(() => {
-                        setIsSwitchingOffVegMode(false);
-                        isHandlingSwitchOff.current = false;
-                        setVegModeContext(false);
-                        setPrevVegMode(false); // Set to false to match current state (veg mode is OFF)
-                      }, 2000);
+                      isHandlingSwitchOff.current = false;
+                      setVegModeContext(false);
+                      setPrevVegMode(false); // Set to false to match current state (veg mode is OFF)
                     }}
                     className="w-full bg-transparent text-red-600 font-normal py-1 text-normal rounded-xl hover:bg-red-50 transition-colors text-base">
                     Switch off
@@ -3439,7 +3206,6 @@ export default function Home() {
                                 className="w-full h-full bg-white rounded-full"
                                 sizes="(max-width: 640px) 80px, (max-width: 768px) 96px, 112px"
                                 objectFit="cover"
-                                placeholder="blur"
                                 onError={() => { }}
                               />
                             </div>
@@ -3531,80 +3297,6 @@ export default function Home() {
                 className="text-xl font-normal text-gray-800 dark:text-gray-200 text-center relative z-10 mt-56 w-full">
                 Explore veg dishes from all restaurants
               </motion.p>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Loading Screen - Switching Off Veg Mode */}
-      <AnimatePresence>
-        {isSwitchingOffVegMode && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.3 }}
-            className="fixed inset-0 z-[10000] bg-white dark:bg-[#0a0a0a] flex items-center justify-center">
-            <div className="flex flex-col items-center gap-6">
-              {/* Two Circles Spinning in Opposite Directions */}
-              <motion.div
-                initial={{ scale: 0, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                transition={{
-                  type: "spring",
-                  stiffness: 200,
-                  damping: 15,
-                  delay: 0.1,
-                }}
-                className="relative w-16 h-16 flex items-center justify-center">
-                {/* Outer Circle - Spins Clockwise */}
-                <motion.div
-                  animate={{ rotate: 360 }}
-                  transition={{
-                    rotate: {
-                      duration: 1.5,
-                      repeat: Infinity,
-                      ease: "linear",
-                    },
-                  }}
-                  className="absolute w-16 h-16 border-[4px] border-transparent border-t-pink-500 dark:border-t-pink-400 border-r-pink-500 dark:border-r-pink-400 rounded-full"
-                />
-
-                {/* Inner Circle - Spins Counter-clockwise */}
-                <motion.div
-                  animate={{ rotate: -360 }}
-                  transition={{
-                    rotate: {
-                      duration: 1,
-                      repeat: Infinity,
-                      ease: "linear",
-                    },
-                  }}
-                  className="absolute w-12 h-12 border-[4px] border-transparent border-r-pink-500 dark:border-r-pink-400 rounded-full"
-                />
-              </motion.div>
-
-              {/* Loading Text */}
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.3 }}
-                className="text-center">
-                <motion.h2
-                  className="text-xl font-normal text-gray-800 dark:text-gray-200 mb-1"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ delay: 0.4 }}>
-                  Switching off
-                </motion.h2>
-                <motion.p
-                  className="text-xl font-normal text-gray-800 dark:text-gray-200"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ delay: 0.5 }}>
-                  Veg Mode for you
-                </motion.p>
-              </motion.div>
             </div>
           </motion.div>
         )}

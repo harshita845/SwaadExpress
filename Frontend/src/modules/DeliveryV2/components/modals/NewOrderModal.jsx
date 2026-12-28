@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { User, MapPin, FastForward, Clock, Phone, ChefHat, ChevronDown, Store, ExternalLink, Banknote, CreditCard } from 'lucide-react';
 import { ActionSlider } from '@/modules/DeliveryV2/components/ui/ActionSlider';
@@ -11,27 +11,13 @@ import { getRestaurantDisplayInfo, getCustomerDisplayInfo, getOrderPaymentInfo }
  * NewOrderModal - Ported to Original 1:1 Theme with Slider Accept.
  * Green header + white card layout.
  */
-export const NewOrderModal = ({ order, queuedOrders = [], onSelectOrder, onAccept, onReject, onMinimize }) => {
+export const NewOrderModal = ({ order, queuedOrders = [], timeLeft, onSelectOrder, onAccept, onReject, onMinimize, notice = null }) => {
   const { riderLocation } = useDeliveryStore();
-  const [timeLeft, setTimeLeft] = useState(60);
   const orderKey = getOrderMongoId(order) || getOrderDisplayId(order);
 
   const restaurantInfo = useMemo(() => getRestaurantDisplayInfo(order), [order]);
   const customerInfo = useMemo(() => getCustomerDisplayInfo(order), [order]);
   const paymentInfo = useMemo(() => getOrderPaymentInfo(order), [order]);
-
-  useEffect(() => {
-    setTimeLeft(60);
-  }, [orderKey]);
-
-  useEffect(() => {
-    if (timeLeft <= 0) {
-      onReject();
-      return;
-    }
-    const timer = setInterval(() => setTimeLeft((t) => t - 1), 1000);
-    return () => clearInterval(timer);
-  }, [timeLeft, onReject]);
 
   const { pickup, drop, total } = useMemo(() => {
     const unknown = {
@@ -139,7 +125,7 @@ export const NewOrderModal = ({ order, queuedOrders = [], onSelectOrder, onAccep
         animate={{ y: 0 }}
         exit={{ y: '100%' }}
         transition={{ type: "spring", stiffness: 300, damping: 30 }}
-        className="w-full max-w-md sm:max-w-lg bg-white rounded-t-3xl sm:rounded-t-[3rem] overflow-hidden shadow-[0_-20px_60px_rgba(0,0,0,0.5)] flex flex-col pt-1 sm:pt-2"
+        className="w-full max-w-md sm:max-w-lg max-h-full bg-white rounded-t-3xl sm:rounded-t-[3rem] overflow-hidden shadow-[0_-20px_60px_rgba(0,0,0,0.5)] flex flex-col pt-1 sm:pt-2"
       >
         {/* Handle / Minimize */}
         <div className="w-full flex justify-center pb-1.5 pt-1 bg-white relative z-10 rounded-t-3xl sm:rounded-t-[3rem] -mb-1">
@@ -250,8 +236,9 @@ export const NewOrderModal = ({ order, queuedOrders = [], onSelectOrder, onAccep
           </div>
         )}
 
-        {/* Info Body */}
-        <div className="p-4 sm:p-8 pb-6 sm:pb-12 space-y-5 sm:space-y-10 overflow-y-auto max-h-[78vh]">
+        {/* Info Body: the only part that scrolls, so the price, countdown and slider stay in view */}
+        <div className="min-h-0 p-4 sm:p-8 pb-5 sm:pb-6 space-y-5 sm:space-y-10 overflow-y-auto">
+          {notice}
           <div className="flex gap-3 sm:gap-6">
             <div className="flex flex-col items-center gap-1.5 mt-2 py-1">
               <div className="w-5 h-5 rounded-full bg-green-500 border-4 border-green-50 shadow-lg shadow-green-500/20" />
@@ -377,9 +364,10 @@ export const NewOrderModal = ({ order, queuedOrders = [], onSelectOrder, onAccep
               Total trip ~ {total.distanceKm} KM · ~ {total.etaMins} MINS
             </p>
           )}
+        </div>
 
         {/* Action Area */}
-          <div className="space-y-4 sm:space-y-6 pt-1 sm:pt-2">
+          <div className="shrink-0 space-y-4 sm:space-y-6 px-4 sm:px-8 pt-1 sm:pt-2 pb-6 sm:pb-12">
             <ActionSlider 
               key={orderKey}
               label="Slide to Accept" 
@@ -403,7 +391,6 @@ export const NewOrderModal = ({ order, queuedOrders = [], onSelectOrder, onAccep
               </button>
             </div>
           </div>
-        </div>
       </motion.div>
     </motion.div>
   );

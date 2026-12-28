@@ -2,32 +2,24 @@ import { useState, useRef, useEffect } from "react"
 import { useNavigate } from "react-router-dom"
 import { motion, AnimatePresence } from "framer-motion"
 import { Button } from "@food/components/ui/button"
-import loginBanner1 from "@food/assets/restaurant/loginbanner1.png"
-import loginBanner2 from "@food/assets/restaurant/loginbanner2.png"
-import loginBanner3 from "@food/assets/restaurant/loginbanner3.png"
-import loginBanner4 from "@food/assets/restaurant/loginbanner4.png"
 import { useCompanyName } from "@food/hooks/useCompanyName"
 
-// Carousel data with images and taglines
+// Carousel taglines (loginbanner1-4.png are damaged beyond repair: the slides stay plain black, as in the app)
 const carouselData = [
   {
     id: 1,
-    image: loginBanner2,
     tagline: "Get powerful insights and analytics to grow your restaurant business"
   },
   {
     id: 2,
-    image: loginBanner1,
     tagline: "Manage all your orders with ease and streamline your operations"
   },
   {
     id: 3,
-    image: loginBanner3,
     tagline: "Reach more customers, expand your reach, and boost your sales"
   },
   {
     id: 4,
-    image: loginBanner4,
     tagline: "Track your performance in real-time and make data-driven decisions"
   }
 ]
@@ -210,14 +202,7 @@ export default function RestaurantWelcome() {
                 }}
                 className="absolute inset-0"
               >
-                {/* Background Image */}
                 <div className="relative w-full h-full">
-                  <img
-                    src={item.image}
-                    alt={`Carousel ${item.id}`}
-                    className="w-full h-full object-cover"
-                  />
-
                   {/* Gradient Overlay */}
                   <div className="absolute inset-0 bg-gradient-to-b from-transparent via-black/40 to-black/80" />
 

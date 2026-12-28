@@ -6,32 +6,7 @@ import { Button } from "@food/components/ui/button"
 import { Card, CardContent } from "@food/components/ui/card"
 import { Badge } from "@food/components/ui/badge"
 import useNotificationInbox from "@food/hooks/useNotificationInbox"
-
-// Initial mock notification data (fallback if localStorage is empty)
-const DEFAULT_NOTIFICATIONS = [
-  {
-    id: "1",
-    type: "order",
-    title: "Order Confirmed",
-    message: "Your order #12345 has been confirmed and is being prepared",
-    time: "2 minutes ago",
-    timestamp: Date.now() - 120000,
-    read: false,
-    icon: "CheckCircle2",
-    iconColor: "text-primary"
-  },
-  {
-    id: "2",
-    type: "offer",
-    title: "Special Offer",
-    message: "Get 50% off on your next order above ₹500",
-    time: "1 hour ago",
-    timestamp: Date.now() - 3600000,
-    read: false,
-    icon: "Tag",
-    iconColor: "text-primary"
-  }
-]
+import { readSavedNotifications } from "@food/utils/savedNotifications"
 
 // Icon mapping for dynamic icons
 const ICON_MAP = {
@@ -42,10 +17,7 @@ const ICON_MAP = {
 }
 
 export default function Notifications() {
-  const [notificationsList, setNotificationsList] = useState(() => {
-    const saved = localStorage.getItem('food_user_notifications')
-    return saved ? JSON.parse(saved) : DEFAULT_NOTIFICATIONS
-  })
+  const [notificationsList, setNotificationsList] = useState(readSavedNotifications)
   const {
     items: broadcastNotifications,
     unreadCount: broadcastUnreadCount,

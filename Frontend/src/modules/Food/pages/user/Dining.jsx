@@ -645,7 +645,7 @@ export default function Dining() {
                 <p className="mt-2 text-sm font-medium text-[#6d5744]">
                   {loading
                     ? "Hold tight while we load categories, offers, and the best tables around you."
-                    : "Banner will appear here as soon as a dining hero banner is available from the new API."}
+                    : "Pick a place you like and book a table in a few taps."}
                 </p>
               </div>
               {loading && (
@@ -703,7 +703,6 @@ export default function Dining() {
                           className="w-full h-full transition-transform duration-500 group-hover:scale-[1.05]"
                           objectFit="contain"
                           sizes="(max-width: 640px) 31vw, (max-width: 768px) 180px, 220px"
-                          placeholder="blur"
                           priority={index < 6}
                         />
                       ) : (
@@ -894,7 +893,6 @@ export default function Dining() {
                                 className="w-full h-full"
                                 sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                                 objectFit="cover"
-                                placeholder="blur"
                                 priority={index < 3}
                               />
                             ) : (
@@ -1133,7 +1131,6 @@ export default function Dining() {
                                 className="w-full h-full"
                                 sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                                 objectFit="cover"
-                                placeholder="blur"
                               />
                             ) : (
                               <div className={`relative h-full w-full bg-[radial-gradient(circle_at_top_left,rgba(235,89,14,0.24),transparent_30%),linear-gradient(135deg,#fff5e8_0%,#fffaf4_55%,#ffe5d0_100%)] ${shimmerClassName}`} />

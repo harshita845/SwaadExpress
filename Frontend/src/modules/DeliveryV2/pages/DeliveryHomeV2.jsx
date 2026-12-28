@@ -32,7 +32,10 @@ import PocketV2 from '@/modules/DeliveryV2/pages/PocketV2';
 import HistoryV2 from '@/modules/DeliveryV2/pages/HistoryV2';
 import ProfileV2 from '@/modules/DeliveryV2/pages/ProfileV2';
 import OrdersV2 from '@/modules/DeliveryV2/pages/OrdersV2';
-import GroceryJobs from '@/modules/Grocery/delivery/GroceryJobs';
+import GroceryJobs, { FoodOfferBanner, WaitingBanner } from '@/modules/Grocery/delivery/GroceryJobs';
+import { useGroceryJobs } from '@/modules/Grocery/delivery/store';
+import { legKey, progressOf, tripOf } from '@/modules/Grocery/delivery/trip';
+import { OFFER_WINDOW_MS, startRing, stopRing } from '@/modules/DeliveryV2/utils/ring';
 
 // Icons
 import { 
@@ -43,7 +46,7 @@ import {
 } from 'lucide-react';
 
 import { shouldSendLocationUpdate } from "@delivery/utils/trackingInterval";
-import { getHaversineDistance, calculateETA, calculateHeading } from '@/modules/DeliveryV2/utils/geo';
+import { getHaversineDistance, calculateETA, calculateHeading, roadLeft } from '@/modules/DeliveryV2/utils/geo';
 import { parseLatLng } from '@/modules/DeliveryV2/hooks/proximity.utils';
 import { useCompanyName } from "@food/hooks/useCompanyName";
 import { useNavigate } from 'react-router-dom';
@@ -160,6 +163,19 @@ function getTripStatusForOrder(order) {
   return 'PICKING_UP';
 }
 
+/** Height of an element (0 while it is not on the page), and the ref to put on it. */
+function useHeight() {
+  const [height, setHeight] = useState(0);
+  const watcherRef = useRef(null);
+  const ref = useCallback((node) => {
+    watcherRef.current?.disconnect();
+    watcherRef.current = node && new ResizeObserver(() => setHeight(node.offsetHeight));
+    if (node) watcherRef.current.observe(node);
+    else setHeight(0);
+  }, []);
+  return [height, ref];
+}
+
 /** Minimal bottom-sheet popup (Restored from legacy FeedNavbar) */
 function BottomPopup({ isOpen, onClose, title, children }) {
   if (!isOpen) return null;
@@ -195,7 +211,7 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
   const { isOnline, toggleOnline, setOnline, riderLocation, activeOrder, acceptedOrders, orderCapacity, tripStatus, setRiderLocation, setActiveOrder, setAcceptedOrders, removeAcceptedOrder, setOrderCapacity, updateTripStatus, clearActiveOrder } = useDeliveryStore();
   const { isWithinRange, distanceToTarget } = useProximityCheck();
   const { acceptOrder, reachPickup, pickUpOrder, reachDrop, completeDelivery, resetTrip } = useOrderManager();
-  const { newOrder, clearNewOrder, orderStatusUpdate, clearOrderStatusUpdate, claimedOrderId, clearClaimedOrderId, autoKilledOrder, clearAutoKilledOrder, adminNotification, clearAdminNotification, isConnected: isSocketConnected, emitLocation, playNotificationSound } = useDeliveryNotificationContext();
+  const { newOrder, clearNewOrder, orderStatusUpdate, clearOrderStatusUpdate, claimedOrderId, clearClaimedOrderId, autoKilledOrder, clearAutoKilledOrder, adminNotification, clearAdminNotification, isConnected: isSocketConnected, emitLocation } = useDeliveryNotificationContext();
   const companyName = useCompanyName();
   const { items: broadcastItems, unreadCount: notificationUnreadCount, markAsRead: markBroadcastAsRead, dismissAll: dismissAllBroadcast } = useNotificationInbox("delivery", { limit: 20 });
 
@@ -213,6 +229,19 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
     () => getPrimaryIncomingOrder(incomingOrders, selectedIncomingId),
     [incomingOrders, selectedIncomingId],
   );
+
+  // The food offer waiting for an answer; at the order limit none is shown.
+  const visibleOffer = orderCapacity.canAcceptMore !== false ? incomingOrder : null;
+  const visibleOfferKey = visibleOffer ? getOrderAcceptId(visibleOffer) : '';
+  const visibleOfferRound = visibleOffer?.offerRound; // the server offers an open order again every minute
+
+  // Without a food order the map and the header follow the first grocery job.
+  const groceryActive = useGroceryJobs((s) => s.active);
+  const groceryOpen = useGroceryJobs((s) => Boolean(s.openKey)); // its own screen, with its own map, is up
+  const groceryRoute = useGroceryJobs((s) => s.route);
+  const setGroceryRoute = useGroceryJobs((s) => s.setRoute);
+  const groceryJob = activeOrder ? null : groceryActive[0];
+  const groceryTrip = useMemo(() => (groceryJob && !groceryOpen ? tripOf(groceryJob) : null), [groceryJob, groceryOpen]);
 
   const selectIncomingOrder = useCallback((order) => {
     const normalized = normalizeIncomingOrder(order);
@@ -293,28 +322,46 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
   const [simIndex, setSimIndex] = useState(0);
   const [simProgress, setSimProgress] = useState(0); // 0 to 1 between points
   const [activePolyline, setActivePolyline] = useState(null);
+  const [activeRoad, setActiveRoad] = useState(null); // the same route: {key, path, metres, seconds} from the map
+  // Distance and minutes to the next stop: by that route, until it is there in a straight line.
+  const foodProgress = (activeRoad?.key === `${tripStatus}:${activeOrder?._id || ''}` && roadLeft(activeRoad, riderLocation))
+    || { metres: distanceToTarget, eta };
   const lastEmittedPolylineRef = useRef('');
   const mapRef = useRef(null);
+  // What covers the map: the header (the map begins 120 px above it), the grocery bar below that, and the
+  // trip card, or else the round buttons and the minimised bar. The pickup card reaches over the bottom
+  // menu, the hand-over card floats 27 px above it.
+  const [headerHeight, headerRef] = useHeight();
+  const [bannerHeight, bannerRef] = useHeight();
+  const [cardHeight, cardRef] = useHeight();
+  const [menuHeight, menuRef] = useHeight();
+  const isPickup = ['PICKING_UP', 'REACHED_PICKUP'].includes(tripStatus);
+  const mapEdges = {
+    top: 120 + (bannerHeight ? 156 + bannerHeight : headerHeight),
+    bottom: cardHeight ? cardHeight + (isPickup ? -menuHeight : 27) : 90,
+    left: 0,
+    right: cardHeight ? 0 : 72,
+  };
   const simInitializedRef = useRef(false);
 
-  const resolveActiveOrderMeta = useCallback(() => {
-    if (!activeOrder) return null;
+  const resolveActiveOrderMeta = useCallback((order = activeOrder) => {
+    if (!order) return null;
     return {
-      orderId: getOrderMongoId(activeOrder) || getOrderAcceptId(activeOrder),
+      orderId: getOrderMongoId(order) || getOrderAcceptId(order),
       userId:
-        activeOrder.userId?._id?.toString?.() ||
-        activeOrder.userId?.toString?.() ||
-        activeOrder.user?._id?.toString?.() ||
-        activeOrder.user?.id ||
-        activeOrder.userId,
+        order.userId?._id?.toString?.() ||
+        order.userId?.toString?.() ||
+        order.user?._id?.toString?.() ||
+        order.user?.id ||
+        order.userId,
       restaurantId:
-        activeOrder.restaurantId?._id?.toString?.() ||
-        activeOrder.restaurantId?.toString?.() ||
-        activeOrder.restaurantId,
+        order.restaurantId?._id?.toString?.() ||
+        order.restaurantId?.toString?.() ||
+        order.restaurantId,
     };
   }, [activeOrder]);
 
-  const pushRoutePolylineToCustomer = useCallback((polyline) => {
+  const pushRoutePolylineToCustomer = useCallback((polyline, road) => {
     const encoded = typeof polyline === 'string' ? polyline : polyline?.points || '';
     if (!encoded) return;
 
@@ -334,7 +381,7 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
       heading: coords.heading || 0,
       polyline: encoded,
       status: tripStatus,
-      eta,
+      eta: roadLeft(road, coords)?.eta ?? eta,
     });
   }, [resolveActiveOrderMeta, riderLocation, emitLocation, tripStatus, eta]);
 
@@ -600,7 +647,7 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
       incomingOrderId: getOrderMongoId(incomingOrder) || getOrderAcceptId(incomingOrder),
     });
     setIsModalMinimized(false);
-  }, [tripStatus, showVerification, incomingOrder]);
+  }, [tripStatus, showVerification, visibleOfferKey, visibleOfferRound]);
 
   // 1. Initial Sync (Force sync with server to avoid 'stuck' persistent state)
   useEffect(() => {
@@ -644,11 +691,13 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
   // 2. Online/Offline Status Sync (Low Frequency)
   useEffect(() => {
     deliveryAPI.updateOnlineStatus(isOnline).catch(() => {});
+  }, [isOnline]);
 
+  useEffect(() => {
     const partnerId = getDeliveryPartnerId();
     if (!partnerId) return;
 
-    const coords = lastCoordRef.current || riderLocation;
+    const coords = lastCoordRef.current || useDeliveryStore.getState().riderLocation;
     void writeDeliveryLocation({
       deliveryId: partnerId,
       lat: coords?.lat,
@@ -658,7 +707,47 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
       status: isOnline ? "online" : "offline",
       activeOrderId: activeOrder?._id || activeOrder?.orderId || null,
     }).catch(() => {});
-  }, [isOnline, riderLocation, activeOrder?._id, activeOrder?.orderId]);
+  }, [isOnline, activeOrder?._id, activeOrder?.orderId]);
+
+  // The GPS listener below stays the same while orders come and go: it reads the current trip here.
+  const tripRef = useRef(null);
+  useEffect(() => {
+    tripRef.current = { activeOrderId: tripStatus === 'COMPLETED' ? null : resolveActiveOrderMeta()?.orderId, tripStatus, distanceToTarget, reachPickup, reachDrop };
+  });
+
+  // The rider's position goes to the customers of all their food orders.
+  const lastPositionRef = useRef(null);
+  const sendPositionRef = useRef(null);
+  useEffect(() => {
+    sendPositionRef.current = () => {
+      const position = lastPositionRef.current;
+      const payload = { 
+        ...position,
+        ...(tripStatus === 'COMPLETED' ? {} : resolveActiveOrderMeta()),
+        polyline:
+          typeof activePolyline === 'string'
+            ? activePolyline
+            : activePolyline?.points || activePolyline || null,
+        eta: activePolyline ? foodProgress.eta : null, // without the road it is a guess
+      };
+
+      if (payload.orderId) emitLocation(payload);
+      // The customers of the rider's other food orders follow the rider too.
+      acceptedOrders
+        .filter((order) => !isSameOrder(order, activeOrder))
+        .forEach((order) => emitLocation({ ...position, ...resolveActiveOrderMeta(order) }));
+    };
+  });
+  // A rider who stands still gets no new GPS fix: a customer who opens the map meanwhile sees them too.
+  useEffect(() => {
+    if (!isOnline) return undefined;
+    const timer = setInterval(() => {
+      if (!lastPositionRef.current || Date.now() - lastLocationSentAt.current < 10000) return;
+      lastLocationSentAt.current = Date.now();
+      sendPositionRef.current();
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [isOnline]);
 
   // 3. Location logic (Smart Frequency Tracking)
   useEffect(() => {
@@ -680,6 +769,7 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
       // CRITICAL: In Simulation Mode, we disable actual GPS to prevent overwriting our test position
       if (isSimMode) return;
       
+      const { activeOrderId, tripStatus, distanceToTarget, reachPickup, reachDrop } = tripRef.current;
       const { latitude: lat, longitude: lng, heading, speed } = pos.coords;
       const now = Date.now();
       
@@ -730,26 +820,19 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
         ? getHaversineDistance(lat, lng, lastCoordRef.current.lat, lastCoordRef.current.lng) 
         : 1000;
 
+      lastPositionRef.current = {
+        lat, 
+        lng, 
+        heading: resolvedHeading,
+        speed: speed || 0,
+        accuracy: pos.coords.accuracy,
+        status: 'on_the_way',
+      };
       if (distMoved >= 50 || (now - lastLocationSentAt.current >= 10000)) {
         lastLocationSentAt.current = now;
         lastCoordRef.current = { lat, lng };
         
-        const payload = { 
-          lat, 
-          lng, 
-          heading: resolvedHeading,
-          speed: speed || 0,
-          accuracy: pos.coords.accuracy,
-          ...(resolveActiveOrderMeta() || {}),
-          status: 'on_the_way',
-          polyline:
-            typeof activePolyline === 'string'
-              ? activePolyline
-              : activePolyline?.points || activePolyline || null,
-          eta,
-        };
-
-        if (payload.orderId) emitLocation(payload);
+        sendPositionRef.current();
 
         const partnerId = getDeliveryPartnerId();
         if (partnerId) {
@@ -762,7 +845,7 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
             accuracy: pos.coords.accuracy,
             isOnline: true,
             status: "online",
-            activeOrderId: payload.orderId || null,
+            activeOrderId: activeOrderId || null,
           }).catch(() => {});
         }
       }
@@ -772,15 +855,11 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
         deliveryAPI.updateLocation(lat, lng, true, { heading: resolvedHeading, speed: speed || 0, accuracy: pos.coords.accuracy }).catch(() => {});
       }
     }, (error) => {
-      const isTimeout = error?.code === 3;
-      const message = isTimeout
-        ? 'Unable to get your current location. Retrying GPS…'
-        : 'Location is off or unavailable. Enable precise location to go online.';
+      const isDenied = error?.code === 1;
+      const message = isDenied
+        ? 'Location is off or unavailable. Enable precise location to go online.'
+        : 'Unable to get your current location. Retrying GPS…';
 
-      // Never retain or inject a city fallback when the real GPS position is unavailable.
-      setRiderLocation(null);
-      lastCoordRef.current = null;
-      lastRealGpsPosRef.current = null;
       setLocationError(message);
 
       if (!locationErrorToastShownRef.current) {
@@ -788,8 +867,13 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
         toast.error('Location unavailable', { description: message });
       }
 
-      // Permission denial / unavailable GPS must make the rider ineligible for new orders.
-      if (!isTimeout) {
+      // A lost signal comes back by itself. Without permission there is no position to work with, and the
+      // rider must not get new orders.
+      if (isDenied) {
+        setRiderLocation(null);
+        lastCoordRef.current = null;
+        lastPositionRef.current = null;
+        lastRealGpsPosRef.current = null;
         setOnline(false);
         deliveryAPI.updateOnlineStatus(false).catch(() => {});
       }
@@ -1039,12 +1123,15 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
     });
   }, [incomingOrder, isModalMinimized, incomingOrders.length, selectedIncomingId]);
 
+  const offerLeftAtRef = useRef(0); // when an offer was last answered or taken
   const removeClaimedOrderFromQueue = useCallback(
-    (claimedRef, { notify = true } = {}) => {
+    (claimedRef, { notify = true, offerRound } = {}) => {
+      offerLeftAtRef.current = Date.now();
       const claimedTarget = {
         orderMongoId: claimedRef?.orderMongoId || claimedRef?.orderId || claimedRef?._id,
         orderId: claimedRef?.orderId,
         _id: claimedRef?._id,
+        offerRound,
       };
 
       const wasVisible =
@@ -1062,7 +1149,10 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
         return next;
       });
 
-      if (notify && wasVisible) {
+      if (notify && (wasVisible || wasQueued) && claimedRef?.claimedBy === 'shared') {
+        // The server gives a busy rider's other offers to riders without an order.
+        toast.info('You have an order now, so the others go to free riders first.', { id: 'shared', duration: 4000 });
+      } else if (notify && wasVisible) {
         if (claimedRef?.claimedBy === 'cancelled') {
           toast.error('Order was cancelled.', { duration: 4000 });
         } else {
@@ -1134,18 +1224,12 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
           setOrderCapacity(activePayload.capacity || {});
         }
 
+        const askedAt = Date.now();
         const availableResponse = await deliveryAPI.getOrders({ limit: 20, page: 1 });
-        const availablePayload =
-          availableResponse?.data?.data ||
-          availableResponse?.data ||
-          {};
-        const availableOrders = Array.isArray(availablePayload?.docs)
-          ? availablePayload.docs
-          : Array.isArray(availablePayload?.items)
-            ? availablePayload.items
-            : Array.isArray(availablePayload)
-              ? availablePayload
-              : [];
+        const availablePayload = availableResponse?.data?.data || {};
+        // A list asked for before an offer was answered may still hold that offer.
+        const availableOrders =
+          Array.isArray(availablePayload.data) && askedAt > offerLeftAtRef.current ? availablePayload.data : [];
 
         const nextCashLimitNotice =
           availablePayload?.cashLimit?.blocked ? availablePayload.cashLimit : null;
@@ -1226,19 +1310,9 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
             ? acceptedOrders.map((order) => isSameOrder(order, normalizedPayload) ? normalizedPayload : order)
             : [...acceptedOrders, normalizedPayload]);
         }
-        const backendStatus = String(
-          payload.deliveryStatus || payload.orderStatus || payload.status || '',
-        ).toLowerCase();
-        if (activeOrder && !isSameOrder(activeOrder, normalizedPayload)) {
-          // A background order update must not change the selected order's workflow.
-        } else if (['delivered', 'completed'].includes(backendStatus)) {
-          updateTripStatus('COMPLETED');
-        } else if (['picked_up', 'delivering'].includes(backendStatus)) {
-          updateTripStatus('PICKED_UP');
-        } else if (backendStatus === 'reached_pickup' || payload.deliveryState?.currentPhase === 'at_pickup') {
-          updateTripStatus('REACHED_PICKUP');
-        } else {
-          updateTripStatus('PICKING_UP');
+        // A background order update must not change the selected order's workflow.
+        if (!activeOrder || isSameOrder(activeOrder, normalizedPayload)) {
+          updateTripStatus(getTripStatusForOrder(normalizedPayload));
         }
       }
     }
@@ -1255,8 +1329,19 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
     return orders;
   }, [setAcceptedOrders, setOrderCapacity]);
 
+  // After an order is finished or cancelled the rider goes on with the next one they accepted.
+  useEffect(() => {
+    if (activeOrder && tripStatus === 'IDLE') updateTripStatus(getTripStatusForOrder(activeOrder));
+  }, [activeOrder, tripStatus, updateTripStatus]);
+
+  const acceptingRef = useRef(false);
   const handleAcceptOffer = useCallback(async (order) => {
-    await acceptOrder(order);
+    acceptingRef.current = true;
+    try {
+      await acceptOrder(order);
+    } finally {
+      acceptingRef.current = false;
+    }
     removeClaimedOrderFromQueue(order, { notify: false });
     await refreshAcceptedOrders();
   }, [acceptOrder, refreshAcceptedOrders, removeClaimedOrderFromQueue]);
@@ -1274,10 +1359,48 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
     }
   }, [removeClaimedOrderFromQueue]);
 
+  // The offer on screen rings and counts down 60 s from when this round of it was first shown, then leaves
+  // the screen, also while the popup is minimised (as in the native app). The server ends the round by
+  // itself. No pass is sent: it would hit the next round when the page wakes up with an old countdown, just
+  // as the rider accepts.
+  const [offerTimeLeft, setOfferTimeLeft] = useState(OFFER_WINDOW_MS / 1000);
+  const offerDeadlinesRef = useRef(new Map()); // offerRound -> deadline (ms)
+  const endVisibleOfferRef = useRef(null);
+  useEffect(() => {
+    endVisibleOfferRef.current = (offerRound) => removeClaimedOrderFromQueue(visibleOffer, { notify: false, offerRound });
+  });
+  useEffect(() => {
+    if (!visibleOfferKey || !isOnline) return undefined;
+    const deadline = offerDeadlinesRef.current.get(visibleOfferRound) || Date.now() + OFFER_WINDOW_MS;
+    offerDeadlinesRef.current.set(visibleOfferRound, deadline);
+    const ringKey = `food:${visibleOfferKey}`;
+    startRing(ringKey, deadline - Date.now());
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      setOfferTimeLeft(left);
+      if (left > 0 || acceptingRef.current) return;
+      clearInterval(timer);
+      endVisibleOfferRef.current(visibleOfferRound); // the next round often arrives in this very second: it stays
+      if (Date.now() - deadline < 2000) toast.success('Order passed'); // not after the page slept
+    };
+    const timer = setInterval(tick, 1000);
+    tick();
+    return () => {
+      clearInterval(timer);
+      stopRing(ringKey);
+    };
+  }, [visibleOfferKey, visibleOfferRound, isOnline]);
+  // Forget the deadlines of offers that left the queue.
+  useEffect(() => {
+    const waiting = new Set(incomingOrders.map((order) => order.offerRound));
+    for (const round of offerDeadlinesRef.current.keys()) if (!waiting.has(round)) offerDeadlinesRef.current.delete(round);
+  }, [incomingOrders]);
+
   const handleOpenAcceptedOrder = useCallback((order) => {
     const normalized = normalizeDeliveryActiveOrder(order);
     setActiveOrder(normalized);
     updateTripStatus(getTripStatusForOrder(normalized));
+    setIsModalMinimized(false); // "Open" shows its panel, also when the panel was folded away
     navigate('/food/delivery/feed');
   }, [navigate, setActiveOrder, updateTripStatus]);
 
@@ -1420,11 +1543,25 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
     toast.warning('Simulation Mode Active');
   }, [activeOrder, isSimMode, simPath, setRiderLocation, tripStatus]);
 
+  const tripProgress = groceryJob ? progressOf(groceryJob, riderLocation, groceryRoute) : foodProgress;
+  const offerOutOfSight = Boolean(visibleOffer) && (isModalMinimized || currentTab !== 'feed');
+  const showMinimizedBar = isModalMinimized && !groceryOpen && (activeOrder || visibleOffer || showVerification);
+  // Grocery offers behind this food offer: a bar in the popup, or down here while the popup is out of
+  // sight. The Orders tab lists them itself.
+  const showGroceryBar = offerOutOfSight && !groceryOpen && currentTab !== 'orders';
+  // It rings on every tab, but the popup is on the feed: a bar leads to it.
+  const showFoodBar = showGroceryBar && currentTab !== 'feed' && !showMinimizedBar;
+  const showPanel = () => {
+    setIsModalMinimized(false);
+    if (currentTab !== 'feed') navigate('/food/delivery/feed');
+  };
+
   return (
     <div className="relative h-screen w-full bg-white text-gray-900 overflow-hidden flex flex-col">
       {/* â”€â”€â”€ 1. TOP HEADER (Dynamic Theme Gradient) â”€â”€â”€ */}
       {currentTab !== 'history' && currentTab !== 'profile' && currentTab !== 'pocket' && currentTab !== 'orders' && (
       <div 
+        ref={headerRef}
         className="absolute top-0 inset-x-0 backdrop-blur-2xl shadow-2xl z-[200] safe-top pb-2 border-b border-[#D4AF37]/20"
         style={{ backgroundColor: '#0B0B0B', backgroundImage: 'radial-gradient(70% 120% at 100% 0%, rgba(212,175,55,0.20) 0%, transparent 60%), linear-gradient(180deg, #17130B 0%, #0B0B0B 100%)' }}
       >
@@ -1510,7 +1647,7 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
               exit={{ opacity: 0, y: -10 }}
               className="px-3 md:px-4 mt-1"
             >
-              {activeOrder ? (
+              {activeOrder || groceryJob ? (
                 <div className="grid grid-cols-2 gap-3 w-full">
                   {/* LEFT: DISTANCE (Vibrant Orange Card) */}
                   <div className="bg-primary rounded-2xl p-3.5 shadow-xl shadow-orange-500/20 border border-orange-400/50 flex items-center justify-between overflow-hidden relative">
@@ -1518,7 +1655,7 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
                       <span className="text-[9px] text-white/70 font-black uppercase tracking-[0.15em] mb-1">Distance</span>
                       <div className="flex items-end gap-1">
                         <span className="text-2xl font-black text-white leading-none tracking-tighter">
-                          {distanceToTarget && distanceToTarget !== Infinity ? (distanceToTarget / 1000).toFixed(1) : '--'}
+                          {tripProgress.metres !== Infinity ? (tripProgress.metres / 1000).toFixed(1) : '--'}
                         </span>
                         <span className="text-[11px] text-white/80 font-bold mb-0.5">KM</span>
                       </div>
@@ -1534,7 +1671,7 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
                       <span className="text-[9px] text-white/70 font-black uppercase tracking-[0.15em] mb-1">Arrival</span>
                       <div className="flex items-end gap-1">
                         <span className="text-2xl font-black text-white leading-none tracking-tighter">
-                          {eta ? String(eta) : '--'}
+                          {tripProgress.eta ?? '--'}
                         </span>
                         <span className="text-[11px] text-white/80 font-bold mb-0.5">MIN</span>
                       </div>
@@ -1617,12 +1754,19 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
              {isOnline ? (
                <>
              <LiveMap 
+               trip={groceryTrip}
+               edges={mapEdges}
                onMapLoad={(m) => mapRef.current = m}
                onMapClick={handleMapClick}
                onPathReceived={setSimPath}
-               onPolylineReceived={(poly) => {
+               onPolylineReceived={(poly, road) => {
+                 if (groceryTrip) {
+                   setGroceryRoute(legKey(groceryJob), poly, road);
+                   return;
+                 }
                  setActivePolyline(poly);
-                 pushRoutePolylineToCustomer(poly);
+                 setActiveRoad(road);
+                 pushRoutePolylineToCustomer(poly, road);
                }}
                zoom={zoom}
              />
@@ -1655,14 +1799,6 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
                    <button onClick={() => setZoom(z => Math.min(22, z + 1))} className="p-3 hover:bg-gray-50 border-b border-gray-100 text-gray-900 active:scale-90 transition-all" aria-label="Zoom in"><Plus className="w-5 h-5 stroke-[2.75]" /></button>
                    <button onClick={() => setZoom(z => Math.max(8, z - 1))} className="p-3 hover:bg-gray-50 text-gray-900 active:scale-90 transition-all" aria-label="Zoom out"><Minus className="w-5 h-5 stroke-[2.75]" /></button>
                 </div>
-                <button 
-                  onClick={handleSimulationToggle}
-                  className={`w-14 h-14 rounded-full shadow-2xl flex items-center justify-center border border-gray-100 transition-all ${isSimMode ? 'bg-orange-500 text-white' : 'bg-white text-green-500'}`}
-                >
-                  <div className={`w-8 h-8 rounded-full border-2 flex items-center justify-center ${isSimMode ? 'border-white' : 'border-green-500'}`}>
-                    <Play className={`w-4 h-4 fill-current ml-0.5 ${isSimMode ? 'animate-pulse' : ''}`} />
-                  </div>
-                </button>
                 <button 
                    onClick={() => mapRef.current?.setOptions({ gestureHandling: 'greedy' })} 
                    className="w-14 h-14 bg-white rounded-full shadow-2xl flex items-center justify-center text-blue-600 border border-gray-100 active:scale-90 transition-all"
@@ -1748,11 +1884,13 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
               className="fixed inset-x-0 top-0 bottom-[92px] z-[300] pointer-events-none flex items-end"
             >
               <div className="w-full pointer-events-auto relative">
-                {incomingOrder && orderCapacity.canAcceptMore !== false && (
+                {visibleOffer && (
                   <NewOrderModal 
-                    key={getOrderMongoId(incomingOrder) || getOrderAcceptId(incomingOrder)}
+                    key={visibleOfferKey}
                     order={incomingOrder}
                     queuedOrders={incomingOrders}
+                    timeLeft={offerTimeLeft}
+                    notice={<WaitingBanner slim />}
                     onSelectOrder={selectIncomingOrder}
                     onAccept={async (orderFromModal) => {
                       const acceptTarget = normalizeIncomingOrder(orderFromModal || incomingOrder);
@@ -1796,23 +1934,24 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
                     onMinimize={() => setIsModalMinimized(true)}
                   />
                 )}
-                {(tripStatus === 'PICKING_UP' || tripStatus === 'REACHED_PICKUP') && (
+                {!groceryOpen && (tripStatus === 'PICKING_UP' || tripStatus === 'REACHED_PICKUP') && (
                   <PickupActionModal 
+                    cardRef={cardRef}
                     order={activeOrder} 
                     status={tripStatus} 
                     isWithinRange={isWithinRange} 
-                    distanceToTarget={distanceToTarget}
-                    eta={eta}
+                    distanceToTarget={foodProgress.metres}
+                    eta={foodProgress.eta}
                     onReachedPickup={reachPickup} 
                     onPickedUp={(billImageUrl, otp) => pickUpOrder(billImageUrl, otp)} 
                     onMarkDelivered={handleTriggerMarkDelivered}
                     onMinimize={() => setIsModalMinimized(true)}
                   />
                 )}
-                {(tripStatus === 'PICKED_UP' || tripStatus === 'REACHED_DROP') && !showVerification && (
+                {!groceryOpen && (tripStatus === 'PICKED_UP' || tripStatus === 'REACHED_DROP') && !showVerification && (
                   <div className="absolute inset-x-0 z-[120] px-4" style={{ bottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
                     {tripStatus === 'PICKED_UP' ? (
-                      <div className="bg-white rounded-[3rem] p-8 shadow-[0_-20px_80px_rgba(0,0,0,0.4)] border border-gray-100 flex flex-col items-center">
+                      <div ref={cardRef} className="bg-white rounded-[3rem] p-8 shadow-[0_-20px_80px_rgba(0,0,0,0.4)] border border-gray-100 flex flex-col items-center">
                         {/* Handle / Minimize */}
                         <div className="w-full flex justify-center pb-4 pt-0 -mt-2">
                           <button onClick={() => setIsModalMinimized(true)} className="p-1 hover:bg-gray-100 active:scale-95 transition-all rounded-full flex flex-col items-center">
@@ -1870,14 +2009,14 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
                                <Clock className="w-5 h-5 text-orange-500" />
                                <div className="flex flex-col">
                                   <span className="text-[10px] text-gray-400 font-bold uppercase tracking-widest">Time</span>
-                                  <span className={`text-sm font-bold ${isWithinRange ? 'text-green-600' : 'text-gray-900'}`}>{isWithinRange ? 'Ready' : `${eta || '--'} MINS`}</span>
+                                  <span className={`text-sm font-bold ${isWithinRange ? 'text-green-600' : 'text-gray-900'}`}>{foodProgress.eta ?? '--'} MINS</span>
                                </div>
                              </div>
                              <div className="p-3 sm:p-4 bg-gray-50 rounded-2xl border border-gray-100 flex items-center gap-2.5 sm:gap-3">
                                <MapPin className="w-5 h-5 text-gray-400" />
                                <div className="flex flex-col">
                                   <span className="text-[10px] text-gray-400 font-bold uppercase tracking-widest">Distance</span>
-                                  <span className={`text-sm font-bold ${isWithinRange ? 'text-green-600' : 'text-gray-900'}`}>{isWithinRange ? '0 KM' : `${(distanceToTarget / 1000).toFixed(1)} KM`}</span>
+                                  <span className={`text-sm font-bold ${isWithinRange ? 'text-green-600' : 'text-gray-900'}`}>{foodProgress.metres === Infinity ? '--' : (foodProgress.metres / 1000).toFixed(1)} KM</span>
                                </div>
                              </div>
                            </div>
@@ -1949,7 +2088,7 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
         />
       )}
       {tripStatus === 'COMPLETED' && activeOrder && (
-        <OrderSummaryModal order={activeOrder} onDone={resetTrip} />
+        <OrderSummaryModal order={activeOrder} onDone={() => { resetTrip(); refreshAcceptedOrders().catch(() => {}); }} />
       )}
 
       {/* â”€â”€â”€ MODALS RESTORED FROM OLD UI â”€â”€â”€ */}
@@ -2058,14 +2197,16 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
       </BottomPopup>
 
       {/* Floating Minimize/Restore Toggle - Above navbar */}
-      {isModalMinimized && (activeOrder || incomingOrder || showVerification) && (
+      {(showMinimizedBar || showGroceryBar) && (
         <motion.div 
            initial={{ y: 100, opacity: 0 }}
            animate={{ y: 0, opacity: 1 }}
-           className="fixed bottom-[100px] inset-x-0 z-[300] px-6"
+           className="fixed bottom-[100px] inset-x-0 z-[300] px-6 space-y-2"
         >
-           <button 
-             onClick={() => setIsModalMinimized(false)}
+           {showGroceryBar && <WaitingBanner />}
+           {showFoodBar && <FoodOfferBanner onClick={showPanel} className="shadow-xl" />}
+           {showMinimizedBar && <button 
+             onClick={showPanel}
              className="w-full bg-gray-900/90 text-white rounded-2xl py-4 flex items-center justify-between px-6 shadow-2xl backdrop-blur-md border border-white/10"
            >
               <div className="flex flex-col items-start gap-0.5">
@@ -2083,13 +2224,19 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
               <div className="bg-orange-500 p-2 rounded-xl text-white">
                  <Plus className="w-5 h-5" />
               </div>
-           </button>
+           </button>}
         </motion.div>
       )}
 
       {/* â”€â”€â”€ 3. BOTTOM NAV (Fixed - Compact Pro) â”€â”€â”€ */}
-      <GroceryJobs onFeed={currentTab === 'feed'} />
-      <div className="bg-white border-t border-gray-100 px-8 py-3 pb-6 flex justify-between items-center z-[200] shadow-[0_-5px_20px_rgba(0,0,0,0.05)]">
+      <GroceryJobs
+        bannerRef={bannerRef}
+        onFeed={currentTab === 'feed'}
+        foodOffer={Boolean(visibleOffer)}
+        foodOutOfSight={offerOutOfSight}
+        onShowFood={showPanel}
+      />
+      <div ref={menuRef} className="bg-white border-t border-gray-100 px-8 py-3 pb-6 flex justify-between items-center z-[200] shadow-[0_-5px_20px_rgba(0,0,0,0.05)]">
          <button onClick={() => navigate('/food/delivery/feed')} className={`flex flex-col items-center gap-1 transition-all ${currentTab === 'feed' ? 'text-gray-950 scale-110' : 'text-gray-400 opacity-70'}`}>
             <LayoutGrid className="w-6 h-6" /><span className="text-[11px] font-medium font-sans">Feed</span>
          </button>

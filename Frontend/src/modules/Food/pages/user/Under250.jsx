@@ -4,7 +4,6 @@ import { Star, Clock, MapPin, ArrowDownUp, Timer, ArrowRight, ChevronDown, Bookm
 import { motion, AnimatePresence } from "framer-motion"
 import { toast } from "sonner"
 import AnimatedPage from "@food/components/user/AnimatedPage"
-import MenuScanAnimation from "@food/components/user/MenuScanAnimation"
 import { Card, CardContent } from "@food/components/ui/card"
 import { Button } from "@food/components/ui/button"
 import { useLocationSelector } from "@food/components/user/UserLayout"
@@ -14,6 +13,7 @@ import PageNavbar from "@food/components/user/PageNavbar"
 import offerImage from "@food/assets/offerimage.png"
 import AddToCartAnimation from "@food/components/user/AddToCartAnimation"
 import OptimizedImage from "@food/components/OptimizedImage"
+import SlideStrip from "@food/components/user/SlideStrip"
 import api, { restaurantAPI, getPublicLandingSettings, getPublicCategories } from "@food/api"
 import { isModuleAuthenticated } from "@food/utils/auth"
 import { flattenMenuItems, getMenuFromResponse } from "@food/utils/menuItems"
@@ -168,7 +168,6 @@ const HorizontalMenuScroller = ({ restaurant, quantities, isClosed, handleItemCl
                   className="w-full h-full"
                   objectFit="cover"
                   sizes="(max-width: 640px) 200px, (max-width: 768px) 220px, 100vw"
-                  placeholder="blur"
                   priority={itemIndex < 4}
                 />
               </motion.div>
@@ -316,13 +315,11 @@ export default function Under250() {
   // Initialize state from cache if zoneId matches
   const isCacheValid = pageCache.zoneId === zoneId;
   // Always show scan animation on page load, even if cached, because user likes the animation
-  const [showScanAnimation, setShowScanAnimation] = useState(true)
   const navigate = useNavigate()
   const { addToCart, updateQuantity, removeFromCart, getCartItem, cart } = useCart()
   const [showSearch, setShowSearch] = useState(false)
   const [searchQuery, setSearchQuery] = useState("")
   const [activeCategory, setActiveCategory] = useState(initialFiltersRef.current.activeCategory)
-  const [isSwitchingCategory, setIsSwitchingCategory] = useState(false)
   const [showSortPopup, setShowSortPopup] = useState(false)
   const [selectedSort, setSelectedSort] = useState(initialFiltersRef.current.selectedSort)
   const [draftSelectedSort, setDraftSelectedSort] = useState(initialFiltersRef.current.selectedSort)
@@ -343,7 +340,6 @@ export default function Under250() {
   const [loadingCategories, setLoadingCategories] = useState(() => !(isCacheValid && pageCache.categories))
   const [bannerImages, setBannerImages] = useState(() => isCacheValid ? (pageCache.bannerImages || []) : [])
   const [loadingBanner, setLoadingBanner] = useState(() => !(isCacheValid && pageCache.bannerImages))
-  const [currentBannerIndex, setCurrentBannerIndex] = useState(0)
   const [under250Restaurants, setUnder250Restaurants] = useState(() => isCacheValid ? (pageCache.under250Restaurants || []) : [])
   const [loadingRestaurants, setLoadingRestaurants] = useState(() => !(isCacheValid && pageCache.allRawRestaurants))
   const [under250PriceLimit, setUnder250PriceLimit] = useState(250)
@@ -355,12 +351,6 @@ export default function Under250() {
   const fetchedIdsRef = useRef(isCacheValid && pageCache.fetchedIds ? new Set(pageCache.fetchedIds) : new Set())
   const bannerShellRef = useRef(null)
   const stickyHeaderRef = useRef(null)
-  const autoSlideIntervalRef = useRef(null)
-  const touchStartXRef = useRef(0)
-  const touchStartYRef = useRef(0)
-  const touchEndXRef = useRef(0)
-  const touchEndYRef = useRef(0)
-  const isBannerSwipingRef = useRef(false)
 
   const [isHeaderVisible, setIsHeaderVisible] = useState(true)
   const lastScrollYRef = useRef(0)
@@ -425,15 +415,6 @@ export default function Under250() {
     }
     return 999
   }
-
-  const handleCategorySwitch = useCallback((categoryId) => {
-    setIsSwitchingCategory(true)
-    setActiveCategory(categoryId)
-    // Brief skeleton so the list swap doesn't flash
-    setTimeout(() => {
-      setIsSwitchingCategory(false)
-    }, 150)
-  }, [])
 
   // Helper function to parse distance (e.g., "0.4 km" -> 0.4)
   const parseDistance = (distance) => {
@@ -590,95 +571,14 @@ export default function Under250() {
     return () => { cancelled = true }
   }, [zoneId])
 
-  useEffect(() => {
-    setCurrentBannerIndex((prev) => {
-      if (bannerImages.length === 0) return 0
-      return Math.min(prev, bannerImages.length - 1)
-    })
-  }, [bannerImages.length])
-
-  useEffect(() => {
-    if (typeof window === "undefined") return
-
-    bannerImages.forEach((src) => {
-      if (!src) return
-      const img = new window.Image()
-      img.src = src
-    })
-  }, [bannerImages])
-
-  const startBannerAutoSlide = useCallback(() => {
-    if (autoSlideIntervalRef.current) {
-      clearInterval(autoSlideIntervalRef.current)
-    }
-
-    if (bannerImages.length <= 1) return
-
-    autoSlideIntervalRef.current = setInterval(() => {
-      if (!isBannerSwipingRef.current) {
-        setCurrentBannerIndex((prev) => (prev + 1) % bannerImages.length)
-      }
-    }, 3500)
-  }, [bannerImages.length])
-
-  const resetBannerAutoSlide = useCallback(() => {
-    startBannerAutoSlide()
-  }, [startBannerAutoSlide])
-
-  useEffect(() => {
-    startBannerAutoSlide()
-
-    return () => {
-      if (autoSlideIntervalRef.current) {
-        clearInterval(autoSlideIntervalRef.current)
-      }
-    }
-  }, [startBannerAutoSlide])
-
-  const handleBannerTouchStart = useCallback((event) => {
-    if (bannerImages.length <= 1) return
-    touchStartXRef.current = event.touches[0].clientX
-    touchStartYRef.current = event.touches[0].clientY
-    touchEndXRef.current = event.touches[0].clientX
-    touchEndYRef.current = event.touches[0].clientY
-    isBannerSwipingRef.current = true
-  }, [bannerImages.length])
-
-  const handleBannerTouchMove = useCallback((event) => {
-    if (!isBannerSwipingRef.current) return
-    touchEndXRef.current = event.touches[0].clientX
-    touchEndYRef.current = event.touches[0].clientY
-  }, [])
-
-  const handleBannerTouchEnd = useCallback(() => {
-    if (!isBannerSwipingRef.current || bannerImages.length <= 1) {
-      isBannerSwipingRef.current = false
-      return
-    }
-
-    const deltaX = touchEndXRef.current - touchStartXRef.current
-    const deltaY = Math.abs(touchEndYRef.current - touchStartYRef.current)
-    const minSwipeDistance = 40
-
-    if (Math.abs(deltaX) > minSwipeDistance && Math.abs(deltaX) > deltaY) {
-      setCurrentBannerIndex((prev) => {
-        if (deltaX > 0) {
-          return (prev - 1 + bannerImages.length) % bannerImages.length
-        }
-        return (prev + 1) % bannerImages.length
-      })
-      resetBannerAutoSlide()
-    }
-
-    isBannerSwipingRef.current = false
-  }, [bannerImages.length, resetBannerAutoSlide])
-
   // 1. Fetch initial raw restaurant list
   useEffect(() => {
     let cancelled = false;
+    // The list of an earlier visit stays until the new one is there.
+    const keepsList = pageCache.zoneId === zoneId && Boolean(pageCache.allRawRestaurants)
     const fetchRestaurantsList = async () => {
       try {
-        setLoadingRestaurants(true)
+        if (!keepsList) setLoadingRestaurants(true)
         const params = zoneId ? { zoneId } : {}
         if (location?.latitude && location?.longitude) {
           params.lat = location.latitude
@@ -691,14 +591,16 @@ export default function Under250() {
         
         if (!cancelled) {
           setAllRawRestaurants(restaurantsRaw)
-          setVisibleRestaurantCount(5) // Load first 5 immediately
-          setUnder250Restaurants([]) // Reset
+          setVisibleRestaurantCount((count) => (keepsList ? Math.max(5, count) : 5)) // Load first 5 immediately
+          if (!keepsList) setUnder250Restaurants([])
           fetchedIdsRef.current.clear()
           setHasMore(restaurantsRaw.length > 0)
           
           pageCache.allRawRestaurants = restaurantsRaw;
-          pageCache.visibleRestaurantCount = 5;
-          pageCache.under250Restaurants = [];
+          if (!keepsList) {
+            pageCache.visibleRestaurantCount = 5;
+            pageCache.under250Restaurants = [];
+          }
           pageCache.fetchedIds = new Set();
           pageCache.hasMore = restaurantsRaw.length > 0;
           pageCache.zoneId = zoneId;
@@ -843,6 +745,7 @@ export default function Under250() {
 
         if (!cancelled) {
           const validNewRestaurants = newRestaurantsWithUnder250Dishes.filter(Boolean)
+          const startsAnew = fetchedIdsRef.current.size === 0
           
           // Mark IDs as fetched ONLY after successful completion (not before async call)
           // This prevents React StrictMode double-mount from skipping restaurants
@@ -851,7 +754,7 @@ export default function Under250() {
           })
           
           setUnder250Restaurants(prev => {
-             const updated = [...prev, ...validNewRestaurants];
+             const updated = startsAnew ? validNewRestaurants : [...prev, ...validNewRestaurants];
              pageCache.under250Restaurants = updated;
              return updated;
           })
@@ -875,7 +778,7 @@ export default function Under250() {
 
   // 3. Intersection Observer for Infinite Scroll
   useEffect(() => {
-    if (!hasMore || loadingMore || loadingRestaurants || isSwitchingCategory) return;
+    if (!hasMore || loadingMore || loadingRestaurants) return;
 
     const currentObserverTarget = observerTarget.current;
     
@@ -898,7 +801,7 @@ export default function Under250() {
       }
       observer.disconnect()
     }
-  }, [hasMore, loadingMore, loadingRestaurants, isSwitchingCategory])
+  }, [hasMore, loadingMore, loadingRestaurants])
 
   // Fetch categories from backend (no static fallback list)
   useEffect(() => {
@@ -1272,18 +1175,11 @@ export default function Under250() {
 
   // Check if should show grayscale (only when user is out of service)
   const shouldShowGrayscale = isOutOfService
+  // Also while the menus of the first restaurants are on their way: only then is it known that nothing fits.
+  const showSkeleton = loadingRestaurants || (hasMore && allRawRestaurants.length > 0 && under250Restaurants.length === 0)
 
   return (
     <div className={`relative min-h-screen bg-white dark:bg-[#0a0a0a] ${shouldShowGrayscale ? 'grayscale opacity-75' : ''}`}>
-      {/* ── Menu Scan Intro Animation ── */}
-      {showScanAnimation && (
-        <MenuScanAnimation
-          duration={2200}
-          ready={!loadingRestaurants}
-          onComplete={() => setShowScanAnimation(false)}
-        />
-      )}
-      
       {/* Header removed */}
 
       {/* Banner Section */}
@@ -1354,47 +1250,33 @@ export default function Under250() {
 
         {/* Banner Image */}
         {bannerImages.length > 0 && (
-          <div
-            className="w-full h-full relative z-0 overflow-hidden rounded-b-[2rem] md:rounded-b-none"
-            onTouchStart={handleBannerTouchStart}
-            onTouchMove={handleBannerTouchMove}
-            onTouchEnd={handleBannerTouchEnd}
-          >
+          <div className="w-full h-full relative z-0 overflow-hidden rounded-b-[2rem] md:rounded-b-none">
             {/* Shining Glint Effect */}
             <div className="absolute inset-0 z-10 pointer-events-none overflow-hidden">
-              <motion.div 
-                animate={{ 
-                  x: ['-200%', '200%'],
-                }}
-                transition={{ 
-                  duration: 3, 
-                  repeat: Infinity, 
-                  repeatDelay: 4,
-                  ease: "easeInOut"
-                }}
-                className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent skew-x-[-20deg] w-[150%] h-full"
+              <div
+                style={{ "--glint": "7s" }}
+                className="animate-glint absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent w-[150%] h-full"
               />
             </div>
 
-            <div
-              className="flex h-full w-full transition-transform duration-500 ease-out"
-              style={{ transform: `translateX(-${currentBannerIndex * 100}%)` }}
-            >
-              {bannerImages.map((bannerImage, index) => (
-                <div key={`${bannerImage}-${index}`} className="relative h-full w-full shrink-0">
-                  <OptimizedImage
-                    src={bannerImage}
-                    alt={`Under 250 Banner ${index + 1}`}
-                    className="w-full h-full"
-                    objectFit="cover"
-                    priority={index === 0}
-                    sizes="100vw"
-                  />
+            <SlideStrip count={bannerImages.length} every={3500}>
+              {(index, near) => (
+                <div className="relative h-full w-full">
+                  {near && (
+                    <OptimizedImage
+                      src={bannerImages[index]}
+                      alt={`Under 250 Banner ${index + 1}`}
+                      className="w-full h-full"
+                      objectFit="cover"
+                      priority
+                      sizes="100vw"
+                    />
+                  )}
                   {/* Subtle Gradient Overlay for depth */}
                   <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/20 to-transparent pointer-events-none" />
                 </div>
-              ))}
-            </div>
+              )}
+            </SlideStrip>
             {/* Indicators removed as requested */}
           </div>
         )}
@@ -1404,7 +1286,7 @@ export default function Under250() {
       </div>
 
       {/* Sticky Categories Bar - Full Width across desktop */}
-      <div className={`sticky z-30 w-full transition-all duration-300 bg-white/95 dark:bg-[#0a0a0a]/95 backdrop-blur-xl shadow-sm border-b border-gray-100 dark:border-gray-800 top-0 md:top-20 [@media(max-height:500px)]:md:top-0`}>
+      <div className={`sticky z-30 w-full transition-all duration-300 bg-white dark:bg-[#0a0a0a] shadow-sm border-b border-gray-100 dark:border-gray-800 top-0 md:top-20 [@media(max-height:500px)]:md:top-0`}>
         <div className="max-w-7xl w-full mx-auto pt-2 sm:pt-3 md:pt-4 px-3 sm:px-4 md:px-6 lg:px-8 xl:px-12">
           <section className="space-y-1 sm:space-y-1.5">
           <div
@@ -1416,7 +1298,7 @@ export default function Under250() {
             }}
           >
             {/* All Button */}
-            <div className="flex-shrink-0 cursor-pointer" onClick={() => handleCategorySwitch(null)}>
+            <div className="flex-shrink-0 cursor-pointer" onClick={() => setActiveCategory(null)}>
               <motion.div
                 className="flex flex-col items-center gap-1.5 w-[68px] sm:w-[76px] md:w-[84px] group"
                 whileHover={{ scale: 1.05 }}
@@ -1447,7 +1329,7 @@ export default function Under250() {
               categories.map((category, index) => {
                 const isActive = activeCategory === category.id
                 return (
-                  <div key={category.id} className="flex-shrink-0 cursor-pointer" onClick={() => handleCategorySwitch(isActive ? null : category.id)}>
+                  <div key={category.id} className="flex-shrink-0 cursor-pointer" onClick={() => setActiveCategory(isActive ? null : category.id)}>
                     <motion.div
                       className="flex flex-col items-center gap-1.5 w-[68px] sm:w-[76px] md:w-[84px] group"
                       whileHover={{ scale: 1.05 }}
@@ -1465,7 +1347,6 @@ export default function Under250() {
                           alt={category.name}
                           className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
                           sizes="(max-width: 640px) 62px, (max-width: 768px) 70px, 76px"
-                          placeholder="blur"
                         />
                       </div>
                       <span className={`text-[11px] sm:text-xs font-semibold text-center leading-tight truncate w-full px-0.5 ${isActive ? 'text-primary font-bold' : 'text-gray-700 dark:text-gray-300'}`}>
@@ -1516,7 +1397,7 @@ export default function Under250() {
 
         {/* Restaurant Menu Sections */}
         <div className="px-3 sm:px-4 md:px-6 lg:px-8 xl:px-12 pt-4">
-        {loadingRestaurants || isSwitchingCategory ? (
+        {showSkeleton ? (
           <div className="space-y-8 sm:space-y-10 md:space-y-12">
             {Array.from({ length: 3 }).map((_, rIndex) => (
               <section key={`skel-rest-${rIndex}`} className="pt-4 sm:pt-6 md:pt-8 lg:pt-10">
@@ -1621,7 +1502,7 @@ export default function Under250() {
       </div>
 
       {/* Infinite Scroll Elements */}
-      {loadingMore && (
+      {loadingMore && !showSkeleton && (
         <div className="py-8 flex justify-center items-center w-full">
           <div className="w-8 h-8 rounded-full border-[3px] border-gray-200 border-t-primary animate-spin" />
         </div>
@@ -1759,7 +1640,6 @@ export default function Under250() {
                   objectFit="cover"
                   sizes="100vw"
                   priority={true}
-                  placeholder="blur"
                 />
                 {/* Bookmark and Share Icons Overlay */}
                 <div className="absolute bottom-4 right-4 flex items-center gap-3">
@@ -2019,7 +1899,7 @@ export default function Under250() {
       </AnimatePresence>
 
       {/* Add to Cart Animation */}
-      {!showScanAnimation && <ScrollAwareAddToCartAnimation />}
+      <ScrollAwareAddToCartAnimation />
     </div>
   )
 }

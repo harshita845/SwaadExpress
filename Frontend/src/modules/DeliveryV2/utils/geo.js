@@ -34,6 +34,38 @@ export const calculateETA = (distanceInMeters, averageSpeedMetersPerSec) => {
     const seconds = distanceInMeters / speed;
     return Math.max(1, Math.round(seconds / 60));
 };
+
+/**
+ * What is left of a route for a rider on it: its own distance and time, in the share of the road still ahead.
+ * @param {{path: {lat: number, lng: number}[], metres: number, seconds: number}|null} road
+ * @param {{lat: number, lng: number}|null} rider
+ * @returns {{metres: number, eta: number}|null} eta in minutes; null without a route or a position
+ */
+export const roadLeft = (road, rider) => {
+    const lat = Number(rider?.lat);
+    const lng = Number(rider?.lng);
+    if (!road?.metres || !(road.path?.length > 1) || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+    const shrink = Math.cos((lat * Math.PI) / 180);
+    let total = 0;
+    let behind = 0;
+    let nearest = Infinity;
+    for (let i = 1; i < road.path.length; i++) {
+        const [a, b] = [road.path[i - 1], road.path[i]];
+        const [dx, dy] = [(b.lng - a.lng) * shrink, b.lat - a.lat];
+        const [px, py] = [(lng - a.lng) * shrink, lat - a.lat];
+        const length = Math.hypot(dx, dy);
+        const along = length ? Math.min(1, Math.max(0, (px * dx + py * dy) / length ** 2)) : 0;
+        const off = Math.hypot(px - along * dx, py - along * dy);
+        if (off < nearest) {
+            nearest = off;
+            behind = total + along * length;
+        }
+        total += length;
+    }
+    const share = total ? 1 - behind / total : 0;
+    const metres = road.metres * share;
+    return { metres, eta: metres < 1 ? 0 : Math.max(1, Math.round((road.seconds * share) / 60)) };
+};
 /**
  * Calculates the bearing (heading) between two points in degrees.
  * @param {number} lat1 

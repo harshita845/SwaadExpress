@@ -2,7 +2,6 @@ import { Suspense, lazy } from "react"
 import { Routes, Route, Navigate } from "react-router-dom"
 import ProtectedRoute from "@food/components/ProtectedRoute"
 import Loader from "@food/components/Loader"
-import GlobalPickupOtpModal from "./GlobalPickupOtpModal"
 import RestaurantBlockGuard from "./RestaurantBlockGuard"
 import RestaurantLayout from "./RestaurantLayout"
 import "./restaurantTheme.css"
@@ -123,7 +122,6 @@ export default function RestaurantRouter() {
           </Route>
         </Routes>
       </Suspense>
-      <GlobalPickupOtpModal />
     </div>
   )
 }

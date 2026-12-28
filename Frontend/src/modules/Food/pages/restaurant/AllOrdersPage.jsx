@@ -16,6 +16,8 @@ import {
 import { DateRangeCalendar } from "@food/components/ui/date-range-calendar"
 import { restaurantAPI } from "@food/api"
 import { useRestaurantNotifications } from "@food/hooks/useRestaurantNotifications"
+import useOrderChanges from "@food/hooks/useOrderChanges"
+import { orderRefusalText, orderStateLabel } from "@food/utils/restaurantOrderState"
 import OrderDetails from "./OrderDetails"
 const debugLog = (...args) => {}
 const debugWarn = (...args) => {}
@@ -23,11 +25,14 @@ const debugError = (...args) => {}
 
 const formatMoney = (value) => `₹${Number(value || 0).toFixed(2)}`
 
+// Weeks run from Monday to Sunday; getDay() is 0 on a Sunday, which is the last day of its week.
+const daysSinceMonday = (date) => (date.getDay() + 6) % 7
+
 // Initialize with current week if needed
 const getCurrentWeek = () => {
   const today = new Date()
   const startOfWeek = new Date(today)
-  startOfWeek.setDate(today.getDate() - today.getDay() + 1) // Monday
+  startOfWeek.setDate(today.getDate() - daysSinceMonday(today)) // Monday
   const endOfWeek = new Date(startOfWeek)
   endOfWeek.setDate(startOfWeek.getDate() + 6) // Sunday
   return { start: startOfWeek, end: endOfWeek }
@@ -36,7 +41,7 @@ const getCurrentWeek = () => {
 const getLastWeek = () => {
   const today = new Date()
   const startOfLastWeek = new Date(today)
-  startOfLastWeek.setDate(today.getDate() - today.getDay() - 6) // Monday of last week
+  startOfLastWeek.setDate(today.getDate() - daysSinceMonday(today) - 7) // Monday of last week
   const endOfLastWeek = new Date(startOfLastWeek)
   endOfLastWeek.setDate(startOfLastWeek.getDate() + 6) // Sunday of last week
   return { start: startOfLastWeek, end: endOfLastWeek }
@@ -119,7 +124,6 @@ export default function AllOrdersPage() {
   const [showFilterPopup, setShowFilterPopup] = useState(false)
   const [activeFilterCategory, setActiveFilterCategory] = useState("Order status")
   const [filterSearch, setFilterSearch] = useState("")
-  const [isApplyingFilters, setIsApplyingFilters] = useState(false)
   const [filters, setFilters] = useState({
     orderStatus: [],
     ratings: [],
@@ -182,26 +186,8 @@ export default function AllOrdersPage() {
       price: item.price || 0
     }))
     
-    // Determine status (backend: orderStatus)
-    let status = (order.orderStatus || order.status || "created").toUpperCase()
-    if (status === 'CANCELLED') status = 'CANCELLED'
-    else if (status === 'REJECTED') status = 'REJECTED'
-    else if (status === 'DELIVERED') status = 'DELIVERED'
-    else if (status === 'PREPARING') status = 'PREPARING'
-    else if (status === 'READY') status = 'READY'
-    else if (status === 'OUT_FOR_DELIVERY' || status === 'OUT FOR DELIVERY') status = 'OUT FOR DELIVERY'
-    
-    // Get rejection/cancellation reason
-    let reason = null
-    if (status === 'REJECTED' && order.rejectionReason) {
-      reason = `Rejected by Restaurant: ${order.rejectionReason}`
-    } else if (status === 'CANCELLED' && order.cancellationReason) {
-      reason = `Cancelled by ${order.cancelledBy === 'customer' ? 'customer' : 'restaurant'}: ${order.cancellationReason}`
-    } else if (status === 'REJECTED') {
-      reason = 'Rejected by Restaurant'
-    } else if (status === 'CANCELLED') {
-      reason = 'Cancelled by customer'
-    }
+    const status = orderStateLabel(order) || 'CREATED'
+    const reason = orderRefusalText(order) || null
     
     // Determine tags based on order properties
     const tags = []
@@ -247,11 +233,16 @@ export default function AllOrdersPage() {
     }
   }, [restaurantData])
 
-  // Fetch orders from backend
+  // Fetch orders from backend; again, quietly, when an order changes while the page is open
+  const changes = useOrderChanges()
+  const loadedRangeRef = useRef("")
   useEffect(() => {
+    let isCurrent = true
+    const range = `${+startDate}|${+endDate}`
+    const quiet = loadedRangeRef.current === range
     const fetchOrders = async () => {
       try {
-        setLoading(true)
+        if (!quiet) setLoading(true)
         setError(null)
         
         // Build query params
@@ -262,6 +253,8 @@ export default function AllOrdersPage() {
         
         // Fetch all orders (we'll filter by date range on frontend)
         const response = await restaurantAPI.getOrders(params)
+        if (!isCurrent) return
+        loadedRangeRef.current = range
         
         if (response.data?.success && response.data.data?.orders) {
           // Transform orders
@@ -283,6 +276,7 @@ export default function AllOrdersPage() {
           setOrders([])
         }
       } catch (err) {
+        if (!isCurrent || quiet) return
         // Suppress 401 errors as they're handled by axios interceptor
         if (err.response?.status !== 401) {
           debugError('Error fetching orders:', err)
@@ -290,12 +284,13 @@ export default function AllOrdersPage() {
         }
         setOrders([])
       } finally {
-        setLoading(false)
+        if (isCurrent) setLoading(false)
       }
     }
     
     fetchOrders()
-  }, [startDate, endDate, transformOrder])
+    return () => { isCurrent = false }
+  }, [startDate, endDate, transformOrder, changes])
 
   // Realtime: instantly prepend new orders (no refresh)
   useEffect(() => {
@@ -362,9 +357,10 @@ export default function AllOrdersPage() {
     if (!startDate || !endDate) return "Select date range"
     const startDay = startDate.getDate()
     const endDay = endDate.getDate()
-    const month = startDate.toLocaleString('en-US', { month: 'short' })
-    const year = startDate.getFullYear().toString().slice(-2)
-    return `${startDay} - ${endDay} ${month}'${year}`
+    const startMonth = startDate.toLocaleString('en-US', { month: 'short' })
+    const endMonth = endDate.toLocaleString('en-US', { month: 'short' })
+    const year = endDate.getFullYear().toString().slice(-2)
+    return `${startDay}${startMonth === endMonth ? '' : ` ${startMonth}`} - ${endDay} ${endMonth}'${year}`
   }
 
   const handleCopyOrderId = (orderId, e) => {
@@ -404,13 +400,7 @@ export default function AllOrdersPage() {
     setFilterSearch("")
   }
 
-  const handleApplyFilters = async () => {
-    setIsApplyingFilters(true)
-    // Simulate API call delay
-    await new Promise(resolve => setTimeout(resolve, 800))
-    setIsApplyingFilters(false)
-    setShowFilterPopup(false)
-  }
+  const handleApplyFilters = () => setShowFilterPopup(false)
 
   const isFilterChecked = (option) => {
     return filters[option.key]?.includes(option.id) || false
@@ -975,44 +965,13 @@ export default function AllOrdersPage() {
                 </button>
                 <button
                   onClick={handleApplyFilters}
-                  disabled={isApplyingFilters}
-                  className="flex-1 px-4 py-2.5 bg-black rounded-lg text-sm font-medium text-white hover:bg-gray-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                  className="flex-1 px-4 py-2.5 bg-black rounded-lg text-sm font-medium text-white hover:bg-gray-800 transition-colors flex items-center justify-center gap-2"
                 >
-                  {isApplyingFilters ? (
-                    <>
-                      <svg className="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                      </svg>
-                      Applying...
-                    </>
-                  ) : (
-                    'Apply'
-                  )}
+                  Apply
                 </button>
               </div>
             </motion.div>
           </>
-        )}
-      </AnimatePresence>
-
-      {/* Loading Overlay */}
-      <AnimatePresence>
-        {isApplyingFilters && !showFilterPopup && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-white/80 backdrop-blur-sm z-50 flex items-center justify-center"
-          >
-            <div className="flex flex-col items-center gap-3">
-              <svg className="animate-spin h-10 w-10 text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-              </svg>
-              <p className="text-sm font-medium text-gray-900">Applying filters...</p>
-            </div>
-          </motion.div>
         )}
       </AnimatePresence>
 

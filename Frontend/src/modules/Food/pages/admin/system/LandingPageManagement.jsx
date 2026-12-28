@@ -400,23 +400,24 @@ export default function LandingPageManagement() {
     }
   }
 
-  const handleBannerOrderChange = async (id, direction) => {
-    const banner = banners.find(b => b._id === id)
-    if (!banner) return
-    const newOrder = direction === 'up' ? banner.order - 1 : banner.order + 1
-    const otherBanner = banners.find(b => b.order === newOrder && b._id !== id)
-    if (!otherBanner && newOrder < 0) return
+  // Moves a banner one place and numbers the list anew: uploaded banners all start with the number 0.
+  const moveBanner = async (list, id, direction, path, reload) => {
+    const from = list.findIndex(b => b._id === id)
+    const to = direction === 'up' ? from - 1 : from + 1
+    if (from < 0 || to < 0 || to >= list.length) return
+    const moved = [...list]
+    moved.splice(to, 0, ...moved.splice(from, 1))
     try {
       setError(null)
-      await api.patch(`/food/hero-banners/${id}/order`, { order: newOrder }, getAuthConfig())
-      if (otherBanner) {
-        await api.patch(`/food/hero-banners/${otherBanner._id}/order`, { order: banner.order }, getAuthConfig())
-      }
-      await fetchBanners()
+      await Promise.all(moved.map((b, order) =>
+        b.order === order ? null : api.patch(`${path}/${b._id}/order`, { order }, getAuthConfig())))
+      await reload()
     } catch (err) {
       setErrorSafely('Failed to update banner order.')
     }
   }
+
+  const handleBannerOrderChange = (id, direction) => moveBanner(banners, id, direction, '/food/hero-banners', fetchBanners)
 
   // Handle restaurant selection for banner advertising
   const handleLinkRestaurants = async () => {
@@ -1005,23 +1006,7 @@ export default function LandingPageManagement() {
     }
   }
 
-  const handleUnder250BannerOrderChange = async (id, direction) => {
-    const banner = under250Banners.find(b => b._id === id)
-    if (!banner) return
-    const newOrder = direction === 'up' ? banner.order - 1 : banner.order + 1
-    const otherBanner = under250Banners.find(b => b.order === newOrder && b._id !== id)
-    if (!otherBanner && newOrder < 0) return
-    try {
-      setError(null)
-      await api.patch(`/food/hero-banners/under-250/${id}/order`, { order: newOrder }, getAuthConfig())
-      if (otherBanner) {
-        await api.patch(`/food/hero-banners/under-250/${otherBanner._id}/order`, { order: banner.order }, getAuthConfig())
-      }
-      await fetchUnder250Banners()
-    } catch (err) {
-      setErrorSafely('Failed to update banner order.')
-    }
-  }
+  const handleUnder250BannerOrderChange = (id, direction) => moveBanner(under250Banners, id, direction, '/food/hero-banners/under-250', fetchUnder250Banners)
 
   // ==================== DINING BANNERS ====================
   const fetchDiningBanners = async (zoneFilter = diningZoneFilter) => {
@@ -1133,23 +1118,7 @@ export default function LandingPageManagement() {
     }
   }
 
-  const handleDiningBannerOrderChange = async (id, direction) => {
-    const banner = diningBanners.find(b => b._id === id)
-    if (!banner) return
-    const newOrder = direction === 'up' ? banner.order - 1 : banner.order + 1
-    const otherBanner = diningBanners.find(b => b.order === newOrder && b._id !== id)
-    if (!otherBanner && newOrder < 0) return
-    try {
-      setError(null)
-      await api.patch(`/food/hero-banners/ads/${id}/order`, { order: newOrder }, getAuthConfig())
-      if (otherBanner) {
-        await api.patch(`/food/hero-banners/ads/${otherBanner._id}/order`, { order: banner.order }, getAuthConfig())
-      }
-      await fetchDiningBanners()
-    } catch (err) {
-      setErrorSafely('Failed to update banner order.')
-    }
-  }
+  const handleDiningBannerOrderChange = (id, direction) => moveBanner(diningBanners, id, direction, '/food/hero-banners/ads', fetchDiningBanners)
 
   // ==================== SETTINGS ====================
   const fetchSettings = async () => {

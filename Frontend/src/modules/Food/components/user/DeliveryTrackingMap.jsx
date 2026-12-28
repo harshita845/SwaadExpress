@@ -3,7 +3,6 @@ import {
   GoogleMap, 
   useJsApiLoader, 
   OverlayView, 
-  DirectionsService, 
   Polyline
 } from '@react-google-maps/api';
 import bikeLogo from '@food/assets/bikelogo.png';
@@ -39,57 +38,64 @@ function normEncodedPolyline(value) {
   return value.points || value.encodedPath || '';
 }
 
-function distanceToPathMeters(path, riderLatLng) {
-  if (!path?.length || !riderLatLng || !window.google?.maps?.geometry?.spherical) return Infinity;
-  const rider = new window.google.maps.LatLng(riderLatLng.lat, riderLatLng.lng);
-  let minDist = Infinity;
-  for (const pt of path) {
-    const lat = typeof pt.lat === 'function' ? pt.lat() : pt.lat;
-    const lng = typeof pt.lng === 'function' ? pt.lng() : pt.lng;
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
-    const d = window.google.maps.geometry.spherical.computeDistanceBetween(
-      rider,
-      new window.google.maps.LatLng(lat, lng),
-    );
-    if (d < minDist) minDist = d;
-  }
-  return minDist;
+/** The rider's number of minutes, or Google's "12 mins" / "1 hour 5 mins", as minutes. */
+function toMinutes(eta) {
+  if (typeof eta === 'number') return Number.isFinite(eta) ? Math.max(0, Math.round(eta)) : null;
+  const text = String(eta || '');
+  const hours = Number(text.match(/(\d+)\s*h/)?.[1] || 0);
+  const minutes = Number(text.match(/(\d+)\s*m/)?.[1] ?? (hours ? 0 : text.match(/\d+/)?.[0]));
+  return Number.isFinite(minutes) ? hours * 60 + minutes : null;
 }
 
 const OFF_ROUTE_THRESHOLD_M = 120;
 const LIVE_ROUTE_RECALC_MS = 15000;
+// The rider is at a stop within the first distance, and has left it beyond the second.
+const AT_STOP_M = 80;
+const LEFT_STOP_M = 200;
+// Room around the route: the pins stand above their point, the zoom buttons are on the right.
+const MAP_PADDING = { top: 72, bottom: 28, left: 36, right: 60 };
+const MIN_VIEW_DEGREES = 0.0012; // about 130 m around the next stop, so a close rider is not zoomed in on
 
 const debugLog = (...args) => {
   if (import.meta.env.DEV) console.log('[DeliveryTrackingMap]', ...args);
 };
 
 /**
- * Given a full route path (array of LatLng) and rider's current position,
- * returns the index of the closest path point to the rider.
- * Uses Google Maps geometry library (spherical).
+ * Where a point lies along a road: the stretch it is nearest to (corner `index` to the next one)
+ * and how far off the road it is.
  */
-function findClosestPointIndex(path, riderLatLng) {
-  if (!path || path.length === 0 || !riderLatLng) return 0;
-  const geo = window.google?.maps?.geometry?.spherical;
-  if (!geo) return 0;
-
-  let minDist = Infinity;
-  let closestIdx = 0;
-
-  for (let i = 0; i < path.length; i++) {
-    const pt = path[i];
-    const lat = typeof pt.lat === 'function' ? pt.lat() : pt.lat;
-    const lng = typeof pt.lng === 'function' ? pt.lng() : pt.lng;
-    const dist = geo.computeDistanceBetween(
-      new window.google.maps.LatLng(lat, lng),
-      new window.google.maps.LatLng(riderLatLng.lat, riderLatLng.lng)
-    );
-    if (dist < minDist) {
-      minDist = dist;
-      closestIdx = i;
+function nearestOnPath(path, point) {
+  const best = { index: 0, metres: Infinity };
+  if (!path?.length || !point) return best;
+  const shrink = Math.cos((point.lat * Math.PI) / 180);
+  for (let i = 0; i < path.length - 1; i += 1) {
+    const ax = (path[i].lng - point.lng) * shrink;
+    const ay = path[i].lat - point.lat;
+    const dx = (path[i + 1].lng - path[i].lng) * shrink;
+    const dy = path[i + 1].lat - path[i].lat;
+    const length = dx * dx + dy * dy;
+    const along = length ? Math.min(1, Math.max(0, -(ax * dx + ay * dy) / length)) : 0;
+    const metres = Math.hypot(ax + along * dx, ay + along * dy) * 111320;
+    if (metres < best.metres) {
+      best.index = i;
+      best.metres = metres;
     }
   }
-  return closestIdx;
+  return best;
+}
+
+const metresBetween = (a, b) =>
+  Math.hypot((b.lng - a.lng) * Math.cos((a.lat * Math.PI) / 180), b.lat - a.lat) * 111320;
+
+/** The length of a road from where the rider is on it to its end. */
+function metresLeft(path, rider) {
+  let metres = 0;
+  let from = rider;
+  for (let i = nearestOnPath(path, rider).index + 1; i < path.length; i += 1) {
+    metres += metresBetween(from, path[i]);
+    from = path[i];
+  }
+  return metres;
 }
 
 /**
@@ -126,17 +132,9 @@ function calcHeading(lat1, lon1, lat2, lon2) {
 
 function getHeadingFromRoutePath(path, riderLocation) {
   if (!path || path.length < 2 || !riderLocation) return null;
-  const idx = findClosestPointIndex(path, riderLocation);
-  let ptA, ptB;
-  if (idx < path.length - 1) {
-    ptA = path[idx];
-    ptB = path[idx + 1];
-  } else if (idx > 0) {
-    ptA = path[idx - 1];
-    ptB = path[idx];
-  } else {
-    return null;
-  }
+  const { index } = nearestOnPath(path, riderLocation);
+  const ptA = path[index];
+  const ptB = path[index + 1];
   const normA = normPt(ptA);
   const normB = normPt(ptB);
   if (!normA || !normB) return null;
@@ -186,36 +184,67 @@ const DeliveryTrackingMapInner = ({
   restaurantCoords,
   customerCoords,
   order = null,
-  onEtaUpdate = null
+  onEtaUpdate = null,
+  onRiderSeen = null
 }) => {
   const [map, setMap] = useState(null);
   const [riderLocation, setRiderLocation] = useState(null);
-  const [currentEta, setCurrentEta] = useState(null);
-  /**
-   * fullRoutePath — the decoded overview_path from the baseline Directions call.
-   * We store it as plain [{lat,lng}] so it's React-state-safe.
-   */
-  const [fullRoutePath, setFullRoutePath] = useState(null);
-  const fullRoutePathRef = useRef(fullRoutePath);
-  useEffect(() => {
-    fullRoutePathRef.current = fullRoutePath;
-  }, [fullRoutePath]);
+
+  // The last known position from the order itself, until the first live one arrives.
+  const savedLocation = order?.deliveryState?.currentLocation;
+  if (savedLocation && !riderLocation) {
+    const lat = typeof savedLocation.lat === 'number' ? savedLocation.lat : (Array.isArray(savedLocation.coordinates) ? Number(savedLocation.coordinates[1]) : null);
+    const lng = typeof savedLocation.lng === 'number' ? savedLocation.lng : (Array.isArray(savedLocation.coordinates) ? Number(savedLocation.coordinates[0]) : null);
+    if (Number.isFinite(lat) && Number.isFinite(lng)) {
+      setRiderLocation({ lat, lng, heading: resolveRiderHeading(savedLocation.bearing || savedLocation.heading, null, lat, lng, null) });
+    }
+  }
+
+  // Same points, same objects: the page builds new ones on every redraw.
+  const shopLat = Number(restaurantCoords?.lat);
+  const shopLng = Number(restaurantCoords?.lng);
+  const homeLat = Number(customerCoords?.lat);
+  const homeLng = Number(customerCoords?.lng);
+  const shop = useMemo(() => ({ lat: shopLat, lng: shopLng }), [shopLat, shopLng]);
+  const home = useMemo(() => ({ lat: homeLat, lng: homeLng }), [homeLat, homeLng]);
+
+  const tripStatus = order?.status || order?.orderStatus || 'pending';
+  const isOrderPickedUp = ['picked_up', 'out_for_delivery', 'delivered'].includes(
+    tripStatus.toLowerCase(),
+  );
+
+  // A rider waiting at the shop has no road left to it: the one that matters next is the road home.
+  const [isRiderAtShop, setIsRiderAtShop] = useState(false);
+  const metresToShop = riderLocation ? metresBetween(riderLocation, shop) : Infinity;
+  if (!isRiderAtShop && metresToShop <= AT_STOP_M) setIsRiderAtShop(true);
+  if (isRiderAtShop && metresToShop > LEFT_STOP_M) setIsRiderAtShop(false);
+  const goesHome = isOrderPickedUp || isRiderAtShop;
+  const nextStop = goesHome ? home : shop;
+  const otherStop = goesHome ? shop : home;
 
   /**
-   * cloudPolyline — encoded polyline coming from the driver's real-time Firebase push.
-   * When present, we decode it and use it as the fullRoutePath instead.
+   * The road to draw and the minutes to the next stop. Both belong to one leg of the trip (rider to
+   * shop, then rider to customer; shop to customer until a rider is known) and end with it.
    */
-  const [cloudPolyline, setCloudPolyline] = useState(null);
-  const [liveRouteRequestKey, setLiveRouteRequestKey] = useState(0);
+  const leg = `${orderId}|${goesHome}|${Boolean(riderLocation)}`;
+  const [route, setRoute] = useState({ leg: '', path: null });
+  const [arrival, setArrival] = useState({ leg: '', minutes: null, metres: 0 }); // the minutes for that much road
+  const fullRoutePath = route.leg === leg ? route.path : null;
+
+  // The live-position listener and Google's answers outlive a change of the trip: they read it here.
+  const tripRef = useRef(null);
+  useEffect(() => {
+    tripRef.current = { leg, goesHome, nextStop, otherStop, isOrderPickedUp, fullRoutePath, riderLocation, onEtaUpdate, onRiderSeen };
+  });
+  const applyMinutes = useCallback((eta, forLeg, metres) => {
+    const minutes = toMinutes(eta);
+    if (minutes !== null) setArrival({ leg: forLeg, minutes, metres });
+  }, []);
 
   const [smoothLocation, setSmoothLocation] = useState(null);
   const interpStateRef = useRef({ lastPos: null, nextPos: null, startTime: 0, durationMs: 1500 });
   const lastUpdateAtRef = useRef(0);
   const lastSmoothSetRef = useRef(0);
-  const baselineRequestedRef = useRef(false);
-  const lastEncodedPolylineRef = useRef('');
-  const lastLiveRouteAtRef = useRef(0);
-  const liveRouteOriginRef = useRef(null);
 
   const googleMapsApiKey = useGoogleMapsApiKey();
 
@@ -228,22 +257,6 @@ const DeliveryTrackingMapInner = ({
     [googleMapsApiKey]
   );
 
-  if (!googleMapsApiKey) {
-    return (
-      <div className="w-full h-full bg-gray-50 border border-gray-200 rounded-2xl flex items-center justify-center px-4 text-center">
-        <p className="text-sm text-gray-600">Loading map configuration...</p>
-      </div>
-    );
-  }
-
-  if (loadError) {
-    return (
-      <div className="w-full h-full bg-red-50 border border-red-200 rounded-2xl flex items-center justify-center px-4 text-center">
-        <p className="text-sm text-red-700">Google Map load failed. Please verify Maps API key and allowed localhost referrers.</p>
-      </div>
-    );
-  }
-
   const trackingIds = useMemo(() => {
     const ids = [orderId, ...(Array.isArray(orderTrackingIds) ? orderTrackingIds : [])]
       .map(id => String(id || '').trim())
@@ -252,20 +265,6 @@ const DeliveryTrackingMapInner = ({
   }, [orderId, orderTrackingIds]);
 
   useOrderLocationSubscription(trackingIds, { enabled: trackingIds.length > 0 });
-
-  // 1. Initial State from Order Payload
-  useEffect(() => {
-    const loc = order?.deliveryState?.currentLocation;
-    if (loc && !riderLocation) {
-      const lat = typeof loc.lat === 'number' ? loc.lat : (Array.isArray(loc.coordinates) ? Number(loc.coordinates[1]) : null);
-      const lng = typeof loc.lng === 'number' ? loc.lng : (Array.isArray(loc.coordinates) ? Number(loc.coordinates[0]) : null);
-      if (Number.isFinite(lat) && Number.isFinite(lng)) {
-        const rawHead = loc.bearing || loc.heading;
-        const heading = resolveRiderHeading(rawHead, null, lat, lng, fullRoutePathRef.current);
-        setRiderLocation({ lat, lng, heading });
-      }
-    }
-  }, [order, riderLocation]);
 
   // Align initial rider heading once fullRoutePath is available
   useEffect(() => {
@@ -285,6 +284,42 @@ const DeliveryTrackingMapInner = ({
       return prev;
     });
   }, [fullRoutePath]);
+
+  // 1. Smooth glide between two live positions; it rests once the rider is at the latest one.
+  const frameRef = useRef(0);
+  const startGlide = useCallback(() => {
+    if (frameRef.current) return;
+    const step = () => {
+      const { lastPos, nextPos, startTime, durationMs } = interpStateRef.current;
+      const duration = Math.max(600, durationMs || 1500);
+      const now = Date.now();
+      const raw = Math.min((now - startTime) / duration, 1);
+      const progress = raw * raw * (3 - 2 * raw); // easeInOut
+
+      // Shortest-path heading interpolation
+      let lastHead = lastPos.heading || 0;
+      let nextHead = nextPos.heading || 0;
+      if (Math.abs(nextHead - lastHead) > 180) {
+        if (nextHead > lastHead) lastHead += 360;
+        else nextHead += 360;
+      }
+
+      if (now - lastSmoothSetRef.current >= 33 || raw >= 1) {
+        lastSmoothSetRef.current = now;
+        setSmoothLocation({
+          lat: lastPos.lat + (nextPos.lat - lastPos.lat) * progress,
+          lng: lastPos.lng + (nextPos.lng - lastPos.lng) * progress,
+          heading: (lastHead + (nextHead - lastHead) * progress) % 360,
+        });
+      }
+      frameRef.current = raw >= 1 ? 0 : requestAnimationFrame(step);
+    };
+    frameRef.current = requestAnimationFrame(step);
+  }, []);
+  useEffect(() => () => {
+    cancelAnimationFrame(frameRef.current);
+    frameRef.current = 0;
+  }, []);
 
   // 2. Live location via shared user socket (single connection, no Firebase)
   useEffect(() => {
@@ -307,9 +342,11 @@ const DeliveryTrackingMapInner = ({
 
       if (!data || !matchedId || !Number.isFinite(lat) || !Number.isFinite(lng)) return;
 
-      const prevPos = interpStateRef.current?.nextPos || riderLocation;
+      const trip = tripRef.current;
+      trip.onRiderSeen?.();
+      const prevPos = interpStateRef.current?.nextPos || trip.riderLocation;
       const rawHeading = data?.heading ?? data?.bearing ?? data?.location?.heading;
-      const heading = resolveRiderHeading(rawHeading, prevPos, lat, lng, fullRoutePathRef.current);
+      const heading = resolveRiderHeading(rawHeading, prevPos, lat, lng, trip.fullRoutePath);
 
       const nextPos = {
         lat,
@@ -328,203 +365,103 @@ const DeliveryTrackingMapInner = ({
       };
 
       setRiderLocation(nextPos);
+      startGlide();
 
-      if (data?.polyline) {
-        const encoded = normEncodedPolyline(data.polyline);
-        if (encoded && encoded !== lastEncodedPolylineRef.current) {
-          lastEncodedPolylineRef.current = encoded;
-          setCloudPolyline(encoded);
-          debugLog('📡 Route polyline updated from rider');
-        }
-      }
-      if (data?.eta) {
-        setCurrentEta(data.eta);
-        onEtaUpdate?.(data.eta);
+      // The rider's own route. Around the pickup it can still be the one to the shop: then it ends
+      // nearer to the other stop, and neither the route nor its minutes are used.
+      const legNow = `${orderId}|${trip.goesHome}|true`;
+      const encoded = normEncodedPolyline(data?.polyline);
+      if (encoded && window.google?.maps?.geometry?.encoding) {
+        const path = window.google.maps.geometry.encoding.decodePath(encoded).map(normPt).filter(Boolean);
+        const end = path[path.length - 1];
+        if (path.length < 2 || metresBetween(end, trip.nextStop) > metresBetween(end, trip.otherStop)) return;
+        setRoute({ leg: legNow, path });
+        applyMinutes(data?.eta, legNow, metresLeft(path, nextPos));
+        debugLog('📡 Route updated from rider');
+      } else if (!trip.fullRoutePath) {
+        // Minutes without a route are a straight-line guess: only while no road is known.
+        applyMinutes(data?.eta, legNow, 0);
       }
     };
 
     return subscribeLocationUpdates(applyLocationPayload);
-  }, [trackingIds, onEtaUpdate]);
-
-  // 3. Smooth Animation Loop (60 FPS Glide)
-  useEffect(() => {
-    let frame;
-    const update = () => {
-      const { lastPos, nextPos, startTime, durationMs } = interpStateRef.current;
-      if (lastPos && nextPos) {
-        const duration = Math.max(600, durationMs || 1500);
-        const elapsed = Date.now() - startTime;
-        const raw = Math.min(elapsed / duration, 1);
-        const progress = raw * raw * (3 - 2 * raw); // easeInOut
-
-        const lat = lastPos.lat + (nextPos.lat - lastPos.lat) * progress;
-        const lng = lastPos.lng + (nextPos.lng - lastPos.lng) * progress;
-
-        // Shortest-path heading interpolation
-        let lastHead = lastPos.heading || 0;
-        let nextHead = nextPos.heading || 0;
-        if (Math.abs(nextHead - lastHead) > 180) {
-          if (nextHead > lastHead) lastHead += 360;
-          else nextHead += 360;
-        }
-        const heading = lastHead + (nextHead - lastHead) * progress;
-
-        const now = Date.now();
-        if (now - lastSmoothSetRef.current >= 33 || raw >= 1) {
-          lastSmoothSetRef.current = now;
-          setSmoothLocation({ lat, lng, heading: heading % 360 });
-        }
-      }
-      frame = requestAnimationFrame(update);
-    };
-    frame = requestAnimationFrame(update);
-    return () => cancelAnimationFrame(frame);
-  }, []);
-
-  // 4. When cloudPolyline updates: decode & replace fullRoutePath
-  useEffect(() => {
-    if (!cloudPolyline || !isLoaded || !window.google?.maps?.geometry?.encoding) return;
-    try {
-      const encoded = normEncodedPolyline(cloudPolyline);
-      if (!encoded) return;
-      const decoded = window.google.maps.geometry.encoding.decodePath(encoded);
-      const plain = decoded.map(normPt).filter(Boolean);
-      if (plain.length > 1) {
-        setFullRoutePath(plain);
-        debugLog(`🗺️ Rider polyline applied: ${plain.length} points`);
-      }
-    } catch (e) {
-      debugLog('Cloud polyline decode error:', e);
-    }
-  }, [cloudPolyline, isLoaded]);
+  }, [trackingIds, orderId, startGlide, applyMinutes]);
 
   const displayRiderLocation = smoothLocation || riderLocation;
 
-  const tripStatus = order?.status || order?.orderStatus || 'pending';
-  const isOrderPickedUp = ['picked_up', 'out_for_delivery', 'delivered'].includes(
-    tripStatus.toLowerCase(),
+  const onRoad = useMemo(
+    () => (fullRoutePath && displayRiderLocation ? nearestOnPath(fullRoutePath, displayRiderLocation) : null),
+    [fullRoutePath, displayRiderLocation],
   );
+  const needsRoute = !fullRoutePath || onRoad?.metres > OFF_ROUTE_THRESHOLD_M;
 
-  const routeDestination = useMemo(() => {
-    if (isOrderPickedUp) return customerCoords || null;
-    return restaurantCoords || null;
-  }, [isOrderPickedUp, customerCoords, restaurantCoords]);
-
-  const isRiderOffRoute = useMemo(() => {
-    if (!fullRoutePath?.length || !displayRiderLocation || !isLoaded) return false;
-    return distanceToPathMeters(fullRoutePath, displayRiderLocation) > OFF_ROUTE_THRESHOLD_M;
-  }, [fullRoutePath, displayRiderLocation, isLoaded]);
-
-  // Recalculate rider → destination when driver leaves the current polyline
+  // The minutes count down with the road that is left, between two messages from the rider too.
+  const minutesLeft = useMemo(() => {
+    if (arrival.leg !== leg) return null;
+    if (!onRoad || !arrival.metres || !arrival.minutes) return arrival.minutes;
+    return Math.max(1, Math.round((arrival.minutes * metresLeft(fullRoutePath, displayRiderLocation)) / arrival.metres));
+  }, [arrival, leg, onRoad, fullRoutePath, displayRiderLocation]);
+  // Before the pickup these are the minutes to the shop, not the customer's arrival time.
   useEffect(() => {
-    if (!isRiderOffRoute || !displayRiderLocation || !routeDestination) return undefined;
+    if (isOrderPickedUp && minutesLeft !== null) tripRef.current.onEtaUpdate?.(minutesLeft);
+  }, [isOrderPickedUp, arrival, minutesLeft]);
+
+  // 3. The road from Google, until the rider's own route arrives and again when the rider leaves it.
+  // One request at a time, not one for every redraw.
+  const requestRef = useRef({ leg: '', at: 0 });
+  useEffect(() => {
+    if (!isLoaded || !needsRoute) return;
     const now = Date.now();
-    if (now - lastLiveRouteAtRef.current < LIVE_ROUTE_RECALC_MS) return undefined;
+    if (requestRef.current.leg === leg && now - requestRef.current.at < LIVE_ROUTE_RECALC_MS) return;
+    requestRef.current = { leg, at: now };
+    const origin = displayRiderLocation || shop;
+    const destination = displayRiderLocation ? nextStop : home;
+    // Legacy DirectionsService -> Routes API for keys without the legacy APIs (utils/mapsCompat).
+    installMapsCompat();
+    new window.google.maps.DirectionsService().route(
+      {
+        origin: { lat: origin.lat, lng: origin.lng },
+        destination,
+        travelMode: 'DRIVING',
+      },
+      (result, status) => {
+        if (tripRef.current.leg !== leg) return; // the trip has moved on
+        if (status !== 'OK') {
+          console.warn('[DeliveryTrackingMap] No route from Google:', status);
+          return;
+        }
+        // Two places at the same spot of the road: Google's way between them has no line, so it is drawn straight.
+        const road = (result?.routes?.[0]?.overview_path || []).map(normPt).filter(Boolean);
+        const path = road.length > 1 ? road : [{ lat: origin.lat, lng: origin.lng }, destination];
+        setRoute({ leg, path });
+        applyMinutes(result.routes[0].legs?.[0]?.duration?.text, leg, metresLeft(path, origin));
+      },
+    );
+  }, [isLoaded, needsRoute, displayRiderLocation, shop, home, nextStop, leg, applyMinutes]);
 
-    lastLiveRouteAtRef.current = now;
-    liveRouteOriginRef.current = {
-      lat: displayRiderLocation.lat,
-      lng: displayRiderLocation.lng,
-    };
-    setLiveRouteRequestKey((key) => key + 1);
-    debugLog('🔁 Rider off-route — requesting fresh directions');
-    return undefined;
-  }, [isRiderOffRoute, displayRiderLocation, routeDestination]);
-
+  // 4. Camera: everything that still matters, at most every 15 s and at once when the trip or its route changes.
+  const cameraRef = useRef({ at: 0, view: '' });
   useEffect(() => {
-    baselineRequestedRef.current = false;
-    lastEncodedPolylineRef.current = '';
-    lastLiveRouteAtRef.current = 0;
-    setCloudPolyline(null);
-    setFullRoutePath(null);
-  }, [orderId, isOrderPickedUp]);
-
-  // 5. Smart camera: fit bounds
-  const lastCameraUpdateRef = useRef({ time: 0, status: null });
-  useEffect(() => {
-    if (!map || !restaurantCoords || !customerCoords || !isLoaded) return;
+    if (!map || !isLoaded) return;
 
     const now = Date.now();
-    const statusChanged = lastCameraUpdateRef.current.status !== isOrderPickedUp;
-    const timeSinceLastUpdate = now - lastCameraUpdateRef.current.time;
-    if (!statusChanged && timeSinceLastUpdate < 15000) return;
+    const view = `${leg}|${Boolean(fullRoutePath)}`;
+    if (cameraRef.current.view === view && now - cameraRef.current.at < 15000) return;
+    cameraRef.current = { at: now, view };
 
-    lastCameraUpdateRef.current = { time: now, status: isOrderPickedUp };
-
+    const path = fullRoutePath || [];
     const bounds = new window.google.maps.LatLngBounds();
-    bounds.extend(restaurantCoords);
-    bounds.extend(customerCoords);
+    [-MIN_VIEW_DEGREES, MIN_VIEW_DEGREES].forEach((d) => bounds.extend({ lat: nextStop.lat + d, lng: nextStop.lng + d }));
+    if (isOrderPickedUp && riderLocation) {
+      path.slice(nearestOnPath(path, riderLocation).index + 1).forEach((p) => bounds.extend(p));
+    } else {
+      [shop, home, ...path].forEach((p) => bounds.extend(p));
+    }
     if (riderLocation) bounds.extend(riderLocation);
 
-    map.fitBounds(bounds, { top: 100, bottom: 120, left: 60, right: 60 });
+    map.fitBounds(bounds, MAP_PADDING);
     debugLog(`[Camera] Focusing on ${isOrderPickedUp ? 'Delivery' : 'Pickup'} leg`);
-  }, [map, riderLocation, restaurantCoords, customerCoords, isOrderPickedUp, isLoaded]);
-
-  // 6. Baseline Directions callback — stores the overview_path as fullRoutePath
-  const baselineDirectionsCallback = useCallback((result, status) => {
-    if (status === 'OK' && result) {
-      const rawPath = result.routes?.[0]?.overview_path || [];
-      const plain = rawPath.map(normPt).filter(Boolean);
-      if (plain.length > 1) {
-        setFullRoutePath(plain);
-        debugLog(`✅ Baseline route stored: ${plain.length} points`);
-      }
-      // Also extract ETA from baseline if no real-time ETA yet
-      const durationText = result?.routes?.[0]?.legs?.[0]?.duration?.text;
-      if (durationText && !currentEta) {
-        setCurrentEta(durationText);
-        if (onEtaUpdate) onEtaUpdate(durationText);
-      }
-    } else if (status !== 'OK') {
-      console.error('[DeliveryTrackingMap] Baseline DirectionsService failed:', status);
-    }
-  }, [currentEta, onEtaUpdate]);
-
-  const baselineDirectionsOptions = useMemo(() => {
-    if (!restaurantCoords || !customerCoords) return null;
-    if (fullRoutePath?.length) return null;
-    return {
-      origin: restaurantCoords,
-      destination: customerCoords,
-      travelMode: 'DRIVING',
-    };
-  }, [
-    restaurantCoords?.lat,
-    restaurantCoords?.lng,
-    customerCoords?.lat,
-    customerCoords?.lng,
-    fullRoutePath?.length,
-  ]);
-
-  const liveRiderDirectionsOptions = useMemo(() => {
-    const origin = liveRouteOriginRef.current;
-    if (!origin || !routeDestination || !isRiderOffRoute) return null;
-    return {
-      origin,
-      destination: routeDestination,
-      travelMode: 'DRIVING',
-    };
-  }, [
-    routeDestination?.lat,
-    routeDestination?.lng,
-    isRiderOffRoute,
-    liveRouteRequestKey,
-  ]);
-
-  const liveDirectionsCallback = useCallback((result, status) => {
-    if (status !== 'OK' || !result) return;
-    const rawPath = result.routes?.[0]?.overview_path || [];
-    const plain = rawPath.map(normPt).filter(Boolean);
-    if (plain.length > 1) {
-      setFullRoutePath(plain);
-      debugLog(`✅ Live off-route path: ${plain.length} points`);
-    }
-    const durationText = result?.routes?.[0]?.legs?.[0]?.duration?.text;
-    if (durationText) {
-      setCurrentEta(durationText);
-      onEtaUpdate?.(durationText);
-    }
-  }, [onEtaUpdate]);
+  }, [map, isLoaded, leg, fullRoutePath, riderLocation, shop, home, nextStop, isOrderPickedUp]);
 
   /**
    * SPLIT POLYLINE LOGIC:
@@ -536,12 +473,12 @@ const DeliveryTrackingMapInner = ({
     if (!fullRoutePath || fullRoutePath.length < 2) {
       return { traveledPath: [], remainingPath: [] };
     }
-    if (!displayRiderLocation || !isLoaded || !window.google?.maps?.geometry) {
+    if (!onRoad) {
       // No rider yet: show everything as remaining
       return { traveledPath: [], remainingPath: fullRoutePath };
     }
 
-    const splitIdx = findClosestPointIndex(fullRoutePath, displayRiderLocation);
+    const splitIdx = onRoad.index;
 
     // traveledPath: start → splitIdx (inclusive) + rider's exact position
     const traveled = [
@@ -556,25 +493,30 @@ const DeliveryTrackingMapInner = ({
     ];
 
     return { traveledPath: traveled, remainingPath: remaining };
-  }, [fullRoutePath, displayRiderLocation, isLoaded]);
+  }, [fullRoutePath, displayRiderLocation, onRoad]);
 
   // Route color by phase
   const remainingColor = isOrderPickedUp ? '#A67C1A' : '#22c55e';
 
-  const center = useMemo(() => {
-    if (isOrderPickedUp) return customerCoords || { lat: 0, lng: 0 };
-    return restaurantCoords || { lat: 0, lng: 0 };
-  }, [isOrderPickedUp, restaurantCoords, customerCoords]);
+  const [firstCenter] = useState(nextStop);
+  // Before the pickup the badge says when the rider reaches the shop. It leaves once they are at the stop.
+  const isRiderThere = isOrderPickedUp ? riderLocation && metresBetween(riderLocation, home) <= AT_STOP_M : isRiderAtShop;
+  const showMinutes = riderLocation && minutesLeft > 0 && !isRiderThere;
 
+  if (loadError) {
+    return (
+      <div className="w-full h-full bg-red-50 border border-red-200 rounded-2xl flex items-center justify-center px-4 text-center">
+        <p className="text-sm text-red-700">The map can't be shown right now. Your order is not affected.</p>
+      </div>
+    );
+  }
   if (!isLoaded) return <div className="w-full h-full bg-gray-100 animate-pulse" />;
-  // Legacy DirectionsService -> Routes API for keys without the legacy APIs (utils/mapsCompat).
-  installMapsCompat();
 
   return (
     <div className="relative w-full h-full overflow-hidden rounded-2xl shadow-inner border border-gray-100">
       <GoogleMap
         mapContainerStyle={{ width: '100%', height: '100%' }}
-        center={center}
+        center={firstCenter}
         zoom={15}
         onLoad={setMap}
         options={{
@@ -592,26 +534,6 @@ const DeliveryTrackingMapInner = ({
           ]
         }}
       >
-        {/* Initial restaurant → customer route when no rider polyline yet */}
-        {!fullRoutePath && baselineDirectionsOptions && !baselineRequestedRef.current && (
-          <DirectionsService
-            options={baselineDirectionsOptions}
-            callback={(r, s) => {
-              baselineRequestedRef.current = true;
-              baselineDirectionsCallback(r, s);
-            }}
-          />
-        )}
-
-        {/* Rider deviated — recalculate from current rider position */}
-        {liveRiderDirectionsOptions && (
-          <DirectionsService
-            key={`live-route-${liveRouteRequestKey}`}
-            options={liveRiderDirectionsOptions}
-            callback={liveDirectionsCallback}
-          />
-        )}
-
         {/* ── TRAVELED PATH: dashed grey (already covered by driver) ── */}
         {traveledPath.length > 1 && (
           <Polyline
@@ -651,7 +573,7 @@ const DeliveryTrackingMapInner = ({
         )}
 
         {/* ── RESTAURANT PIN ── */}
-        <OverlayView position={restaurantCoords} mapPaneName={OverlayView.MARKER_LAYER}>
+        <OverlayView position={shop} mapPaneName={OverlayView.MARKER_LAYER}>
           <div className="relative -translate-x-1/2 -translate-y-full mb-1 group">
             {!isOrderPickedUp && (
               <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2">
@@ -675,7 +597,7 @@ const DeliveryTrackingMapInner = ({
         </OverlayView>
 
         {/* ── CUSTOMER PIN ── */}
-        <OverlayView position={customerCoords} mapPaneName={OverlayView.MARKER_LAYER}>
+        <OverlayView position={home} mapPaneName={OverlayView.MARKER_LAYER}>
           <div className="relative -translate-x-1/2 -translate-y-full mb-1 group">
             {isOrderPickedUp && (
               <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2">
@@ -725,7 +647,7 @@ const DeliveryTrackingMapInner = ({
 
       {/* LIVE ARRIVAL BADGE */}
       <AnimatePresence>
-        {riderLocation && currentEta && (
+        {showMinutes && (
           <motion.div
             initial={{ x: -20, opacity: 0 }}
             animate={{ x: 0, opacity: 1 }}
@@ -734,10 +656,10 @@ const DeliveryTrackingMapInner = ({
             <div className="bg-primary/95 backdrop-blur-xl rounded-2xl p-3 shadow-[0_10px_30px_rgba(249,115,22,0.4)] border border-orange-400/50 flex flex-col min-w-[90px] group overflow-hidden relative">
               <div className="absolute inset-0 bg-gradient-to-br from-white/20 to-transparent pointer-events-none" />
               <div className="flex flex-col z-10">
-                <span className="text-[9px] text-white/80 font-black uppercase tracking-[0.2em] mb-0.5">Arrival</span>
+                <span className="text-[9px] text-white/80 font-black uppercase tracking-[0.2em] mb-0.5">{isOrderPickedUp ? 'Arrival' : 'Pickup in'}</span>
                 <div className="flex items-center gap-2">
                   <span className="text-xl font-black text-white leading-none tracking-tighter">
-                    {currentEta}
+                    {minutesLeft} min
                   </span>
                   <div className="flex items-center gap-1.5 opacity-80">
                     <div className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />

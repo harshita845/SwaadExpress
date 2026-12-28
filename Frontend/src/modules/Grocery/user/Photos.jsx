@@ -35,7 +35,7 @@ export default function Photos({ value, onChange, max = 4, onBusy }) {
       {value.length < max && (
         <label className="flex h-16 w-16 cursor-pointer items-center justify-center rounded-xl border-2 border-dashed border-[#D4AF37]/60 text-[#B8902A]">
           {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <ImagePlus className="h-5 w-5" />}
-          <input type="file" accept="image/*" multiple disabled={busy} onChange={add} className="sr-only" aria-label="Add photos" />
+          <input type="file" name="photos" accept="image/*" multiple disabled={busy} onChange={add} className="sr-only" aria-label="Add photos" />
         </label>
       )}
     </div>

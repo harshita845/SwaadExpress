@@ -54,7 +54,7 @@ const Chip = ({ on, children, ...props }) => (
 
 export function SortSelect({ value, onChange }) {
   return (
-    <select aria-label="Sort products" value={value} onChange={(e) => onChange(e.target.value)} className="h-9 shrink-0 rounded-full border border-[#ECE5D3] bg-white px-3 text-xs font-bold text-gray-700 dark:border-[#2A2418] dark:bg-[#151310] dark:text-gray-200">
+    <select name="sort" aria-label="Sort products" value={value} onChange={(e) => onChange(e.target.value)} className="h-9 shrink-0 rounded-full border border-[#ECE5D3] bg-white px-3 text-xs font-bold text-gray-700 dark:border-[#2A2418] dark:bg-[#151310] dark:text-gray-200">
       {SORTS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
     </select>
   )

@@ -16,7 +16,7 @@ function Gallery({ product }) {
   const images = product.images.length ? product.images : [""]
   return (
     <div>
-      <Picture src={images[index]} alt={product.name} className={cn(CARD, "aspect-square w-full !bg-white p-4")} />
+      <Picture width={600} src={images[index]} alt={product.name} className={cn(CARD, "aspect-square w-full !bg-white p-4")} />
       {images.length > 1 && (
         <div className="mt-3 flex gap-2 overflow-x-auto scrollbar-hide">
           {images.map((src, i) => (
@@ -72,7 +72,7 @@ function Details({ data: { product, seller, similar, reviews } }) {
   const problem = !product.deliverable ? `${seller.shopName} does not deliver to your place right now` : !variant.inStock && !quantity ? "Out of stock" : ""
   const buy = problem
     ? <p className="text-sm font-semibold text-red-600 dark:text-red-400">{problem}</p>
-    : <Stepper label={product.name} quantity={quantity} max={variant.maxQuantity} onChange={(n) => setQuantity(product._id, variantId, n)} className="h-11 min-w-[112px]" />
+    : <Stepper label={product.name} quantity={quantity} max={variant.maxQuantity} onChange={(n) => setQuantity(product._id, variantId, n, seller)} className="h-11 min-w-[112px]" />
 
   return (
     <div className="space-y-8">

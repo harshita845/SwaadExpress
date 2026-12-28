@@ -8,9 +8,23 @@ import { toast } from "sonner"
 import { getCompanyNameAsync } from "@food/utils/businessSettings"
 import { isModuleAuthenticated } from "@food/utils/auth"
 import { useSupportContact, telHref } from "@food/hooks/useSupportContact"
+import { isUnpaidCash } from "@food/utils/orderSocketPatch"
 const debugLog = (...args) => {}
 const debugWarn = (...args) => {}
 const debugError = (...args) => {}
+
+// The server's payment states, as the customer reads them.
+const PAY_STATE = {
+  cod_pending: "Pending",
+  pending: "Pending",
+  pending_qr: "Pending",
+  created: "Pending",
+  authorized: "Paid",
+  paid: "Paid",
+  completed: "Paid",
+  failed: "Failed",
+  refunded: "Refunded",
+}
 
 
 export default function Orders() {
@@ -97,6 +111,7 @@ export default function Orders() {
     if (status === 'ready' || status === 'preparing') return 'preparing'
     if (String(status).toLowerCase().includes('cancel')) return 'cancelled'
     if (status === 'dead') return 'dead'
+    if (status === 'created' || status === 'pending') return 'placed' // the restaurant has not answered yet
     return status || 'confirmed'
   }
 
@@ -243,9 +258,10 @@ export default function Orders() {
       return [...firstPageOrders, ...remainingOrders]
     }
 
+    let loadedOnce = false
     const fetchOrders = async () => {
       try {
-        setLoading(true)
+        if (!loadedOnce) setLoading(true) // later refreshes keep the list on screen
         const ordersData = await fetchAllOrders()
 
         if (ordersData.length > 0) {
@@ -272,11 +288,13 @@ export default function Orders() {
               backendStatus === 'dead'
             const cancellationReason = order.cancellationReason || ''
             // Check cancelledBy field first, then fallback to cancellation reason pattern
-            const isRestaurantCancelled = isCancelled && (
+            const isRestaurantCancelled = isCancelled && backendStatus !== 'cancelled_by_user' && (
+              backendStatus === 'cancelled_by_restaurant' ||
               order.cancelledBy === 'restaurant' ||
               /rejected by restaurant|restaurant rejected|restaurant cancelled|restaurant is too busy|item not available|outside delivery area|kitchen closing|technical issue|order not accepted within time limit|restaurant did not respond/i.test(cancellationReason)
             )
-            const isUserCancelled = isCancelled && order.cancelledBy === 'user'
+            // The server also books an online order that was never paid as "by the customer", with an "Auto-cancelled" note.
+            const isUserCancelled = backendStatus === 'cancelled_by_user' && !/^auto-cancelled/i.test(cancellationReason)
             const isDead = backendStatus === 'dead'
 
             // Get original status from backend before transformation
@@ -372,6 +390,7 @@ export default function Orders() {
         toast.error(errorMessage)
         setOrders([])
       } finally {
+        loadedOnce = true
         setLoading(false)
       }
     }
@@ -393,10 +412,15 @@ export default function Orders() {
       if (document.visibilityState === 'visible' && isAuthenticated) fetchOrders()
     }
     document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('online', onVisible)
+    // Accepted, refused, picked up...: the open list follows at once instead of up to 60 s later.
+    window.addEventListener('orderStatusNotification', fetchOrders)
 
     return () => {
       clearInterval(pollInterval)
       document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('online', onVisible)
+      window.removeEventListener('orderStatusNotification', fetchOrders)
     }
   }, [isAuthenticated])
 
@@ -426,7 +450,7 @@ export default function Orders() {
   const filteredOrders = orders.filter(order => {
     // 1. Tab filtering
     const orderIsToday = isToday(order.createdAt)
-    const isActiveStatus = ['preparing', 'outForDelivery', 'confirmed'].includes(order.status)
+    const isActiveStatus = ['placed', 'preparing', 'outForDelivery', 'confirmed'].includes(order.status)
     
     if (activeTab === 'today') {
       // "Today" tab shows orders from today, or any active order from a previous date (rare but possible)
@@ -742,7 +766,7 @@ Order again from this restaurant in the ${companyName} app.`
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-[#0a0a0a] pb-24 md:pb-12 font-sans md:max-w-5xl md:mx-auto md:px-6 md:pt-6">
+    <div className="min-h-screen bg-gray-50 dark:bg-[#0a0a0a] pb-24 md:pb-12 md:max-w-5xl md:mx-auto md:px-6 md:pt-6">
       {/* Header */}
       <div className="bg-white dark:bg-[#121212] p-4 flex items-center shadow-sm sticky top-0 md:static z-10 border-b dark:border-gray-800 md:rounded-t-2xl">
         <Link to="/user">
@@ -815,6 +839,9 @@ Order again from this restaurant in the ${companyName} app.`
             const isRestaurantCancelled = order.isRestaurantCancelled || order.status === 'restaurant_cancelled'
             const isUserCancelled = order.isUserCancelled || (isCancelled && order.cancelledBy === 'user')
             const isDead = order.isDead || order.status === 'dead'
+            const payState = isDelivered && isCodOrWallet ? 'Paid' : PAY_STATE[order.payment?.status] || ''
+            // Nothing is owed any more for a cancelled order that was never paid.
+            const payBadge = isCancelled && payState === 'Pending' ? '' : payState
             // Prefer food image from first item; fallback to restaurant image, then generic food photo
             const firstItemImage = order.items?.[0]?.image
             const restaurantImage = firstItemImage
@@ -1010,13 +1037,13 @@ Order again from this restaurant in the ${companyName} app.`
                               order.payment.method === 'razorpay' ? 'Online' :
                                 order.payment.method || 'N/A'}
                         </span>
-                        {order.payment.status && (
-                          <span className={`ml-2 px-1.5 py-0.5 rounded text-[10px] font-medium ${(order.payment.status === 'completed' || (isDelivered && isCodOrWallet)) ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400' :
-                              order.payment.status === 'failed' ? 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400' :
-                                (order.payment.status === 'pending' || order.payment.status === 'cod_pending') ? 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-400' :
+                        {payBadge && (
+                          <span className={`ml-2 px-1.5 py-0.5 rounded text-[10px] font-medium ${payBadge === 'Paid' ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400' :
+                              payBadge === 'Failed' ? 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400' :
+                                payBadge === 'Pending' ? 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-400' :
                                   'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300'
                             }`}>
-                            {(isDelivered && isCodOrWallet) ? 'Paid' : order.payment.status}
+                            {payBadge}
                           </span>
                         )}
                       </p>
@@ -1069,7 +1096,9 @@ Order again from this restaurant in the ${companyName} app.`
                       {order.cancellationReason && (
                         <p className="text-xs text-red-600 dark:text-red-400 font-medium ml-7 mb-1">Reason: {order.cancellationReason}</p>
                       )}
-                      <p className="text-xs text-gray-600 dark:text-gray-400 ml-7">Refund will be processed in 24-48 hours</p>
+                      {!isUnpaidCash(order) && (
+                        <p className="text-xs text-gray-600 dark:text-gray-400 ml-7">Refund will be processed in 24-48 hours</p>
+                      )}
                     </div>
                   ) : isDead ? (
                     <div className="flex flex-col gap-2 w-full pr-4">
@@ -1124,7 +1153,7 @@ Order again from this restaurant in the ${companyName} app.`
                     </div>
                   ) : (
                     <div>
-                      <p className="text-xs text-gray-500">{order.status === 'preparing' ? 'Preparing' : order.status === 'outForDelivery' ? 'Out for delivery' : order.status === 'confirmed' ? 'Order confirmed' : ''}</p>
+                      <p className="text-xs text-gray-500">{order.status === 'placed' ? 'Waiting for the restaurant to accept' : order.status === 'preparing' ? 'Preparing' : order.status === 'outForDelivery' ? 'Out for delivery' : order.status === 'confirmed' ? 'Order confirmed' : ''}</p>
                       {/* Countdown Timer */}
                       {countdowns[order.id] && countdowns[order.id] > 0 && (
                         <div className="flex items-center gap-1 mt-1 text-xs text-primary font-medium">
@@ -1179,7 +1208,7 @@ Order again from this restaurant in the ${companyName} app.`
               <p className="text-sm text-white/90">{ratingModal.order.restaurant}</p>
             </div>
 
-            <div className="px-6 py-6 font-sans">
+            <div className="px-6 py-6">
               <div className="mb-6">
                 <p className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-3">
                   Restaurant rating (out of 5)
@@ -1294,7 +1323,7 @@ Order again from this restaurant in the ${companyName} app.`
               </button>
             </div>
 
-            <div className="px-5 py-5 space-y-3 font-sans">
+            <div className="px-5 py-5 space-y-3">
               {typeof navigator !== "undefined" && navigator.share && (
                 <button
                   type="button"

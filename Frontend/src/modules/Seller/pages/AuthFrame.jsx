@@ -82,7 +82,7 @@ export default function AuthFrame({ title, accent, subtitle, wide = false, child
         {/* Top Photographic Hero Banner & Curved Separator */}
         <div className={`relative w-full overflow-hidden ${wide ? "h-[200px] sm:h-[220px]" : "h-[240px] sm:h-[260px]"}`}>
           <img
-            src="/images/hero_bg.png"
+            src="/images/hero_bg.webp"
             alt="SwaadExpress Seller Marketplace"
             className="w-full h-full object-cover object-center filter brightness-[0.88] contrast-105 sepia-[.25] saturate-[.85]"
             onError={(e) => {

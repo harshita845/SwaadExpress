@@ -16,7 +16,7 @@ const commissionText = (c) => (c.commissionType === "inherit" ? (c.type === "hea
 function ColorInput({ value, onChange, fallback }) {
   return (
     <span className="flex gap-2">
-      <input type="color" aria-label="Pick a colour" value={/^#[0-9a-f]{6}$/i.test(value) ? value : fallback} onChange={(e) => onChange(e.target.value)} className="h-9 w-12 shrink-0 rounded-lg border border-input bg-white p-1" />
+      <input type="color" name="colour" aria-label="Pick a colour" value={/^#[0-9a-f]{6}$/i.test(value) ? value : fallback} onChange={(e) => onChange(e.target.value)} className="h-9 w-12 shrink-0 rounded-lg border border-input bg-white p-1" />
       <TextInput value={value} onChange={onChange} placeholder="SwaadExpress default" />
     </span>
   )

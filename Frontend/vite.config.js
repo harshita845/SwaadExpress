@@ -24,6 +24,10 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
+          // Small helpers every page needs. Without a place of their own they end up inside the PDF and chart
+          // files, and the start page has to load those as well.
+          if (id.includes('vite/preload-helper') || id.includes('commonjsHelpers')) return 'vendor-react';
+          if (/node_modules\/(@babel\/runtime|clsx|redux|redux-thunk|@reduxjs\/toolkit|react-redux|immer|reselect|use-sync-external-store)\//.test(id)) return 'vendor-react';
           if (!id.includes('node_modules')) return undefined;
           if (id.includes('firebase')) return 'vendor-firebase';
           if (id.includes('framer-motion') || id.includes('motion-dom')) return 'vendor-motion';

@@ -51,6 +51,12 @@ export function patchOrderFromSocketPayload(prev, payload = {}) {
   return next;
 }
 
+/**
+ * A rider took the order (or the admin gave it to one). The message only says so; the name and the phone number
+ * are in the order itself, so it is loaded at once.
+ */
+export const socketPayloadHasNewRider = (payload = {}) => Boolean(payload.dispatchStatus);
+
 /** True when socket payload is too sparse for live tracking UI. */
 export function socketPayloadNeedsRefetch(payload = {}, orderStatus) {
   const status = String(orderStatus || payload.orderStatus || '').toLowerCase();
@@ -62,6 +68,16 @@ export function socketPayloadNeedsRefetch(payload = {}, orderStatus) {
     'on_the_way',
   ].includes(status);
 
+  if (socketPayloadHasNewRider(payload)) return true;
+  // The message about a cancelled order doesn't say why; only the order itself does.
+  if (status.startsWith('cancelled')) return !payload.cancellationReason;
   if (!liveRide) return false;
   return !payload.deliveryState;
+}
+
+/** Cash on delivery that never reached the door: nothing was paid, so there is no refund to announce. */
+export function isUnpaidCash(order) {
+  const method = String(order?.payment?.method || order?.paymentMethod || '').toLowerCase();
+  const status = String(order?.payment?.status || '').toLowerCase();
+  return ['cash', 'cod'].includes(method) && !['paid', 'completed', 'refunded'].includes(status);
 }

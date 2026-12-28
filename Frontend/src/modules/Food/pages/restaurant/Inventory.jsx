@@ -1054,6 +1054,7 @@ export default function Inventory() {
   }, [])
 
   // Fetch menu items from API and convert to inventory format
+  const fetchMenuDataRef = useRef(null) // for a refresh after deleting an item
   useEffect(() => {
     const fetchMenuData = async () => {
       try {
@@ -1196,6 +1197,7 @@ export default function Inventory() {
       }
     }
     
+    fetchMenuDataRef.current = fetchMenuData
     fetchMenuData()
   }, [recommendedMap])
 
@@ -1706,15 +1708,7 @@ export default function Inventory() {
   }
 
   // Handle filter apply
-  const handleFilterApply = () => {
-    setIsLoading(true)
-    setFilterOpen(false)
-
-    // Simulate loading
-    setTimeout(() => {
-      setIsLoading(false)
-    }, 1500)
-  }
+  const handleFilterApply = () => setFilterOpen(false)
 
   // Handle filter clear
   const handleFilterClear = () => {
@@ -1998,13 +1992,13 @@ export default function Inventory() {
       setIsLoading(true);
       await restaurantAPI.deleteFood(foodId);
       toast.success("Food item deleted successfully");
-      await fetchInitialData(); // Refresh the data
+      await fetchMenuDataRef.current?.(); // Refresh the data
     } catch (err) {
       console.error("Delete Error details:", err?.response?.data || err);
       const serverMessage = err?.response?.data?.error || err?.response?.data?.message;
       if (serverMessage === "Food item not found or unauthorized") {
         toast.success("Item is already deleted. Refreshing list...");
-        await fetchInitialData();
+        await fetchMenuDataRef.current?.();
       } else {
         toast.error(serverMessage || err?.message || "Failed to delete item");
       }
@@ -2833,7 +2827,7 @@ export default function Inventory() {
               animate={{ y: 0 }}
               exit={{ y: "100%" }}
               transition={{ type: "spring", damping: 30, stiffness: 300 }}
-              className="restaurant-modal-sheet bg-white rounded-t-2xl shadow-2xl z-50 max-h-[90vh] overflow-y-auto pb-[calc(1rem+env(safe-area-inset-bottom)+6rem)]"
+              className="restaurant-modal-sheet bg-white rounded-t-2xl shadow-2xl z-50 max-h-[90vh] overflow-y-auto"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="p-6">
@@ -3025,7 +3019,7 @@ export default function Inventory() {
               animate={{ y: 0 }}
               exit={{ y: "100%" }}
               transition={{ type: "spring", damping: 30, stiffness: 300 }}
-              className="restaurant-modal-sheet bg-white rounded-t-2xl shadow-2xl z-[71] max-h-[85vh] overflow-y-auto pb-[calc(1rem+env(safe-area-inset-bottom)+5.5rem)]"
+              className="restaurant-modal-sheet bg-white rounded-t-2xl shadow-2xl z-[71] max-h-[85vh] overflow-y-auto"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="sticky top-0 bg-white px-4 py-4 border-b border-gray-200 flex items-center justify-between">

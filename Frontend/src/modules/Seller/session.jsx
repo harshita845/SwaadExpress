@@ -40,11 +40,12 @@ export function SessionProvider({ children }) {
     setSession({ status: "in", seller: data.seller, role: data.role, permissions: data.permissions, staff: data.staff })
   }, [])
   const signOut = useCallback(async () => {
-    const refreshToken = getModuleRefreshToken("seller")
-    await Promise.allSettled([
-      pushToken.current && sellerApi.del("/push-token", { token: pushToken.current, platform: "web" }),
-      sellerApi.post("/auth/logout", { refreshToken }),
-    ])
+    try {
+      if (pushToken.current) await sellerApi.del("/push-token", { token: pushToken.current, platform: "web" })
+    } catch (err) {
+      if (!err.response) { toast.error("Connect to the internet to log out"); return } // messages would keep coming here
+    }
+    await sellerApi.post("/auth/logout", { refreshToken: getModuleRefreshToken("seller") }).catch(() => {})
     clearModuleAuth("seller")
     setSession(OUT)
   }, [])

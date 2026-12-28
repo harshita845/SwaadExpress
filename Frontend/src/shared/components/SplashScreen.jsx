@@ -5,6 +5,7 @@ const WORDMARK = '/brand/swaadexpress-wordmark.png';
 /**
  * Brand splash: gold wordmark on ink with a metallic sheen.
  * CSS-only (no AnimatePresence), so a fast unmount can't throw removeChild errors.
+ * index.html shows the same picture until the app is loaded: keep the wordmark in the same place there.
  */
 export default function SplashScreen({ onFinish }) {
   const [leaving, setLeaving] = useState(false);
@@ -35,7 +36,7 @@ export default function SplashScreen({ onFinish }) {
       />
       <div className="pointer-events-none absolute inset-4 rounded-[28px] border border-[#D4AF37]/15 md:inset-8" />
 
-      <div className="animate-rise-in relative flex w-full flex-col items-center px-8 text-center">
+      <div className="relative flex w-full flex-col items-center px-8 text-center">
         <div className="animate-gold-pulse absolute h-64 w-64 rounded-full bg-[#D4AF37]/10 blur-[90px] md:h-96 md:w-96" aria-hidden />
 
         <div className="relative w-[78vw] max-w-[560px]">
@@ -53,8 +54,8 @@ export default function SplashScreen({ onFinish }) {
           />
         </div>
 
-        <div className="mt-8 h-px w-40 bg-gradient-to-r from-transparent via-[#D4AF37] to-transparent" />
-        <p className="mt-5 text-[10px] font-semibold uppercase tracking-[0.5em] text-[#E6C35C]/80 md:text-xs">
+        <div className="animate-rise-in mt-8 h-px w-40 bg-gradient-to-r from-transparent via-[#D4AF37] to-transparent" />
+        <p className="animate-rise-in mt-5 text-[10px] font-semibold uppercase tracking-[0.5em] text-[#E6C35C]/80 md:text-xs">
           Taste, delivered with care
         </p>
       </div>

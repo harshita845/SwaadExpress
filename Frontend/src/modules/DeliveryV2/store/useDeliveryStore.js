@@ -64,6 +64,8 @@ export const useDeliveryStore = create(
 
       setAcceptedOrders: (orders = []) => set((state) => {
         const acceptedOrders = Array.isArray(orders) ? orders : [];
+        // The "Well Done!" screen keeps its order: the server no longer lists it.
+        if (state.tripStatus === 'COMPLETED') return { acceptedOrders };
         const selectedId = String(state.activeOrder?._id || state.activeOrder?.orderId || '');
         const activeOrder = acceptedOrders.find((item) => String(item?._id || item?.orderId || '') === selectedId)
           || acceptedOrders[0]

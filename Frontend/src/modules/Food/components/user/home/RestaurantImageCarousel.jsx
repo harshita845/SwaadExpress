@@ -2,8 +2,8 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { AnimatePresence, motion } from "framer-motion";
 import { Sparkles } from "lucide-react";
 import { foodImages } from "@food/constants/images";
+import SlideStrip from "@food/components/user/SlideStrip";
 
-const WEBVIEW_SESSION_CACHE_BUSTER = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 const RestaurantCarouselStateContext = createContext(null);
 
 export function RestaurantCarouselStateProvider({ children }) {
@@ -160,7 +160,7 @@ function getBannerItems(restaurant) {
         discountedPrice = isFlat
           ? Math.max(0, priceNum - discountValue)
           : priceNum * (1 - discountValue / 100);
-        dText = isFlat ? `FLAT â‚¹${discountValue} OFF` : `${discountValue}% OFF`;
+        dText = isFlat ? `FLAT ₹${discountValue} OFF` : `${discountValue}% OFF`;
       } else if (bestGlobalOffer) {
         const discountValue = Number(bestGlobalOffer.discountValue) || 0;
         const isFlat = String(bestGlobalOffer.discountType || "").toUpperCase() === "FLAT";
@@ -171,7 +171,7 @@ function getBannerItems(restaurant) {
           discountedPrice = priceNum - Math.min(priceNum * (discountValue / 100), maxDiscount);
         }
         dText = bestGlobalOffer.title ||
-          (isFlat ? `FLAT â‚¹${discountValue} OFF` : `${discountValue}% OFF`);
+          (isFlat ? `FLAT ₹${discountValue} OFF` : `${discountValue}% OFF`);
       } else if (restaurant?.discount > 0) {
         discountedPrice = priceNum * (1 - restaurant.discount / 100);
         dText = `${restaurant.discount}% OFF`;
@@ -233,19 +233,48 @@ export function RestaurantOfferBanner({ restaurant }) {
   );
 }
 
+/** One picture, with a shimmer until it is there. */
+function Slide({ src, alt, load, first, priority, onFail }) {
+  const [loaded, setLoaded] = useState(false);
+  return (
+    <div className="relative h-full w-full bg-gray-200">
+      {load && (
+        <img
+          // From the cache a picture can be complete before onLoad is listening (WebView).
+          ref={(img) => {
+            if (img?.complete && img.naturalWidth > 0) setLoaded(true);
+          }}
+          src={src}
+          alt={alt}
+          className="h-full w-full object-cover"
+          loading={first && !priority ? "lazy" : "eager"}
+          fetchPriority={first && priority ? "high" : "low"}
+          decoding="async"
+          draggable={false}
+          onLoad={() => setLoaded(true)}
+          onError={onFail}
+        />
+      )}
+      {load && !loaded && (
+        <div className="absolute inset-0 animate-pulse bg-gradient-to-r from-gray-200 via-gray-100 to-gray-200" />
+      )}
+    </div>
+  );
+}
+
+// swipe={false}: inside a row that is swiped as a whole; the pictures then only change by themselves.
 const RestaurantImageCarousel = React.memo(
   ({
     restaurant,
     priority = false,
     autoPlay = false,
+    swipe = true,
     backendOrigin = "",
     className = "h-52 sm:h-60 md:h-64 lg:h-72 xl:h-80",
     roundedClass = "rounded-t-md",
     showRecommended = true,
     onSlideClick = null,
   }) => {
-    const webviewSessionKeyRef = useRef(WEBVIEW_SESSION_CACHE_BUSTER);
-    const imageElementRef = useRef(null);
     const carouselState = useContext(RestaurantCarouselStateContext);
     const setSyncedActiveSlide = carouselState?.setActiveSlide;
 
@@ -349,329 +378,44 @@ const RestaurantImageCarousel = React.memo(
       return result;
     }, [showRecommended, restaurant?.recommendedItems, restaurant?.images, restaurant?.coverImages, restaurant?.image, restaurant?.profileImage, withCacheBuster]);
 
-    const images = useMemo(() => slides.map((s) => s.url), [slides]);
-    const [currentIndex, setCurrentIndex] = useState(0);
-    const [slideDirection, setSlideDirection] = useState(1);
-    const [currentItemIndex, setCurrentItemIndex] = useState(0);
-
-    const bannerItems = useMemo(() => {
-      const items = [];
-
-      // If backend populated dish names inside itemDiscounts, use them directly!
-      if (Array.isArray(restaurant?.itemDiscounts) && restaurant.itemDiscounts.some((d) => d.name)) {
-        restaurant.itemDiscounts.forEach((d) => {
-          if (d.name) {
-            items.push({
-              id: d.itemId,
-              name: d.name,
-              price: d.price || 0,
-            });
-          }
-        });
-      }
-
-      if (items.length === 0 && restaurant?.menu?.sections && Array.isArray(restaurant.menu.sections)) {
-        restaurant.menu.sections.forEach((sec) => {
-          if (Array.isArray(sec.items)) items.push(...sec.items);
-        });
-      }
-
-      if (items.length === 0) {
-        if (Array.isArray(restaurant?.popularItems) && restaurant.popularItems.length > 0) {
-          items.push(...restaurant.popularItems);
-        } else if (Array.isArray(restaurant?.menuItems) && restaurant.menuItems.length > 0) {
-          items.push(...restaurant.menuItems);
-        }
-      }
-
-      if (items.length === 0 && restaurant?.featuredDish) {
-        items.push({
-          name: restaurant.featuredDish,
-          price: restaurant.featuredPrice || 0,
-          originalPrice: restaurant.featuredPrice || 0,
-        });
-      }
-
-      const globalOffers = Array.isArray(restaurant?.offers) ? restaurant.offers : [];
-      let bestGlobalOffer = null;
-      globalOffers.forEach((offer) => {
-        if (!bestGlobalOffer || Number(offer.discountValue) > Number(bestGlobalOffer.discountValue)) {
-          bestGlobalOffer = offer;
-        }
-      });
-
-      const discountedItems = items
-        .map((item) => {
-          let priceNum = Number(item.price || item.originalPrice || 0);
-
-          if (typeof item.price === "string") {
-            const parsed = parseFloat(item.price.replace(/[^0-9.]/g, ""));
-            if (!isNaN(parsed)) priceNum = parsed;
-          }
-
-          let discountedPrice = null;
-          let dText = "SPECIAL OFFER";
-
-          const specificDiscount = Array.isArray(restaurant?.itemDiscounts)
-            ? restaurant.itemDiscounts.find((d) => String(d.itemId) === String(item.id || item._id || item.menuItemId))
-            : null;
-
-          if (specificDiscount) {
-            const discountVal = Number(specificDiscount.discountValue) || 0;
-            const isFlat = String(specificDiscount.discountType || "").toUpperCase() === "FLAT";
-            if (!isFlat) {
-              discountedPrice = priceNum * (1 - discountVal / 100);
-              dText = `${discountVal}% OFF`;
-            } else {
-              discountedPrice = Math.max(0, priceNum - discountVal);
-              dText = `FLAT ₹${discountVal} OFF`;
-            }
-          } else if (!discountedPrice && bestGlobalOffer) {
-            const discountVal = Number(bestGlobalOffer.discountValue) || 0;
-            const isFlat = String(bestGlobalOffer.discountType || "").toUpperCase() === "FLAT";
-            if (!isFlat) {
-              const maxD = Number(bestGlobalOffer.maxDiscount) || Infinity;
-              const calcD = priceNum * (discountVal / 100);
-              const actualD = Math.min(calcD, maxD);
-              discountedPrice = priceNum - actualD;
-              dText = bestGlobalOffer.title || `${discountVal}% OFF`;
-            } else {
-              discountedPrice = Math.max(0, priceNum - discountVal);
-              dText = bestGlobalOffer.title || `FLAT ₹${discountVal} OFF`;
-            }
-          } else if (!discountedPrice && restaurant?.discount > 0) {
-            discountedPrice = priceNum * (1 - restaurant.discount / 100);
-            dText = `${restaurant.discount}% OFF`;
-          } else {
-            const matchingRule = (restaurant?.discountRules || []).find((rule) => {
-              const val = Number(rule.conditionValue);
-              if (rule.conditionType === "PRICE_ABOVE" && priceNum > val) return true;
-              if (rule.conditionType === "PRICE_BELOW" && priceNum < val) return true;
-              return false;
-            });
-            if (matchingRule) {
-              const discountVal = matchingRule.discountValue || 0;
-              discountedPrice = priceNum * (1 - discountVal / 100);
-              dText = `${discountVal}% OFF`;
-            }
-          }
-
-          return {
-            name: item.name,
-            price: priceNum,
-            discountedPrice: discountedPrice,
-            dText: dText,
-          };
-        })
-        .filter((item) => item.discountedPrice !== null && item.discountedPrice < item.price);
-
-      return discountedItems.slice(0, 5);
-    }, [restaurant]);
-
-    useEffect(() => {
-      if (!priority || bannerItems.length <= 1) return;
-      const interval = setInterval(() => {
-        setCurrentItemIndex((prev) => (prev + 1) % bannerItems.length);
-      }, 2000);
-      return () => clearInterval(interval);
-    }, [priority, bannerItems.length]);
-
-    // Auto-slide independently from loading priority. This allows all Home
-    // restaurant cards to rotate without eager-loading every card image.
-    useEffect(() => {
-      if (!autoPlay || images.length <= 1) return;
-      const interval = setInterval(() => {
-        setSlideDirection(1);
-        setCurrentIndex((prev) => (prev + 1) % images.length);
-      }, 2500);
-      return () => clearInterval(interval);
-    }, [autoPlay, images.length]);
-
-    const [loadedBySrc, setLoadedBySrc] = useState({});
-    const [, setAttemptedSrcs] = useState({});
-    const [isImageUnavailable, setIsImageUnavailable] = useState(false);
-    const [showShimmer, setShowShimmer] = useState(true);
-    const [lastGoodSrc, setLastGoodSrc] = useState("");
-    const touchStartX = useRef(0);
-    const touchEndX = useRef(0);
-    const isSwiping = useRef(false);
-
-    const safeIndex =
-      images.length > 0
-        ? ((currentIndex % images.length) + images.length) % images.length
-        : 0;
-    const currentSlide = slides[safeIndex] || null;
-    const primarySrc = images[safeIndex] || "";
-    const displaySrc = primarySrc;
-    const renderSrc = displaySrc || lastGoodSrc;
+    const [failed, setFailed] = useState([]);
+    const pictures = useMemo(() => slides.filter((slide) => !failed.includes(slide.url)), [slides, failed]);
+    const [index, setIndex] = useState(0);
+    const strip = useRef(null);
+    const currentSlide = pictures[index] || pictures[0] || null;
 
     useEffect(() => {
       setSyncedActiveSlide?.(currentSlide);
     }, [setSyncedActiveSlide, currentSlide]);
 
-    // Reset transient image state when restaurant or source list changes.
-    useEffect(() => {
-      setCurrentIndex(0);
-      setLoadedBySrc({});
-      setAttemptedSrcs({});
-      setIsImageUnavailable(images.length === 0);
-      setShowShimmer(images.length > 0);
-    }, [restaurant?.id, restaurant?.slug, restaurant?.updatedAt, images]);
-
-    // Clear sticky successful source only when card identity changes.
-    useEffect(() => {
-      setLastGoodSrc("");
-    }, [restaurant?.id, restaurant?.slug]);
-
-    // WebView can serve from cache without firing onLoad; handle already-complete images.
-    useEffect(() => {
-      if (!renderSrc) return;
-      const imgEl = imageElementRef.current;
-      if (!imgEl) return;
-
-      setShowShimmer(true);
-      const shimmerTimeout = setTimeout(() => {
-        setShowShimmer(false);
-      }, 2500);
-
-      if (imgEl.complete) {
-        if (imgEl.naturalWidth > 0) {
-          setLoadedBySrc((prev) =>
-            prev[renderSrc] ? prev : { ...prev, [renderSrc]: true },
-          );
-          setLastGoodSrc(renderSrc);
-          setShowShimmer(false);
-        } else {
-          setAttemptedSrcs((prev) => ({ ...prev, [renderSrc]: true }));
-        }
-      }
-      return () => clearTimeout(shimmerTimeout);
-    }, [renderSrc]);
-
-    // Handle touch events for swipe
-    const handleTouchStart = (e) => {
-      touchStartX.current = e.touches[0].clientX;
-      isSwiping.current = false;
-    };
-
-    const handleTouchMove = (e) => {
-      const currentX = e.touches[0].clientX;
-      const diff = touchStartX.current - currentX;
-
-      if (Math.abs(diff) > 10) {
-        isSwiping.current = true;
-      }
-    };
-
-    const handleTouchEnd = (e) => {
-      if (!isSwiping.current) return;
-
-      touchEndX.current = e.changedTouches[0].clientX;
-      const diff = touchStartX.current - touchEndX.current;
-      const minSwipeDistance = 85;
-
-      if (Math.abs(diff) > minSwipeDistance) {
-        if (diff > 0) {
-          // Swipe left - next image
-          setSlideDirection(1);
-          setCurrentIndex((prev) => (prev + 1) % images.length);
-        } else {
-          // Swipe right - previous image
-          setSlideDirection(-1);
-          setCurrentIndex((prev) => (prev - 1 + images.length) % images.length);
-        }
-      }
-
-      isSwiping.current = false;
-      touchStartX.current = 0;
-      touchEndX.current = 0;
-    };
-
-    const handleCarouselClick = (e) => {
-      if (onSlideClick && currentSlide) {
-        onSlideClick(currentSlide, e);
-      }
-    };
-
-    const showMultipleImages = images.length > 1;
-
     return (
       <div
         className={`relative ${className} w-full overflow-hidden ${roundedClass} flex-shrink-0 group`}
-        onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
-        onTouchEnd={handleTouchEnd}
-        onClick={handleCarouselClick}
+        onClick={(event) => {
+          if (onSlideClick && currentSlide) onSlideClick(currentSlide, event);
+        }}
       >
-        {showShimmer && !isImageUnavailable && Boolean(renderSrc) && (
-          <div className="absolute inset-0 z-[1] overflow-hidden bg-gray-200">
-            <div className="h-full w-full animate-pulse bg-gradient-to-r from-gray-200 via-gray-100 to-gray-200" />
-          </div>
-        )}
-
         <div className="absolute inset-0 transition-transform duration-700 ease-out group-hover:scale-110">
-          <AnimatePresence initial={false} custom={slideDirection}>
-            {renderSrc && (
-              <motion.div
-                key={`${safeIndex}-${primarySrc}`}
-                custom={slideDirection}
-                variants={{
-                  enter: (direction) => ({ x: direction > 0 ? "100%" : "-100%" }),
-                  center: { x: 0 },
-                  exit: (direction) => ({ x: direction > 0 ? "-100%" : "100%" }),
-                }}
-                initial="enter"
-                animate="center"
-                exit="exit"
-                transition={{ duration: 1.05, ease: [0.22, 1, 0.36, 1] }}
-                className="absolute inset-0 will-change-transform"
-              >
-                <img
-                  ref={imageElementRef}
-                  src={renderSrc}
-                  alt={`${restaurant?.name || "Restaurant"} - Image ${safeIndex + 1}`}
-                  className="w-full h-full object-cover"
-                  loading={priority ? "eager" : "lazy"}
-                  fetchPriority={priority ? "high" : "low"}
-                  decoding="async"
-                  onLoad={() => {
-                    setLoadedBySrc((prev) => ({ ...prev, [renderSrc]: true }));
-                    setLastGoodSrc(renderSrc);
-                    setShowShimmer(false);
-                  }}
-                  onError={() => {
-                    setAttemptedSrcs((prev) => {
-                      const next = { ...prev, [primarySrc]: true };
-                      const attemptedCount = Object.keys(next).length;
-
-                      if (attemptedCount >= images.length) {
-                        setIsImageUnavailable(true);
-                      } else if (images.length > 1) {
-                        setSlideDirection(1);
-                        setCurrentIndex((prevIndex) => (prevIndex + 1) % images.length);
-                      }
-
-                      return next;
-                    });
-                    if (images.length === 1) {
-                      setIsImageUnavailable(true);
-                    }
-                  }}
-                />
-              </motion.div>
+          <SlideStrip
+            key={restaurant?.id || restaurant?.slug}
+            ref={strip}
+            count={pictures.length}
+            every={autoPlay ? 2500 : 0}
+            swipe={swipe}
+            onChange={setIndex}
+          >
+            {(i, near) => (
+              <Slide
+                key={pictures[i].url}
+                src={pictures[i].url}
+                alt={`${restaurant?.name || "Restaurant"} - Image ${i + 1}`}
+                load={near}
+                first={i === 0}
+                priority={priority}
+                onFail={() => setFailed((urls) => [...urls, pictures[i].url])}
+              />
             )}
-          </AnimatePresence>
-
-          {/* Secretly preload the next image to prevent white flash on swipe */}
-          {images.length > 1 && (
-            <img
-              src={images[(currentIndex + 1) % images.length]}
-              className="hidden"
-              alt="preload next"
-              aria-hidden="true"
-              decoding="async"
-            />
-          )}
+          </SlideStrip>
         </div>
 
         {/* Veg / non-veg marker for the currently visible dish */}
@@ -697,32 +441,30 @@ const RestaurantImageCarousel = React.memo(
           </div>
         )}
 
-        {isImageUnavailable && (
+        {pictures.length === 0 && (
           <div className="absolute inset-0 z-[2] flex items-center justify-center bg-gray-100">
             <span className="text-xs text-gray-500">Image unavailable</span>
           </div>
         )}
 
         {/* Image Indicators - only show if more than 1 image */}
-        {showMultipleImages && (
+        {pictures.length > 1 && (
           <div className="absolute bottom-2.5 right-2.5 flex items-center gap-1 rounded-full bg-black/35 px-1.5 py-1 backdrop-blur-sm z-10">
-            {images.map((_, index) => (
+            {pictures.map((slide, i) => (
               <button
-                key={index}
+                key={`${i}-${slide.url}`}
+                type="button"
                 onClick={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
-                  setSlideDirection(index > safeIndex ? 1 : -1);
-                  setCurrentIndex(index);
+                  strip.current?.show(i);
                 }}
                 className="flex items-center justify-center focus:outline-none group/btn"
-                aria-label={`Go to image ${index + 1}`}
+                aria-label={`Go to image ${i + 1}`}
               >
                 <div
                   className={`h-1.5 rounded-full transition-all duration-300 ${
-                    index === currentIndex
-                      ? "w-4 bg-white"
-                      : "w-1.5 bg-white/55 group-hover/btn:bg-white/80"
+                    i === index ? "w-4 bg-white" : "w-1.5 bg-white/55 group-hover/btn:bg-white/80"
                   }`}
                 />
               </button>
@@ -731,11 +473,10 @@ const RestaurantImageCarousel = React.memo(
         )}
 
         {/* Gradient Overlay on Hover */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
 
         {/* Shine Effect */}
-        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent -translate-x-full transition-transform duration-1000 group-hover:animate-shine" />
-
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent -translate-x-full transition-transform duration-1000 group-hover:animate-shine" />
       </div>
     );
   },

@@ -1,16 +1,16 @@
 import { useState, useEffect, useMemo, useRef, useCallback, memo } from "react";
 import { useNavigate } from "react-router-dom";
-import { UtensilsCrossed, ChevronRight, X } from "lucide-react";
+import { ChevronRight, CircleX, Clock, X } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
 const CookingAnimation = memo(() => (
   <div className="relative w-12 h-12 flex items-center justify-center rounded-xl bg-orange-50 border border-orange-100 overflow-visible shadow-[0_4px_15px_rgba(235,89,14,0.15)] shrink-0">
     <div className="absolute -top-3 flex gap-1.5">
-      <motion.div animate={{ opacity: [0, 0.8, 0], y: [0, -8, -12], scale: [0.8, 1.2, 1] }} transition={{ duration: 1.5, repeat: Infinity, delay: 0, ease: "easeOut" }} className="w-1.5 h-3 bg-orange-400/60 rounded-full blur-[1px]" />
-      <motion.div animate={{ opacity: [0, 0.8, 0], y: [0, -10, -15], scale: [0.8, 1.2, 1] }} transition={{ duration: 1.5, repeat: Infinity, delay: 0.5, ease: "easeOut" }} className="w-1.5 h-3 bg-orange-400/60 rounded-full blur-[1px]" />
-      <motion.div animate={{ opacity: [0, 0.8, 0], y: [0, -8, -12], scale: [0.8, 1.2, 1] }} transition={{ duration: 1.5, repeat: Infinity, delay: 1, ease: "easeOut" }} className="w-1.5 h-3 bg-orange-400/60 rounded-full blur-[1px]" />
+      {[0, 0.5, 1].map((delay) => (
+        <div key={delay} style={{ animationDelay: `${delay}s` }} className="cook-steam w-1.5 h-3 bg-orange-400/60 rounded-full blur-[1px]" />
+      ))}
     </div>
-    <motion.div animate={{ rotate: [-2, 2, -2] }} transition={{ duration: 0.6, repeat: Infinity, ease: "easeInOut" }} className="relative z-10 mt-1">
+    <div className="cook-wobble relative z-10 mt-1">
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-primary drop-shadow-sm">
         {/* Cooker Body */}
         <path d="M6 10h12v6a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4v-6z" />
@@ -24,20 +24,23 @@ const CookingAnimation = memo(() => (
         {/* Sub Handle (Left) */}
         <path d="M5 10H3v2h2" />
       </svg>
-    </motion.div>
+    </div>
     {/* Flame below */}
-    <motion.div animate={{ opacity: [0.4, 0.8, 0.4], scaleX: [0.8, 1.2, 0.8] }} transition={{ duration: 0.6, repeat: Infinity, ease: "easeInOut" }} className="absolute bottom-0 w-full flex justify-center z-0">
+    <div className="cook-flame absolute bottom-0 w-full flex justify-center z-0">
       <div className="w-4 h-1 bg-primary blur-[2px] rounded-full" />
-    </motion.div>
+    </div>
   </div>
 ));
 
 import { useOrders } from "@food/context/OrdersContext";
 import { orderAPI } from "@food/api";
+import { isModuleAuthenticated } from "@food/utils/auth";
 import {
   patchOrderFromSocketPayload,
+  socketPayloadHasNewRider,
   socketPayloadNeedsRefetch,
 } from "@food/utils/orderSocketPatch";
+import { subscribeUserSocketConnection } from "@food/utils/userSocketManager";
 
 const getOrderKey = (order) => order?.id || order?._id || order?.orderId || null;
 
@@ -87,12 +90,54 @@ const TERMINAL_STATUSES = new Set([
   "dead",
 ]);
 
+/** Refused by the restaurant or cancelled by the team; the customer's own cancellation needs no notice. */
+const REFUSED_STATUSES = new Set([
+  "cancelled",
+  "canceled",
+  "cancelled_by_restaurant",
+  "canceled_by_restaurant",
+  "cancelled_by_admin",
+  "canceled_by_admin",
+]);
+const isRefusedOrder = (order) => REFUSED_STATUSES.has(getOrderStatus(order));
+
+const placedAtOf = (order) => new Date(order?.createdAt || order?.orderDate || order?.date || 0).getTime() || 0;
+/** The number the restaurant sees as well, e.g. "FOD-1234567". */
+const numberOf = (order) => [order?.orderId, order?.order_id].find((v) => /^[A-Z]+-\d+$/.test(String(v || ""))) || "";
+
+const LOCAL_GRACE_MS = 10 * 60 * 1000;
+
+// An order the restaurant has not answered is "waiting", never "preparing" (same texts as the app).
+const WAITING_TEXT = "Waiting for the restaurant to accept";
+const STATUS_TEXT = {
+  created: WAITING_TEXT,
+  pending: WAITING_TEXT,
+  placed: WAITING_TEXT,
+  confirmed: "Order confirmed",
+  accepted: "Order confirmed",
+  preparing: "Preparing your order",
+  ready: "Ready for pickup",
+  ready_for_pickup: "Ready for pickup",
+  reached_pickup: "Delivery partner reached restaurant",
+  at_pickup: "Delivery partner reached restaurant",
+  picked_up: "On the way",
+  out_for_delivery: "On the way",
+  en_route_to_delivery: "On the way",
+  reached_drop: "Arrived near you",
+  at_drop: "Arrived near you",
+  cancelled_by_restaurant: "Cancelled by the restaurant",
+  canceled_by_restaurant: "Cancelled by the restaurant",
+};
+const getStatusText = (order) =>
+  STATUS_TEXT[getOrderStatus(order)] ||
+  (isRefusedOrder(order) ? "Order cancelled" : STATUS_TEXT[getOrderPhase(order)] || "Order placed");
+
 const isActiveOrder = (order) => {
   if (!order) return false;
   const status = getOrderStatus(order);
   const phase = getOrderPhase(order);
   if (TERMINAL_STATUSES.has(status)) return false;
-  if (phase === "completed" || phase === "delivered") return false;
+  if (["completed", "delivered", "cancelled", "canceled"].includes(phase)) return false;
   // Online-payment order whose payment never completed: nothing to track.
   const paymentMethod = String(order?.payment?.method || order?.paymentMethod || "").toLowerCase();
   const paymentStatus = String(order?.payment?.status || order?.paymentStatus || "").toLowerCase();
@@ -142,17 +187,29 @@ function OrderTrackingCardInner({ hasBottomNav = true }) {
   const { orders: contextOrders } = useOrders();
   const [timeRemaining, setTimeRemaining] = useState(null);
   const [apiOrders, setApiOrders] = useState([]);
-  const [hasFetchedApi, setHasFetchedApi] = useState(false);
+  const [fetchedAt, setFetchedAt] = useState(0);
+  const hasFetchedApi = fetchedAt > 0;
   const [activeOrderOverride, setActiveOrderOverride] = useState(null);
+  const overrideAtRef = useRef(0);
+  const [shownKey, setShownKey] = useState(null); // the order this card showed last
+  const [dismissedKey, setDismissedKey] = useState(null);
   const lastRefreshRef = useRef(0);
   const lastApiFingerprintRef = useRef("");
   const activeOrderKeyRef = useRef("");
   const activeOrderSnapshotRef = useRef(null);
   const [invalidOrderIds, setInvalidOrderIds] = useState(new Set());
 
+  // A live update of one order; it counts until the order list is loaded again.
+  const applyOverride = useCallback((next) => {
+    overrideAtRef.current = Date.now();
+    setActiveOrderOverride(next);
+  }, []);
+
   const fetchOrders = useCallback(async () => {
+    const startedAt = Date.now();
     try {
-      const response = await orderAPI.getOrders({ limit: 10, page: 1 });
+      // Without a login there are no orders to ask for.
+      const response = isModuleAuthenticated("user") ? await orderAPI.getOrders({ limit: 10, page: 1 }) : null;
       let nextOrders = [];
 
       if (response?.data?.success && response?.data?.data?.orders) {
@@ -173,6 +230,11 @@ function OrderTrackingCardInner({ hasBottomNav = true }) {
         lastApiFingerprintRef.current = fp;
         setApiOrders(list);
       }
+      // The list knows changes this page missed (no connection, tab in the background).
+      setActiveOrderOverride((prev) => {
+        const listed = prev && list.some((o) => getOrderKey(o) === getOrderKey(prev));
+        return listed && overrideAtRef.current < startedAt ? null : prev;
+      });
     } catch (error) {
       if (error?.response?.status === 401) {
         localStorage.removeItem("user_accessToken");
@@ -183,17 +245,36 @@ function OrderTrackingCardInner({ hasBottomNav = true }) {
         setApiOrders([]);
       }
     } finally {
-      setHasFetchedApi(true);
+      setFetchedAt(Date.now());
     }
   }, []);
 
+  // Every 90 s, and at once when the live connection comes back: a refusal in between must not leave an old
+  // text on the card. Without a live connection an open order is asked for every 15 s.
   useEffect(() => {
+    let askedAt = Date.now();
+    let isLive = false;
+    let wasLive = false;
+    const ask = () => {
+      if (document.hidden) return;
+      askedAt = Date.now();
+      fetchOrders();
+    };
     fetchOrders();
     const interval = setInterval(() => {
-      if (document.hidden) return;
-      fetchOrders();
-    }, 90000);
-    return () => clearInterval(interval);
+      const every = !isLive && activeOrderKeyRef.current ? 15000 : 90000;
+      if (Date.now() - askedAt >= every - 1000) ask();
+    }, 15000);
+    const stopListening = subscribeUserSocketConnection((connected) => {
+      const isBack = connected && !isLive && wasLive;
+      isLive = connected;
+      if (connected) wasLive = true;
+      if (isBack) ask();
+    });
+    return () => {
+      clearInterval(interval);
+      stopListening();
+    };
   }, [fetchOrders]);
 
   const uniqueOrders = useMemo(() => {
@@ -202,7 +283,6 @@ function OrderTrackingCardInner({ hasBottomNav = true }) {
     const serverKeys = new Set();
     (apiOrders || []).forEach((o) => idsOf(o).forEach((id) => serverKeys.add(id)));
     const seen = new Set();
-    const LOCAL_GRACE_MS = 10 * 60 * 1000;
 
     // The server is the source of truth. A locally saved order (localStorage "userOrders") is only
     // used when the server doesn't know it yet: an order placed moments ago. Otherwise a stale
@@ -212,7 +292,7 @@ function OrderTrackingCardInner({ hasBottomNav = true }) {
       if (ids.some((id) => serverKeys.has(id))) return false;
       // Age check applies even before the server list arrives (or if that request hangs).
       const placedAt = new Date(order?.createdAt || order?.orderDate || order?.date || 0).getTime();
-      return Number.isFinite(placedAt) && Date.now() - placedAt < LOCAL_GRACE_MS;
+      return Number.isFinite(placedAt) && fetchedAt - placedAt < LOCAL_GRACE_MS;
     });
 
     return [...apiOrders, ...localOrders].filter((order) => {
@@ -235,16 +315,22 @@ function OrderTrackingCardInner({ hasBottomNav = true }) {
       seen.add(key);
       return true;
     });
-  }, [contextOrders, apiOrders, invalidOrderIds, hasFetchedApi]);
+  }, [contextOrders, apiOrders, invalidOrderIds, fetchedAt, hasFetchedApi]);
 
-  const activeOrder = useMemo(() => {
-    const candidate = uniqueOrders.find((order) => isActiveOrder(order)) || null;
-    if (!candidate) return null;
-    const overrideKey = getOrderKey(activeOrderOverride);
-    const candidateKey = getOrderKey(candidate);
-    if (overrideKey && candidateKey && overrideKey === candidateKey) return activeOrderOverride;
-    return candidate;
-  }, [uniqueOrders, activeOrderOverride]);
+  const overrideKey = getOrderKey(activeOrderOverride);
+  const currentOrders = useMemo(
+    () => (overrideKey ? uniqueOrders.map((o) => (getOrderKey(o) === overrideKey ? activeOrderOverride : o)) : uniqueOrders),
+    [uniqueOrders, overrideKey, activeOrderOverride],
+  );
+  const activeOrder = useMemo(() => currentOrders.find(isActiveOrder) || null, [currentOrders]);
+  const activeKey = getOrderKey(activeOrder);
+  // The order on this card was refused: say so until it is opened or closed, also when an older order is still
+  // open. Otherwise that one's "Preparing your order" reads as if the refused order went on.
+  const shownOrder = shownKey ? currentOrders.find((o) => getOrderKey(o) === shownKey) : null;
+  const isAnnounced = isRefusedOrder(shownOrder) && dismissedKey !== shownKey && placedAtOf(activeOrder) <= placedAtOf(shownOrder);
+  const cardOrder = isAnnounced ? shownOrder : activeOrder;
+  if (!isAnnounced && activeKey && activeKey !== shownKey) setShownKey(activeKey);
+  const hasOtherOpen = currentOrders.some((o) => o !== cardOrder && isActiveOrder(o));
 
   useEffect(() => {
     const key = String(getOrderKey(activeOrder) || "");
@@ -257,25 +343,25 @@ function OrderTrackingCardInner({ hasBottomNav = true }) {
       const detail = event?.detail || {};
       const incomingKey = String(detail?.orderMongoId || detail?.orderId || "").trim();
       const currentKey = activeOrderKeyRef.current;
-      if (!incomingKey || !currentKey) return;
-      if (incomingKey !== currentKey) return;
+      if (!incomingKey) return;
+      if (incomingKey !== currentKey) {
+        await fetchOrders(); // another order of this customer, maybe placed on another device
+        if (isRefusedOrder(detail)) setShownKey(incomingKey);
+        return;
+      }
 
-      const snap = activeOrderSnapshotRef.current;
-
-      setActiveOrderOverride((prev) =>
-        patchOrderFromSocketPayload(prev || snap || {}, detail),
-      );
+      applyOverride(patchOrderFromSocketPayload(activeOrderSnapshotRef.current || {}, detail));
 
       const needsRefetch = socketPayloadNeedsRefetch(detail, detail?.orderStatus);
       const now = Date.now();
       if (!needsRefetch) return;
-      if (now - lastRefreshRef.current < 30000) return;
+      if (!socketPayloadHasNewRider(detail) && now - lastRefreshRef.current < 30000) return;
       lastRefreshRef.current = now;
 
       try {
-        const response = await orderAPI.getOrderDetails(incomingKey);
+        const response = await orderAPI.getOrderDetails(incomingKey, { force: true });
         const fresh = response?.data?.data?.order || response?.data?.order || response?.data?.data || null;
-        if (fresh) setActiveOrderOverride(fresh);
+        if (fresh) applyOverride(fresh);
       } catch (error) {
         if (error?.response?.status === 404 || error?.response?.status === 400) {
           setInvalidOrderIds((prev) => {
@@ -298,7 +384,7 @@ function OrderTrackingCardInner({ hasBottomNav = true }) {
       window.removeEventListener("orderStatusNotification", handleOrderStatusNotification);
       window.removeEventListener("order-placed", handleOrderPlaced);
     };
-  }, [fetchOrders]);
+  }, [applyOverride, fetchOrders]);
 
   useEffect(() => {
     if (!activeOrder) {
@@ -352,7 +438,7 @@ function OrderTrackingCardInner({ hasBottomNav = true }) {
           const fresh = response?.data?.data?.order || response?.data?.order || response?.data?.data || null;
           if (!fresh) continue;
           if (!isActiveOrder(fresh)) markInvalid();
-          else setActiveOrderOverride(fresh);
+          else applyOverride(fresh);
           return;
         } catch (error) {
           const status = error?.response?.status;
@@ -362,78 +448,51 @@ function OrderTrackingCardInner({ hasBottomNav = true }) {
       }
       markInvalid();
     })();
-  }, [activeOrder, apiOrders, invalidOrderIds]);
+  }, [activeOrder, apiOrders, applyOverride, invalidOrderIds]);
 
-  // Coming back to the tab: refresh the order list so a delivered/cancelled order disappears.
+  // Coming back to the tab or online again: refresh the order list so a delivered/cancelled order disappears.
   useEffect(() => {
     const onVisible = () => {
       if (document.visibilityState === "visible") fetchOrders();
     };
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("focus", onVisible);
+    window.addEventListener("online", onVisible);
     return () => {
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("focus", onVisible);
+      window.removeEventListener("online", onVisible);
     };
   }, [fetchOrders]);
-
-  const [dismissedKey, setDismissedKey] = useState(null);
 
   // Only show what the server has confirmed: an order present in the server list, or one the
   // server returned as still active when asked directly (activeOrderOverride). A copy saved in the
   // browser is never shown on its own, so a reload can't flash a stale "Preparing your order"
   // for an order that was delivered while the list was still loading.
-  const displayOrder = (() => {
-    if (!activeOrder || !hasFetchedApi) return null;
-    const ids = [activeOrder?.id, activeOrder?._id, activeOrder?.orderId, activeOrder?.orderMongoId]
-      .map((v) => String(v || ""))
-      .filter(Boolean);
-    const inServerList = apiOrders.some((o) =>
-      [o?.id, o?._id, o?.orderId, o?.orderMongoId].some((v) => v && ids.includes(String(v))),
-    );
-    const confirmedDirectly =
-      activeOrderOverride && getOrderKey(activeOrderOverride) === getOrderKey(activeOrder);
-    if (!inServerList && !confirmedDirectly) return null;
-    return isActiveOrder(activeOrder) ? activeOrder : null;
-  })();
-
-  if (!displayOrder) {
-    return null;
-  }
-
-  const currentOrderKey = activeOrder.id || activeOrder._id || activeOrder.orderId;
-  if (dismissedKey === currentOrderKey) {
-    return null;
-  }
-
-  const orderStatus = getOrderStatus(activeOrder) || "preparing";
-  const orderPhase = getOrderPhase(activeOrder);
-  if (TERMINAL_STATUSES.has(orderStatus) || orderPhase === "cancelled" || orderPhase === "canceled") {
+  const currentOrderKey = getOrderKey(cardOrder);
+  const isConfirmed =
+    hasFetchedApi &&
+    (overrideKey === currentOrderKey ||
+      apiOrders.some((o) => [o?.id, o?._id, o?.orderId, o?.orderMongoId].some((v) => v && String(v) === String(currentOrderKey))));
+  if (!cardOrder || !isConfirmed || dismissedKey === currentOrderKey) {
     return null;
   }
 
   const restaurantName =
-    (typeof activeOrder.restaurant === "string" && activeOrder.restaurant) ||
-    activeOrder.restaurantName ||
-    activeOrder.restaurantId?.restaurantName ||
-    activeOrder.restaurant?.restaurantName ||
-    activeOrder.restaurant?.name ||
+    (typeof cardOrder.restaurant === "string" && cardOrder.restaurant) ||
+    cardOrder.restaurantName ||
+    cardOrder.restaurantId?.restaurantName ||
+    cardOrder.restaurant?.restaurantName ||
+    cardOrder.restaurant?.name ||
     "Restaurant";
-  const statusText = (() => {
-    const s = String(orderStatus);
-    const p = String(orderPhase);
+  const statusText = getStatusText(cardOrder);
+  const isRefused = isRefusedOrder(cardOrder);
+  const isWaiting = statusText === WAITING_TEXT;
 
-    if (s === "confirmed") return "Order confirmed";
-    if (s === "preparing" || s === "created" || s === "pending") return "Preparing your order";
-    if (s === "ready_for_pickup") return "Ready for pickup";
-
-    if (s === "reached_pickup" || p === "at_pickup") return "Delivery partner reached restaurant";
-    if (s === "picked_up" || p === "en_route_to_delivery") return "On the way";
-    if (s === "reached_drop" || p === "at_drop") return "Arrived near you";
-
-    if (s === "delivered" || p === "delivered" || p === "completed") return "Delivered";
-    return "Preparing your order";
-  })();
+  const openOrder = () => {
+    if (isRefused) setDismissedKey(currentOrderKey); // seen
+    navigate(`/food/user/orders/${currentOrderKey}`);
+  };
 
   return (
     <AnimatePresence>
@@ -444,12 +503,8 @@ function OrderTrackingCardInner({ hasBottomNav = true }) {
         transition={{ type: "spring", damping: 25, stiffness: 200 }}
         className={`fixed ${hasBottomNav ? "bottom-20" : "bottom-6"} md:bottom-6 left-4 right-4 md:left-auto md:right-6 md:w-[400px] z-[9999]`}
       >
-        <div 
-          onClick={() =>
-            navigate(
-              `/food/user/orders/${activeOrder.id || activeOrder._id || activeOrder.orderId}`,
-            )
-          }
+        <div
+          onClick={openOrder}
           className="relative bg-white/95 backdrop-blur-xl rounded-[20px] p-4 shadow-[0_8px_30px_rgba(235,89,14,0.15)] border border-orange-100/60 overflow-visible cursor-pointer group"
         >
           {/* Subtle gradient background mesh */}
@@ -463,26 +518,39 @@ function OrderTrackingCardInner({ hasBottomNav = true }) {
           </button>
 
           <div className="flex items-center gap-4 relative z-10 w-full">
-            <CookingAnimation />
+            {isRefused ? (
+              <div className="w-12 h-12 flex items-center justify-center rounded-xl bg-red-50 border border-red-200 shrink-0">
+                <CircleX className="w-[26px] h-[26px] text-red-600" />
+              </div>
+            ) : isWaiting ? (
+              <div className="w-12 h-12 flex items-center justify-center rounded-xl bg-orange-50 border border-orange-100 shadow-[0_4px_15px_rgba(235,89,14,0.15)] shrink-0">
+                <Clock className="w-[26px] h-[26px] text-primary" />
+              </div>
+            ) : (
+              <CookingAnimation />
+            )}
 
             <div className="flex-1 min-w-0 pr-4">
               <p className="text-gray-900 font-bold text-base md:text-lg truncate tracking-tight">{restaurantName}</p>
               <div className="flex items-center gap-1.5 mt-0.5">
-                <p className="text-gray-500 font-medium text-xs md:text-sm truncate">{statusText}</p>
+                <p className={`text-xs md:text-sm truncate ${isRefused ? "text-red-600 font-semibold" : "text-gray-500 font-medium"}`}>{statusText}</p>
                 <ChevronRight className="w-3.5 h-3.5 text-primary shrink-0 group-hover:translate-x-1 transition-transform" />
               </div>
+              {hasOtherOpen && numberOf(cardOrder) && <p className="mt-0.5 text-[11px] font-medium text-gray-400 truncate">{numberOf(cardOrder)}</p>}
             </div>
 
-            <div className="bg-gradient-to-br from-primary to-[#D94E0A] shadow-lg shadow-primary/20 rounded-xl px-4 py-2 shrink-0 flex flex-col items-center justify-center border border-orange-200">
-              <p className="text-orange-50 text-[10px] font-bold uppercase tracking-wider opacity-95 leading-tight mb-[2px]">
-                arriving in
-              </p>
-              <p className="text-white text-base md:text-[17px] font-black leading-tight drop-shadow-sm">
-                {timeRemaining !== null
-                  ? `${Math.max(1, timeRemaining)} min`
-                  : "--"}
-              </p>
-            </div>
+            {!isRefused && !isWaiting && (
+              <div className="bg-gradient-to-br from-primary to-[#D94E0A] shadow-lg shadow-primary/20 rounded-xl px-4 py-2 shrink-0 flex flex-col items-center justify-center border border-orange-200">
+                <p className="text-orange-50 text-[10px] font-bold uppercase tracking-wider opacity-95 leading-tight mb-[2px]">
+                  arriving in
+                </p>
+                <p className="text-white text-base md:text-[17px] font-black leading-tight drop-shadow-sm">
+                  {timeRemaining !== null
+                    ? `${Math.max(1, timeRemaining)} min`
+                    : "--"}
+                </p>
+              </div>
+            )}
           </div>
         </div>
       </motion.div>

@@ -2,7 +2,8 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Toaster } from 'sonner'
 import App from './app/App.jsx'
-import { isModuleAuthenticated } from './modules/Food/utils/auth.js'
+import { isLoadingAhead, loadLikelyPages, loadOpenedPage } from './app/pageParts.js'
+import { followAccountChanges, isModuleAuthenticated } from './modules/Food/utils/auth.js'
 import './shared/styles/global.css'
 import './modules/Food/utils/mapsCompat.js'
 
@@ -84,6 +85,7 @@ function bootstrapNativeHashRoute() {
 }
 
 bootstrapNativeHashRoute()
+followAccountChanges()
 
 // ─── Suppress known non-critical errors ──────────────────────────────────────
 
@@ -172,6 +174,7 @@ window.addEventListener('unhandledrejection', (event) => {
 
 window.addEventListener('vite:preloadError', (event) => {
   event.preventDefault()
+  if (isLoadingAhead()) return
   const reloadKey = 'vite_preload_error_reload_count'
   const reloadCount = parseInt(sessionStorage.getItem(reloadKey) || '0', 10)
   
@@ -191,13 +194,14 @@ import { initPixel } from './services/analytics/fbPixel.js'
 const rootElement = document.getElementById('root')
 if (!rootElement) throw new Error('Root element not found')
 
-// Load public keys (Maps, Firebase) from the backend before rendering.
+// Load public keys (Maps, Firebase) from the backend before rendering, together with the parts of the opened page.
 // Instant when a cached copy exists; never blocks for more than a few seconds.
-loadPublicConfig().finally(() => {
+Promise.all([loadPublicConfig(), loadOpenedPage()]).finally(() => {
   initPixel() // Meta Pixel, only if FB_PIXEL_ID is set in the admin panel
   createRoot(rootElement).render(
     <AppProviders>
       <App />
     </AppProviders>
   )
+  loadLikelyPages()
 })

@@ -81,7 +81,7 @@ function CouponSheet({ onPick, onClose }) {
   return (
     <Sheet title="Coupons" onClose={onClose}>
       <form onSubmit={(e) => { e.preventDefault(); if (code.trim()) onPick(code.trim().toUpperCase()) }} className="mb-4 flex gap-2">
-        <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Enter a coupon code" aria-label="Coupon code" maxLength={30} className={cn(INPUT, "uppercase placeholder:normal-case !py-2.5 text-sm")} />
+        <input name="coupon" value={code} onChange={(e) => setCode(e.target.value)} placeholder="Enter a coupon code" aria-label="Coupon code" maxLength={30} className={cn(INPUT, "uppercase placeholder:normal-case !py-2.5 text-sm")} />
         <Button type="submit" className="!py-2.5" disabled={!code.trim()}>Apply</Button>
       </form>
       <Loaded query={query}>
@@ -268,7 +268,7 @@ export default function Cart() {
                 </Box>
               ))}
               {visibleShops.length > 1 && <p className={cn("px-1 text-xs sm:text-sm", SOFT_TEXT)}>Your items come from {visibleShops.length} shops, so they arrive as {visibleShops.length} deliveries.</p>}
-              <Box title="Note for the rider"><input value={instructions} onChange={(e) => setInstructions(e.target.value)} maxLength={500} placeholder="For example: ring the bell, second floor" aria-label="Note for the rider" className={cn(INPUT, "!py-2.5 !text-sm sm:!py-3 sm:!text-base")} /></Box>
+              <Box title="Note for the rider"><input name="instructions" value={instructions} onChange={(e) => setInstructions(e.target.value)} maxLength={500} placeholder="For example: ring the bell, second floor" aria-label="Note for the rider" className={cn(INPUT, "!py-2.5 !text-sm sm:!py-3 sm:!text-base")} /></Box>
               <Box title="Tip your rider">
                 <div className="flex flex-wrap gap-1.5 sm:gap-2">
                   {TIPS.map((t) => <button key={t} type="button" aria-pressed={tip === t} onClick={() => setTip(tip === t ? 0 : t)} className={cn("rounded-full border px-3 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-sm font-bold", tip === t ? "border-transparent bg-gold-gradient text-[#17130B]" : "border-[#ECE5D3] dark:border-[#2A2418]")}>{money(t)}</button>)}

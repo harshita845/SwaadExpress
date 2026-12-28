@@ -7,12 +7,13 @@ import { useAppLocation } from "@food/hooks/useAppLocation"
 export default function BottomNavigation() {
   const location = useLocation()
   const pathname = location.pathname
-  const { zoneId } = useAppLocation()
+  const { zoneId, loading: zoneLoading } = useAppLocation()
   const [under250PriceLimit, setUnder250PriceLimit] = useState(250)
   const [showDining, setShowDining] = useState(true)
 
   // Fetch landing settings to get dynamic price limit and features
   useEffect(() => {
+    if (zoneLoading) return undefined
     let cancelled = false
     getPublicLandingSettings(zoneId || null)
       .then((settings) => {
@@ -31,7 +32,7 @@ export default function BottomNavigation() {
         }
       })
     return () => { cancelled = true }
-  }, [zoneId])
+  }, [zoneId, zoneLoading])
 
   // Check active routes - support both /user/* and /* paths
   const isDining = pathname === "/food/dining" || pathname.startsWith("/food/user/dining")

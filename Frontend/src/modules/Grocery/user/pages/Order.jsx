@@ -110,7 +110,7 @@ function ReturnSheet({ order, onDone, onClose }) {
           </li>
         ))}
       </ul>
-      <label className="mt-5 block text-sm font-bold">What is wrong?<textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} rows={3} className={cn(INPUT, "mt-2 font-normal")} /></label>
+      <label className="mt-5 block text-sm font-bold">What is wrong?<textarea name="reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} rows={3} className={cn(INPUT, "mt-2 font-normal")} /></label>
       <p className="mb-2 mt-4 text-sm font-bold">Photos</p>
       <Photos value={images} onChange={setImages} onBusy={setUploading} />
       <p className={cn("mt-4 text-xs", SOFT_TEXT)}>A rider collects the items. The refund goes to your wallet once the shop has checked them.</p>
@@ -132,7 +132,7 @@ function ReviewSheet({ order, item, onDone, onClose }) {
       <div role="radiogroup" aria-label="Rating" className="flex justify-center gap-2">
         {[1, 2, 3, 4, 5].map((n) => <button key={n} type="button" role="radio" aria-checked={n === rating} aria-label={`${n} star${n > 1 ? "s" : ""}`} onClick={() => setRating(n)}><Star className={cn("h-9 w-9", n <= rating ? "fill-[#D4AF37] text-[#D4AF37]" : "text-gray-300 dark:text-gray-600")} /></button>)}
       </div>
-      <textarea value={comment} onChange={(e) => setComment(e.target.value)} maxLength={1000} rows={3} placeholder="Tell others about it (optional)" aria-label="Comment" className={cn(INPUT, "mb-4 mt-5")} />
+      <textarea name="comment" value={comment} onChange={(e) => setComment(e.target.value)} maxLength={1000} rows={3} placeholder="Tell others about it (optional)" aria-label="Comment" className={cn(INPUT, "mb-4 mt-5")} />
       <Photos value={images} onChange={setImages} onBusy={setUploading} />
     </Sheet>
   )
@@ -194,7 +194,7 @@ function Details({ order, setOrder, reload }) {
           {order.canCancel && <Button tone="danger" onClick={() => setSheet({ type: "cancel" })}><CircleX className="h-4 w-4" />Cancel order</Button>}
           {order.canReturn && <Button tone="line" onClick={() => setSheet({ type: "return" })}><RotateCcw className="h-4 w-4" />Return items</Button>}
           {order.canReturn && <p className={cn("text-center text-xs", SOFT_TEXT)}>You can return until {formatDateTime(order.returnWindowEndsAt)}</p>}
-          {!isLive(order.status) && <Button busy={Boolean(busy)} onClick={() => reorder(order._id)}><RotateCw className="h-4 w-4" />Order again</Button>}
+          {!isLive(order.status) && <Button busy={Boolean(busy)} onClick={() => reorder(order)}><RotateCw className="h-4 w-4" />Order again</Button>}
           <Button as={Link} to={`/grocery/help?orderId=${order._id}&number=${order.orderNumber}`} tone="quiet"><LifeBuoy className="h-4 w-4" />Get help</Button>
         </div>
       </div>

@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom"
 import { ArrowLeft, Bell, RefreshCw, X } from "lucide-react"
 import { restaurantAPI } from "@food/api"
 import useNotificationInbox from "@food/hooks/useNotificationInbox"
+import { shownOrderState } from "@food/utils/restaurantOrderState"
 const debugLog = (...args) => {}
 const debugWarn = (...args) => {}
 const debugError = (...args) => {}
@@ -10,9 +11,9 @@ const debugError = (...args) => {}
 
 const DISMISSED_KEY = "restaurant_dismissed_notifications"
 
-const getStatusLabel = (status = "") => {
-  const normalized = String(status).toLowerCase()
-  if (normalized === "confirmed") return "New order received"
+const getStatusLabel = (order) => {
+  const normalized = shownOrderState(order)
+  if (normalized === "created" || normalized === "confirmed") return "New order received"
   if (normalized === "preparing") return "Order is preparing"
   if (normalized === "ready") return "Order is ready for pickup"
   if (normalized === "out_for_delivery") return "Order out for delivery"
@@ -75,7 +76,7 @@ export default function Notifications() {
         return {
           id,
           orderId: order.orderId || "N/A",
-          message: getStatusLabel(order.orderStatus || order.status),
+          message: getStatusLabel(order),
           timeValue: timestamp ? new Date(timestamp).getTime() : 0,
           time: timestamp
             ? new Date(timestamp).toLocaleString("en-IN", {

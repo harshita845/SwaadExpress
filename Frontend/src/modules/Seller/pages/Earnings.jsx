@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
 import { Wallet } from "lucide-react"
 import Period from "../../Grocery/shared/Period"
@@ -9,7 +9,8 @@ import { BASE, SELLER_EVENT, refresh, sellerApi } from "../api"
 import { useSession } from "../session"
 
 function Withdraw({ available, onClose }) {
-  const { seller } = useSession()
+  const { seller, reload } = useSession()
+  useEffect(() => { reload() }, [reload]) // the bank may have been added or changed on another device
   const [amount, setAmount] = useState(String(available || ""))
   // One key for this window: pressing Withdraw twice sends one request.
   const [key] = useState(() => crypto.randomUUID())

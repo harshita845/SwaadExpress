@@ -47,7 +47,7 @@ function StaffForm({ person, onClose }) {
         <div className="grid sm:grid-cols-2 gap-2">
           {PERMISSIONS.map(([key, name, hint]) => (
             <label key={key} className="flex cursor-pointer gap-2 rounded-lg border border-border p-2.5 hover:border-gold-300">
-              <input type="checkbox" className="mt-0.5 h-4 w-4 accent-gold-600" checked={v.permissions.includes(key)} onChange={() => flip(key)} />
+              <input type="checkbox" name="permission" className="mt-0.5 h-4 w-4 accent-gold-600" checked={v.permissions.includes(key)} onChange={() => flip(key)} />
               <span><span className="block text-sm font-semibold text-slate-900">{name}</span><span className="text-xs text-slate-500">{hint}</span></span>
             </label>
           ))}

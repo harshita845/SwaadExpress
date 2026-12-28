@@ -10,6 +10,7 @@ import { getCachedSettings, loadBusinessSettings } from "@food/utils/businessSet
 import { useAppLogo } from "@food/hooks/useAppLogo"
 import { toast } from "sonner"
 import { readStoredUserLocation } from "@food/utils/locationPersistence"
+const debugError = (...args) => {}
 
 export default function PageNavbar({
   textColor = "white",
@@ -1050,11 +1051,11 @@ export default function PageNavbar({
                   <ChevronDown className={`h-3 w-3 sm:h-4 sm:w-4 ${textColorClass} flex-shrink-0`} strokeWidth={2.5} />
                 </div>
                 {displayAddress && (
-                  <span className={`text-[9px] sm:text-[10px] font-medium ${textColorClass}/70 truncate max-w-[140px] sm:max-w-[200px] text-center`}>
+                  <span className={`text-[9px] sm:text-[10px] font-medium ${textColorClass} opacity-70 truncate max-w-[140px] sm:max-w-[200px] text-center`}>
                     {displayAddress}
                   </span>
                 )}
-                <span className={`text-[9px] sm:text-[10px] font-black uppercase tracking-[0.2em] ${textColorClass}/60 text-center`}>
+                <span className={`text-[9px] sm:text-[10px] font-black uppercase tracking-[0.2em] ${textColorClass} opacity-60 text-center`}>
                   {displayCity}
                 </span>
               </div>

@@ -169,7 +169,7 @@ function Countdown({ endsAt, onEnd }) {
 
 const Campaign = ({ campaign, onEnd }) => (
   <div className="overflow-hidden rounded-2xl sm:rounded-3xl border border-[#E6D5A3] bg-gradient-to-br from-[#FFFDF8] via-[#FAF3E0] to-[#F4E9C9] p-3.5 sm:p-4 text-gray-900 shadow-sm dark:border-[#3A301C] dark:from-[#1C1810] dark:via-[#16130C] dark:to-[#110F0A] dark:text-white">
-    {campaign.bannerImage && <Link to={listLink({ campaignId: campaign._id, title: campaign.name })}><Picture src={campaign.bannerImage} alt={campaign.name} fit="object-cover" className="mb-3 aspect-[16/6] w-full rounded-xl sm:rounded-2xl" /></Link>}
+    {campaign.bannerImage && <Link to={listLink({ campaignId: campaign._id, title: campaign.name })}><Picture width={800} src={campaign.bannerImage} alt={campaign.name} fit="object-cover" className="mb-3 aspect-[16/6] w-full rounded-xl sm:rounded-2xl" /></Link>}
     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
       <div className="min-w-0 flex-1"><h2 className="truncate text-base sm:text-lg font-extrabold leading-tight">{campaign.name}</h2><p className={cn("line-clamp-1 text-xs font-medium", SOFT_TEXT)}>{campaign.description || offerText(campaign, money)}</p></div>
       <Countdown endsAt={campaign.endsAt} onEnd={onEnd} />
@@ -242,7 +242,7 @@ const Brands = ({ brands, grid }) => (
 
 const ShopCard = ({ shop }) => (
   <Link to={shopLink(shop)} className={cn(CARD, "lift-on-hover w-60 shrink-0 snap-start overflow-hidden")}>
-    <Picture src={shop.coverImage || shop.logo} alt="" fit="object-cover" className="h-28 w-full" />
+    <Picture width={400} src={shop.coverImage || shop.logo} alt="" fit="object-cover" className="h-28 w-full" />
     <span className="block p-3">
       <span className="flex items-center justify-between gap-2"><span className="truncate text-sm font-bold">{shop.shopName}</span><Rating value={shop.ratingAverage} /></span>
       <span className={cn("mt-0.5 block truncate text-xs", SOFT_TEXT)}>{[shop.locality || shop.city, shop.distanceKm !== null && `${shop.distanceKm} km`].filter(Boolean).join(" · ")}</span>
@@ -286,7 +286,7 @@ const BODY = {
 }
 const products = (s) => (
   <>
-    {s.image && <Picture src={s.image} alt={s.title} fit="object-cover" className="mb-3 aspect-[16/6] w-full rounded-2xl" />}
+    {s.image && <Picture width={800} src={s.image} alt={s.title} fit="object-cover" className="mb-3 aspect-[16/6] w-full rounded-2xl" />}
     {s.products?.length > 0 && (s.layout === "grid" ? <ProductGrid products={s.products} /> : <ProductRow products={s.products} />)}
   </>
 )

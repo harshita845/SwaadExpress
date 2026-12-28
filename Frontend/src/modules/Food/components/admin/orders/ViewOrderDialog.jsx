@@ -102,22 +102,21 @@ export default function ViewOrderDialog({ isOpen, onOpenChange, order, onAssignD
   const pricing = order?.pricing || {};
   const rawItems = Array.isArray(order?.items) ? order.items : [];
 
-  let calculatedOriginal = 0;
   let calculatedDiscount = 0;
   rawItems.forEach((item) => {
     const qty = Number(item.quantity || 1);
     const price = Number(item.price || 0);
     const orig = item.originalPrice != null && Number(item.originalPrice) > price ? Number(item.originalPrice) : price;
-    calculatedOriginal += orig * qty;
     if (orig > price) {
       calculatedDiscount += (orig - price) * qty;
     }
   });
 
   const subtotal = Number(order?.subtotal ?? order?.totalItemAmount ?? pricing.subtotal ?? 0);
-  const discountFromOrder = Number(order?.restaurantDiscount ?? order?.itemDiscount ?? pricing.discount ?? 0);
-  const restaurantDiscount = calculatedDiscount > 0 ? calculatedDiscount : discountFromOrder;
-  const actualItemTotal = Number(order?.actualItemTotal ?? order?.originalItemCost ?? (calculatedOriginal > subtotal ? calculatedOriginal : (subtotal + restaurantDiscount)));
+  // Lower item prices are the restaurant's discount. A coupon comes off the whole order and has its own line.
+  const restaurantDiscount = calculatedDiscount;
+  const actualItemTotal = subtotal + restaurantDiscount;
+  const packagingFee = Number(pricing.packagingFee) || 0;
   const afterDiscountSubtotal = subtotal;
 
   return (
@@ -510,6 +509,12 @@ export default function ViewOrderDialog({ isOpen, onOpenChange, order, onAssignD
                     : <span className="text-slate-400">₹0.00</span>}
                 </span>
               </div>
+              {packagingFee > 0 && (
+                <div className="flex justify-between text-sm">
+                  <span className="text-slate-600">Packaging Charges</span>
+                  <span className="font-medium text-slate-900">₹{packagingFee.toFixed(2)}</span>
+                </div>
+              )}
               {order.vatTax !== undefined && order.vatTax > 0 && (
                 <div className="flex justify-between text-sm">
                   <span className="text-slate-600">Tax (GST)</span>

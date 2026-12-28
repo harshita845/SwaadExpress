@@ -166,7 +166,6 @@ export default function MenuCategoriesPage() {
         const imageValidationError = getImageValidationError(selectedImageFile)
         if (imageValidationError) {
           toast.error(imageValidationError)
-          setSaving(false)
           return
         }
         const res = await uploadAPI.uploadMedia(selectedImageFile, { folder: "food/categories" })

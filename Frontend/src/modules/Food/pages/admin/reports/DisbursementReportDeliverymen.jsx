@@ -7,8 +7,8 @@ import { exportReportsToCSV, exportReportsToExcel, exportReportsToPDF, exportRep
 
 // Import icons from Transaction-report-icons
 import pendingIcon from "@food/assets/Transaction-report-icons/trx1.png"
-import completedIcon from "@food/assets/Transaction-report-icons/trx3.png"
-import canceledIcon from "@food/assets/Transaction-report-icons/trx5.png"
+import completedIcon from "@food/assets/Transaction-report-icons/trx5.png"
+import canceledIcon from "@food/assets/Transaction-report-icons/trx3.png"
 
 export default function DisbursementReportDeliverymen() {
   const [searchQuery, setSearchQuery] = useState("")

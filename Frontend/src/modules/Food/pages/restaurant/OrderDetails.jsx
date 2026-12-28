@@ -1,8 +1,10 @@
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { useNavigate, useParams, useLocation } from "react-router-dom"
 import useRestaurantBackNavigation from "@food/hooks/useRestaurantBackNavigation"
 import useRestaurantLenis from "@food/hooks/useRestaurantLenis"
+import useOrderChanges from "@food/hooks/useOrderChanges"
+import { orderCancelledAt, orderCancelReason, orderRefusalText, orderStateLabel, shownOrderState } from "@food/utils/restaurantOrderState"
 import { jsPDF } from "jspdf"
 import autoTable from "jspdf-autotable"
 import { restaurantAPI } from "@food/api"
@@ -69,11 +71,16 @@ export default function OrderDetails({ idProp, mongoIdProp, onClose }) {
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false)
   const [showPayoutBreakdown, setShowPayoutBreakdown] = useState(false)
 
-  // Fetch order data from API
+  // Fetch order data from API. The order goes on while it is open here: the customer cancels it, the rider picks
+  // it up. Then it is loaded again quietly, and stays on the page if that fails.
+  const changes = useOrderChanges()
+  const shownIdRef = useRef(null)
   useEffect(() => {
+    let isCurrent = true
+    const quiet = shownIdRef.current === orderId
     const fetchOrder = async () => {
       try {
-        setLoading(true)
+        if (!quiet) setLoading(true)
         setError(null)
         
         let response;
@@ -92,7 +99,8 @@ export default function OrderDetails({ idProp, mongoIdProp, onClose }) {
         if (response.data?.success) {
           const order = response.data.data?.order || response.data.data
           if (!order) throw new Error('Order data is missing')
-          const orderStatusRaw = String(order.status || order.orderStatus || "").toLowerCase()
+          const shownState = shownOrderState(order)
+          const refusal = orderRefusalText(order)
           const pricing = order.pricing || {}
           const computedSubtotal = Array.isArray(order.items)
             ? order.items.reduce((sum, item) => {
@@ -208,10 +216,10 @@ export default function OrderDetails({ idProp, mongoIdProp, onClose }) {
           } else if (["refunded", "refund"].includes(rawPaymentStatus)) {
             paymentStatus = "REFUNDED"
           } else if (paymentMethod === "cash") {
-            paymentStatus = orderStatusRaw === "delivered" ? "PAID" : "COD"
+            paymentStatus = shownState === "delivered" ? "PAID" : "COD"
           }
           
-          const statusLower = orderStatusRaw
+          const statusLower = shownState
           const reached = {
             confirmed: order.tracking?.confirmed?.status || ["confirmed", "preparing", "ready", "ready_for_pickup", "picked_up", "out_for_delivery", "delivered"].includes(statusLower),
             preparing: order.tracking?.preparing?.status || ["preparing", "ready", "ready_for_pickup", "picked_up", "out_for_delivery", "delivered"].includes(statusLower),
@@ -223,14 +231,14 @@ export default function OrderDetails({ idProp, mongoIdProp, onClose }) {
           // Transform API order data to match component structure
           const transformedOrder = {
             id: order.orderId || order._id,
-            status: orderStatusRaw.toUpperCase() || 'PENDING',
+            status: orderStateLabel(order) || 'PENDING',
             date: new Date(order.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
             time: new Date(order.createdAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }),
             restaurant: restaurantName,
             address: fullAddress,
             customer: {
               name: customerName,
-              orderCount: order.userId?.orderCount || 1,
+              orderCount: order.userId?.orderCount || 0,
               location: fullAddress,
               distance: deliveryDistance ? `${deliveryDistance} km` : '-'
             },
@@ -263,7 +271,7 @@ export default function OrderDetails({ idProp, mongoIdProp, onClose }) {
             },
             deliveryPartnerId: order.deliveryPartnerId || order.dispatch?.deliveryPartnerId || null,
             dispatchStatus: order.dispatch?.status || null,
-            reason: order.cancellationReason || '',
+            reason: refusal,
             restaurantNote: order.restaurantNote || '',
             timeline: [
               { event: 'Order placed', timestamp: new Date(order.createdAt).toLocaleString('en-GB'), status: 'completed' },
@@ -272,28 +280,32 @@ export default function OrderDetails({ idProp, mongoIdProp, onClose }) {
               ...(reached.ready ? [{ event: 'Ready for pickup', timestamp: order.tracking?.ready?.timestamp ? new Date(order.tracking.ready.timestamp).toLocaleString('en-GB') : '', status: 'completed' }] : []),
               ...(reached.outForDelivery ? [{ event: 'Out for delivery', timestamp: order.tracking?.outForDelivery?.timestamp ? new Date(order.tracking.outForDelivery.timestamp).toLocaleString('en-GB') : '', status: 'completed' }] : []),
               ...(reached.delivered ? [{ event: 'Delivered', timestamp: order.tracking?.delivered?.timestamp ? new Date(order.tracking.delivered.timestamp).toLocaleString('en-GB') : '', status: 'completed' }] : []),
-              ...(statusLower === 'cancelled' ? [{ event: 'Cancelled', timestamp: order.cancelledAt ? new Date(order.cancelledAt).toLocaleString('en-GB') : '', status: 'rejected', reason: order.cancellationReason }] : [])
+              ...(refusal ? [{ event: statusLower === 'rejected' ? 'Rejected' : 'Cancelled', timestamp: orderCancelledAt(order) ? new Date(orderCancelledAt(order)).toLocaleString('en-GB') : '', status: 'rejected', reason: orderCancelReason(order) }] : [])
             ],
             pickupOtp: order.pickupOtp || null
           }
           
+          if (!isCurrent) return
           setOrderData(transformedOrder)
+          shownIdRef.current = orderId
         } else {
           throw new Error('Order not found')
         }
       } catch (err) {
+        if (!isCurrent || quiet) return
         debugError('Error fetching order:', err)
         setError(err.response?.data?.message || err.message || 'Failed to fetch order')
         setOrderData(null)
       } finally {
-        setLoading(false)
+        if (isCurrent) setLoading(false)
       }
     }
 
     if (orderId) {
       fetchOrder()
     }
-  }, [orderId])
+    return () => { isCurrent = false }
+  }, [orderId, changes])
 
   useRestaurantLenis()
 
@@ -835,7 +847,11 @@ export default function OrderDetails({ idProp, mongoIdProp, onClose }) {
               </div>
               <div className="flex-1">
                 <p className="text-sm font-semibold text-gray-900">{orderData.customer.name}</p>
-                <p className="text-xs text-gray-500 mt-0.5">{orderData.customer.orderCount} order with you</p>
+                {orderData.customer.orderCount > 0 && (
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    {orderData.customer.orderCount} {orderData.customer.orderCount === 1 ? "order" : "orders"} with you
+                  </p>
+                )}
               </div>
 
               <hr className="border-gray-200 my-3" />

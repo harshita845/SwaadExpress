@@ -12,7 +12,7 @@ import { useProfile } from "@food/context/ProfileContext"
 import { useOrders } from "@food/context/OrdersContext"
 import { useAppLocation } from "@food/hooks/useAppLocation"
 import { useLocationSelector } from "@food/components/user/UserLayout"
-import { orderAPI, restaurantAPI, adminAPI, userAPI, publicAPI, API_ENDPOINTS } from "@food/api"
+import { orderAPI, restaurantAPI, userAPI, publicAPI, API_ENDPOINTS } from "@food/api"
 import { API_BASE_URL } from "@food/api/config"
 import { initRazorpayPayment } from "@food/utils/razorpay"
 import { toast } from "sonner"
@@ -21,6 +21,7 @@ import { calculateDistance } from "@food/utils/common"
 import { useCompanyName } from "@food/hooks/useCompanyName"
 import { getRestaurantAvailabilityStatus } from "@food/utils/restaurantAvailability"
 import useAppBackNavigation from "@food/hooks/useAppBackNavigation"
+import usePlacedOrderStatus, { isOrderAccepted, isOrderCancelled } from "@food/hooks/usePlacedOrderStatus"
 import { persistDeliveryAddressMode, readDeliveryAddressMode, readStoredUserLocation } from "@food/utils/locationPersistence"
 import zoopSound from "@food/assets/audio/order_alert.mp3"
 const debugLog = (...args) => { }
@@ -83,6 +84,17 @@ const formatFullAddress = (address) => {
 const RUPEE_SYMBOL = "\u20B9"
 const CART_RECIPIENT_DETAILS_STORAGE_KEY = "food-cart-recipient-details-v1"
 const CART_ORDER_NOTE_STORAGE_KEY = "food-cart-order-note-v1"
+
+// The server calculates every fee; these values only stand in until its answer is there.
+const feeSettings = {
+  deliveryFee: 0,
+  deliveryFeeRanges: [],
+  freeDeliveryUpTo: 0,
+  freeDeliveryThreshold: 149,
+  platformFee: 0,
+  packagingFee: 0,
+  gstRate: 0,
+}
 
 export default function Cart() {
   const companyName = useCompanyName()
@@ -272,18 +284,6 @@ export default function Cart() {
   const [availableCoupons, setAvailableCoupons] = useState([])
   const [loadingCoupons, setLoadingCoupons] = useState(false)
   const [userOrderCount, setUserOrderCount] = useState(0)
-
-  // Fee settings from database (used for platform fee and GST fallback only)
-  const [feeSettings, setFeeSettings] = useState({
-    deliveryFee: 0,
-    deliveryFeeRanges: [],
-    freeDeliveryUpTo: 0,
-    freeDeliveryThreshold: 149,
-    platformFee: 0,
-    packagingFee: 0,
-    gstRate: 0,
-  })
-
 
   const availableTimeSlots = useMemo(() => {
     if (!isScheduled || !scheduledDate || !restaurantData) return []
@@ -1140,46 +1140,7 @@ export default function Cart() {
     fetchOrderCount()
   }, [])
 
-  // Fetch fee settings on mount
-  useEffect(() => {
-    const fetchFeeSettings = async () => {
-      try {
-        const response = await adminAPI.getPublicFeeSettings()
-        if (response.data.success && response.data.data.feeSettings) {
-          setFeeSettings({
-            deliveryFee: response.data.data.feeSettings.deliveryFee ?? 0,
-            deliveryFeeRanges: response.data.data.feeSettings.deliveryFeeRanges ?? [],
-            freeDeliveryUpTo: response.data.data.feeSettings.freeDeliveryUpTo ?? 0,
-            freeDeliveryThreshold: response.data.data.feeSettings.freeDeliveryThreshold ?? 149,
-            platformFee: response.data.data.feeSettings.platformFee ?? 0,
-            packagingFee: response.data.data.feeSettings.packagingFee ?? 0,
-            gstRate: response.data.data.feeSettings.gstRate ?? 0,
-            gstOnDeliveryFee: response.data.data.feeSettings.gstOnDeliveryFee ?? 0,
-            gstOnPlatformFee: response.data.data.feeSettings.gstOnPlatformFee ?? 0,
-            gstOnPackagingFee: response.data.data.feeSettings.gstOnPackagingFee ?? 0,
-          })
-        }
-      } catch (error) {
-        debugError('Error fetching fee settings:', error)
-        // Keep default values on error
-      }
-    }
-
-    const handleFocus = () => {
-      fetchFeeSettings()
-    }
-
-    fetchFeeSettings()
-    window.addEventListener("focus", handleFocus)
-    const intervalId = setInterval(fetchFeeSettings, 30000)
-
-    return () => {
-      window.removeEventListener("focus", handleFocus)
-      clearInterval(intervalId)
-    }
-  }, [])
-
-  // Use backend pricing if available, otherwise fallback to database fee settings
+  // Prices come from the server; until then the cart adds up its own items.
   const subtotal = pricing?.subtotal || cart.reduce((sum, item) => sum + (item.price || 0) * (item.quantity || 1), 0)
   const orderDistanceKm = useMemo(() => {
     const rCoords = restaurantData?.location?.coordinates
@@ -2264,6 +2225,16 @@ export default function Cart() {
       state: { order: placedOrder },
     })
   }
+
+  // Refused while the success view is open: go to the order's page, which says who cancelled it and why.
+  const placedOrderStatus = usePlacedOrderStatus(placedOrderId)
+  useEffect(() => {
+    if (!isOrderCancelled(placedOrderStatus)) return
+    navigate(`/user/orders/${placedOrderId}`, {
+      replace: true,
+      state: { order: { ...placedOrder, orderStatus: placedOrderStatus } },
+    })
+  }, [navigate, placedOrder, placedOrderId, placedOrderStatus])
 
   // Empty cart state - but don't show if order success or placing order modal is active
   if (cart.length === 0 && !showOrderSuccess && !showPlacingOrder && !showSavingsCongrats) {
@@ -3496,7 +3467,7 @@ export default function Cart() {
                   style={{ animation: 'bounce 0.8s ease-in-out infinite' }}
                 >
                   <div className="w-24 h-24 bg-gradient-to-br from-yellow-400 to-yellow-500 rounded-full flex items-center justify-center shadow-2xl shadow-yellow-300/60 dark:shadow-yellow-900/40">
-                    <span className="text-5xl">ðŸŽ‰</span>
+                    <span className="text-5xl">🎉</span>
                   </div>
                 </div>
 
@@ -3629,7 +3600,9 @@ export default function Cart() {
                   style={{ animation: 'slideUp 0.5s ease-out 0.8s both' }}
                 >
                   <h3 className="text-3xl font-bold text-primary dark:text-[#a65d8a] mb-2">Order Placed!</h3>
-                  <p className="text-gray-600 dark:text-gray-300">Your delicious food is on its way</p>
+                  <p className="text-gray-600 dark:text-gray-300">
+                    {isOrderAccepted(placedOrderStatus) ? "The restaurant accepted your order" : "Waiting for the restaurant to accept"}
+                  </p>
                   {orderSuccessSavingsAmount > 0 && (
                     <p className="mt-2 text-sm text-primary dark:text-[#a65d8a]">
                       You save approx {RUPEE_SYMBOL}{orderSuccessSavingsAmount.toFixed(0)} on this order

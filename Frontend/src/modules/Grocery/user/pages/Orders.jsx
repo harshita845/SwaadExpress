@@ -14,25 +14,21 @@ import { Button, CARD, Empty, GOLD_TEXT, Loaded, Picture, Skeleton, SOFT_TEXT } 
 
 /** Puts an old order's items back in the cart and opens it. */
 export function useReorder() {
-  const { setCart, openStoreConflict } = useStore()
+  const { setCart, openStoreConflict, askBeforeOtherStore } = useStore()
   const navigate = useNavigate()
   const { busy, run } = useAction()
-  const reorder = (orderId) => run(async () => {
-    try {
+  const reorder = ({ _id: orderId, seller }) => run(async () => {
+    const again = async () => {
       const { cart, skipped } = await userApi.post(`/orders/${orderId}/reorder`)
       setCart(cart)
       if (skipped.length) toast.message(`Not available now: ${skipped.join(", ")}`)
       navigate("/grocery/cart")
+    }
+    if (askBeforeOtherStore(seller, { run: again })) return
+    try {
+      await again()
     } catch (err) {
-      if (openStoreConflict(err, {
-        run: async () => {
-          const { cart, skipped } = await userApi.post(`/orders/${orderId}/reorder`)
-          setCart(cart)
-          if (skipped.length) toast.message(`Not available now: ${skipped.join(", ")}`)
-          navigate("/grocery/cart")
-        },
-      })) return
-      throw err
+      if (!openStoreConflict(err, { run: again })) throw err
     }
   }, { key: orderId })
   return { busy, reorder }
@@ -58,7 +54,7 @@ function OrderCard({ order, busy, onReorder }) {
         <span className="text-base font-extrabold">{money(order.total)}</span>
         {live
           ? <Link to={`/grocery/orders/${order._id}`} className={cn("text-base font-bold", GOLD_TEXT)}>Track order</Link>
-          : <Button tone="quiet" className="!py-2 text-[15px]" busy={busy} onClick={() => onReorder(order._id)}><RotateCw className="h-4 w-4" />Order again</Button>}
+          : <Button tone="quiet" className="!py-2 text-[15px]" busy={busy} onClick={() => onReorder(order)}><RotateCw className="h-4 w-4" />Order again</Button>}
       </div>
     </li>
   )

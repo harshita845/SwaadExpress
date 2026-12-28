@@ -244,7 +244,7 @@ export default function OutletInfo() {
             <Star className="w-3.5 h-3.5 text-white fill-white mb-[1px]" />
           </div>
           <div className="flex items-center text-[#8C6914] font-black text-sm uppercase tracking-wide cursor-pointer hover:underline" onClick={() => navigate("/food/restaurant/feedback")}>
-            {restaurantData?.totalRatings || 1} DELIVERY REVIEWS
+            {restaurantData?.totalRatings || 0} DELIVERY REVIEWS
             <ChevronRight className="w-4 h-4 ml-0.5" />
           </div>
         </div>

@@ -16,6 +16,15 @@ const debugLog = (...args) => { }
 const debugWarn = (...args) => { }
 const debugError = (...args) => { }
 
+let savedPlaceRequest = null
+/** The customer's saved place; callers at the same moment share one request. */
+const askSavedPlace = () => {
+  if (!savedPlaceRequest) {
+    savedPlaceRequest = userAPI.getLocation().finally(() => { savedPlaceRequest = null })
+  }
+  return savedPlaceRequest
+}
+
 // BigDataCloud reverse-geocode is expensive/noisy if many components mount `useLocation()`.
 // This module-level guard dedupes concurrent calls + rate-limits starts across the whole app.
 const GLOBAL_GEOCODE_MIN_INTERVAL_MS = 60_000
@@ -770,7 +779,7 @@ export function useLocationEngine() {
         return lastDbLocationRef.current
       }
 
-      const res = await userAPI.getLocation()
+      const res = await askSavedPlace()
       const loc = res?.data?.data?.location
       if (loc?.latitude && loc?.longitude) {
         // Validate coordinates are in India range BEFORE attempting geocoding

@@ -3,7 +3,6 @@ import { useEffect, Suspense, lazy, useRef } from "react"
 import ProtectedRoute from "@food/components/ProtectedRoute"
 import AuthRedirect from "@food/components/AuthRedirect"
 import Loader from "@food/components/Loader"
-import AuthInitializer from "@food/components/AuthInitializer"
 import PushSoundEnableButton from "@food/components/PushSoundEnableButton"
 import { registerWebPushForCurrentModule } from "@food/utils/firebaseMessaging"
 
@@ -69,7 +68,6 @@ export default function App() {
   }, [location.pathname])
 
   return (
-    <AuthInitializer>
       <>
         <ScrollToTop />
         <PushSoundEnableButton />
@@ -107,6 +105,5 @@ export default function App() {
           </Routes>
         </Suspense>
       </>
-    </AuthInitializer>
   )
 }

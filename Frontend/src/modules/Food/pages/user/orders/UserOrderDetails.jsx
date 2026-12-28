@@ -20,6 +20,7 @@ import { toast } from "sonner"
 import { jsPDF } from "jspdf"
 import autoTable from "jspdf-autotable"
 import { getCompanyNameAsync, loadBusinessSettings } from "@food/utils/businessSettings"
+import { isUnpaidCash } from "@food/utils/orderSocketPatch"
 import { downloadFile } from "@/shared/utils/downloadUtils"
 const debugLog = (...args) => { }
 const debugWarn = (...args) => { }
@@ -178,8 +179,8 @@ export default function UserOrderDetails() {
   const pricing = order.pricing || {}
   const sendsCutlery = order.sendCutlery !== false
 
-  const userName = order.userName || ""
-  const userPhone = order.userPhone || ""
+  const userName = order.customerName || order.userName || ""
+  const userPhone = order.customerPhone || order.userPhone || ""
   const paymentMethod = order.payment?.method || "Online"
   const paymentDate = order.createdAt
     ? new Date(order.createdAt).toLocaleString("en-IN", {
@@ -207,10 +208,9 @@ export default function UserOrderDetails() {
       .filter(Boolean)
       .join(", ")
 
-  const savings =
-    (pricing.discount || 0) +
-    (pricing.originalItemTotal || 0) -
-    (pricing.subtotal || 0)
+  const packagingFee = Number(pricing.packagingFee) || 0
+  const discount = Number(pricing.discount) || 0
+  const savings = discount + Math.max(0, (pricing.originalItemTotal || 0) - (pricing.subtotal || 0))
 
   // Restaurant phone (multiple fallbacks) - use fetched restaurant data first
   const restaurantPhone =
@@ -240,6 +240,12 @@ export default function UserOrderDetails() {
       } catch (err) {
         debugWarn("Could not load business settings", err);
       }
+
+      // The order has only the restaurant's name and address; its licence numbers are in its own record.
+      const licence = await restaurantAPI
+        .getRestaurantById(restaurantObj._id || order.restaurantId)
+        .then((res) => res.data.data.restaurant)
+        .catch(() => ({}))
 
       const companyName = settings.companyName || "SwaadExpress"
 
@@ -304,8 +310,8 @@ export default function UserOrderDetails() {
 
       const resAddrLines = doc.splitTextToSize(restaurantLocation || "Address not available", 85);
       doc.text(resAddrLines, 110, 60);
-      doc.text(`FSSAI: ${restaurantObj.fssaiNumber || restaurantObj.fssai || order.restaurantFssai || "N/A"}`, 110, 75);
-      doc.text(`GSTIN: ${restaurantObj.gstNumber || restaurantObj.gstin || order.restaurantGstin || "N/A"}`, 110, 80);
+      doc.text(`FSSAI: ${licence.fssaiNumber || restaurantObj.fssaiNumber || "N/A"}`, 110, 75);
+      doc.text(`GSTIN: ${licence.gstNumber || restaurantObj.gstNumber || "N/A"}`, 110, 80);
 
       // Divider line
       doc.setDrawColor(226, 232, 240); // Slate 200
@@ -389,7 +395,6 @@ export default function UserOrderDetails() {
       const deliveryFee = Number(pricing.deliveryFee || 0);
       const platformFee = Number(pricing.platformFee || 0);
       const subscriptionFee = Number(pricing.subscriptionFee || 0);
-      const discount = (Number(pricing.discount) || 0) + (Number(pricing.originalItemTotal) || 0) - (Number(pricing.subtotal) || 0);
       const total = Number(pricing.total || 0);
 
       doc.text("Item Total:", 140, yPos);
@@ -412,7 +417,11 @@ export default function UserOrderDetails() {
         yPos += 6;
       }
 
-
+      if (packagingFee > 0) {
+        doc.text("Packaging Charges:", 140, yPos);
+        doc.text(`Rs. ${packagingFee.toFixed(2)}`, totalWidth, yPos, { align: "right" });
+        yPos += 6;
+      }
 
       if (discount > 0) {
         doc.text("Discount:", 140, yPos);
@@ -493,7 +502,7 @@ export default function UserOrderDetails() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-[#0a0a0a] pb-24 font-sans relative">
+    <div className="min-h-screen bg-gray-50 dark:bg-[#0a0a0a] pb-24 relative">
       {/* Header */}
       <div className="bg-white dark:bg-[#121212] p-4 md:px-[max(1.5rem,calc((100%-45rem)/2))] flex items-center sticky top-0 z-20 shadow-sm border-b dark:border-gray-800">
         <div className="flex items-center gap-3">
@@ -529,7 +538,9 @@ export default function UserOrderDetails() {
                 <p className="text-sm text-red-600 dark:text-red-300 font-medium">
                   {order.cancellationReason || "The restaurant was unable to fulfill this order."}
                 </p>
-                <p className="text-[10px] text-gray-500 dark:text-gray-400 mt-2">Refund will be initiated to your source payment method.</p>
+                {!isUnpaidCash(order) && (
+                  <p className="text-[10px] text-gray-500 dark:text-gray-400 mt-2">Refund will be initiated to your source payment method.</p>
+                )}
               </div>
             )}
           </div>
@@ -697,7 +708,18 @@ export default function UserOrderDetails() {
                 ₹{Number(pricing.platformFee || 0).toFixed(2)}
               </span>
             </div>
-
+            {packagingFee > 0 && (
+              <div className="flex justify-between">
+                <span className="text-gray-500 dark:text-gray-400">Packaging charges</span>
+                <span className="text-gray-800 dark:text-gray-200">₹{packagingFee.toFixed(2)}</span>
+              </div>
+            )}
+            {discount > 0 && (
+              <div className="flex justify-between">
+                <span className="text-gray-500 dark:text-gray-400">Discount</span>
+                <span className="text-gray-800 dark:text-gray-200">-₹{discount.toFixed(2)}</span>
+              </div>
+            )}
 
             <div className="border-t border-gray-100 dark:border-gray-800 my-2 pt-2 flex justify-between items-center">
               <span className="font-bold text-gray-800 dark:text-gray-100">Paid</span>

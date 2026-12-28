@@ -21,12 +21,13 @@ import {
   Users,
   MessageSquare,
   FileText,
+  Search,
 } from "lucide-react";
 import { toast } from "sonner";
 import notificationSound from "@food/assets/audio/restaurant-order-ring.wav";
 import { restaurantAPI, diningAPI } from "@food/api";
 import { useAuthStore } from "@/core/auth/auth.store";
-import { useRestaurantNotifications } from "@food/hooks/useRestaurantNotifications";
+import { ringsInPage, useRestaurantNotifications } from "@food/hooks/useRestaurantNotifications";
 import useRestaurantLenis from "@food/hooks/useRestaurantLenis";
 import usePaginatedRestaurantOrders, {
   RESTAURANT_ORDERS_PAGE_SIZE,
@@ -38,12 +39,12 @@ import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import ResendNotificationButton from "@food/components/restaurant/ResendNotificationButton";
 import { loadBusinessSettings } from "@food/utils/businessSettings";
+import { orderCancelledBy } from "@food/utils/restaurantOrderState";
 const debugLog = (...args) => { };
 const debugWarn = (...args) => { };
 const debugError = (...args) => { };
 
 const STORAGE_KEY = "restaurant_online_status";
-const DESKTOP_ORDER_ALERT_QUERY = "(min-width: 768px)";
 
 // Top filter tabs
 const filterTabs = [
@@ -110,6 +111,8 @@ const transformOrderForList = (order) => ({
   sortTimestamp: new Date(getAllOrdersTimestamp(order)).getTime(),
   scheduledAt: order.scheduledAt || null,
   restaurantNote: order.restaurantNote || null,
+  // The rider's pickup code exists from their arrival on and is needed until the food is handed over.
+  pickupOtp: ["preparing", "ready"].includes(order.status) ? order.pickupOtp || null : null,
 });
 
 // Completed Orders List Component
@@ -292,7 +295,7 @@ function CancelledOrders({ onSelectOrder, refreshToken = 0 }) {
       minute: "2-digit",
     }),
     cancelledAt: order.cancelledAt || order.updatedAt || order.createdAt,
-    cancelledBy: order.cancelledBy || "unknown",
+    cancelledBy: orderCancelledBy(order) || "unknown",
     cancellationReason: order.cancellationReason || "No reason provided",
     itemsSummary:
       order.items?.map((item) => `${item.quantity}x ${item.name}`).join(", ") ||
@@ -896,7 +899,8 @@ function AllOrders({ onSelectOrder, onCancel }) {
     .map(transformOrderForList)
     .map((order) => {
       const key = order.mongoId || order.orderId;
-      return orderOverrides[key] ? { ...order, ...orderOverrides[key] } : order;
+      // "Ready" shows at once; from then on the server's status counts (picked up, delivered).
+      return orderOverrides[key] && order.status === "preparing" ? { ...order, ...orderOverrides[key] } : order;
     })
     .sort((a, b) => {
       const priorityDiff =
@@ -1022,6 +1026,12 @@ function AllOrders({ onSelectOrder, onCancel }) {
   );
 }
 
+// The server returns the latest orders whatever was typed: keep the ones with this order ID, customer or dish name.
+const matchesSearch = (order, query) => {
+  const wanted = String(query || "").trim().replace(/^#/, "").toLowerCase();
+  return [order.orderId, order.customerName, order.itemsSummary].some((value) => String(value || "").toLowerCase().includes(wanted));
+};
+
 // Search Results Component
 function SearchResults({ query, results, isLoading, onSelectOrder }) {
   if (isLoading) {
@@ -1033,7 +1043,9 @@ function SearchResults({ query, results, isLoading, onSelectOrder }) {
     );
   }
 
-  const transformedResults = (results || []).map(transformOrderForList);
+  const transformedResults = (results || [])
+    .map(transformOrderForList)
+    .filter((order) => matchesSearch(order, query));
 
   return (
     <div className="pt-1 pb-6">
@@ -1191,11 +1203,6 @@ export default function OrdersMain() {
   const [showNewOrderPopup, setShowNewOrderPopup] = useState(false);
   const [popupOrder, setPopupOrder] = useState(null); // Store order for popup (from Socket.IO or API)
   const [isMuted, setIsMuted] = useState(false);
-  const [isDesktopView, setIsDesktopView] = useState(() =>
-    typeof window !== "undefined"
-      ? window.matchMedia(DESKTOP_ORDER_ALERT_QUERY).matches
-      : false,
-  );
   const [prepTime, setPrepTime] = useState(11);
   const [countdown, setCountdown] = useState(180); // 3 minutes in seconds
   const [isDetailsExpanded, setIsDetailsExpanded] = useState(true);
@@ -1212,6 +1219,7 @@ export default function OrdersMain() {
   const acceptSliderRef = useRef(null);
   const acceptSwipeStartXRef = useRef(0);
   const acceptSwipeActiveRef = useRef(false);
+  const acceptSwipeMovedRef = useRef(false); // a drag, not a tap
   const [restaurantStatus, setRestaurantStatus] = useState({
     isActive: null,
     rejectionReason: null,
@@ -1220,13 +1228,13 @@ export default function OrdersMain() {
   });
   const [isReverifying, setIsReverifying] = useState(false);
   const audioUnlockedRef = useRef(false);
-  const isDesktopViewRef = useRef(isDesktopView);
   const showNewOrderPopupRef = useRef(showNewOrderPopup);
   useEffect(() => {
     showNewOrderPopupRef.current = showNewOrderPopup;
   }, [showNewOrderPopup]);
   const isMutedRef = useRef(isMuted);
   const newOrderRef = useRef(null);
+  const isAnsweringRef = useRef(false); // accepting or rejecting the popup's order right now
   // Refs to always have latest popup order & dismiss helper available in event listeners
   const popupOrderRef = useRef(null);
   const cancelDismissRef = useRef(null);
@@ -1443,7 +1451,7 @@ export default function OrdersMain() {
   };
 
   // Restaurant notifications hook for real-time orders
-  const { newOrder, orderQueue, clearNewOrder, isConnected } = useRestaurantNotifications();
+  const { newOrder, orderQueue, clearNewOrder, setPopupSound } = useRestaurantNotifications();
 
   const rejectReasons = [
     "Restaurant is too busy",
@@ -1578,14 +1586,13 @@ export default function OrdersMain() {
   };
 
   // Show new order popup when real order notification arrives
-  // Queue-aware: if a popup is already open, mark order as shown and let
-  // the queue handle it when the current popup is dismissed.
+  // Queue-aware: while a popup is open the next order waits, and it is shown as soon as that popup closes.
   useEffect(() => {
     if (newOrder) {
       debugLog("?? New order (queue head) changed:", newOrder);
 
       if (isAnyCancelledStatus(newOrder?.status || newOrder?.orderStatus)) {
-        clearNewOrder();
+        clearNewOrder(newOrder);
         return;
       }
 
@@ -1599,25 +1606,23 @@ export default function OrdersMain() {
         toast.info(
           `New scheduled order received for ${new Date(scheduledAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}`,
         );
-        clearNewOrder(); // remove from queue so next order can be shown
+        clearNewOrder(newOrder); // remove from queue so next order can be shown
         requestOrdersRefresh();
         return;
       }
 
+      if (showNewOrderPopup) return;
       if (!hasOrderBeenShown(newOrder)) {
         markOrderAsShown(newOrder);
-        if (!showNewOrderPopupRef.current) {
-          // Popup is free — show it immediately
-          setPopupOrder(newOrder);
-          setShowNewOrderPopup(true);
-          setCountdown(getInitialCountdown(newOrder));
-        }
-        // If popup is already open, the queue will auto-show this order
-        // once the current popup is dismissed (via clearNewOrder → dequeue).
+        setPopupOrder(newOrder);
+        setShowNewOrderPopup(true);
+        setCountdown(getInitialCountdown(newOrder));
         requestOrdersRefresh();
+      } else {
+        clearNewOrder(newOrder); // answered or closed before: it must not block the orders behind it
       }
     }
-  }, [newOrder]);
+  }, [newOrder, showNewOrderPopup]);
 
   // Keep popupOrderRef in sync so the cancel event listener always has the latest value
   useEffect(() => {
@@ -1646,7 +1651,7 @@ export default function OrdersMain() {
       setShowNewOrderPopup(false);
       setPopupOrder(null);
       stopPopupOrderSound();
-      clearNewOrder();
+      if (activePopupOrder) clearNewOrder(activePopupOrder);
       setCountdown(180);
       setPrepTime(11);
       requestOrdersRefresh();
@@ -1674,7 +1679,15 @@ export default function OrdersMain() {
         return;
       }
 
-      if (!isAnyCancelledStatus(payloadStatus)) return;
+      if (!isAnyCancelledStatus(payloadStatus)) {
+        // Accepted on another device: nothing is left to answer here.
+        const shown = popupOrderRef.current;
+        const answered = normalizedStatus && !["created", "pending"].includes(normalizedStatus);
+        if (answered && shown && !isAnsweringRef.current && doOrdersMatch(shown, payload)) cancelDismissRef.current?.(payload);
+        return;
+      }
+      // Turned down on this screen: its own message follows.
+      if (isAnsweringRef.current && doOrdersMatch(popupOrderRef.current, payload)) return;
 
       // Use ref-based dismiss so we always act on latest state
       if (cancelDismissRef.current) {
@@ -1704,10 +1717,6 @@ export default function OrdersMain() {
   }, [isMuted]);
 
   useEffect(() => {
-    isDesktopViewRef.current = isDesktopView;
-  }, [isDesktopView]);
-
-  useEffect(() => {
     newOrderRef.current = newOrder;
   }, [newOrder]);
 
@@ -1718,16 +1727,7 @@ export default function OrdersMain() {
       audioRef.current.preload = "auto";
     }
 
-    const desktopMediaQuery = window.matchMedia(DESKTOP_ORDER_ALERT_QUERY);
-    const handleDesktopViewChange = (event) => setIsDesktopView(event.matches);
-
-    setIsDesktopView(desktopMediaQuery.matches);
-    desktopMediaQuery.addEventListener("change", handleDesktopViewChange);
-
-    return () => {
-      desktopMediaQuery.removeEventListener("change", handleDesktopViewChange);
-      stopPopupOrderSound();
-    };
+    return () => stopPopupOrderSound();
   }, []);
 
   // Best-effort unlock for popup buzzer so it can keep playing when tab is backgrounded.
@@ -1746,7 +1746,7 @@ export default function OrdersMain() {
         // If an order popup is already open, start buzzing immediately after unlock.
         if (
           showNewOrderPopupRef.current &&
-          isDesktopViewRef.current &&
+          ringsInPage() &&
           !isMutedRef.current
         ) {
           audioRef.current.loop = true;
@@ -1822,6 +1822,9 @@ export default function OrdersMain() {
               restaurantId: orderToPopup.restaurantId,
               restaurantName: orderToPopup.restaurantName,
               items: orderToPopup.items || [],
+              pricing: orderToPopup.pricing,
+              restaurantShare: orderToPopup.restaurantShare,
+              payout: orderToPopup.payout,
               total: orderToPopup.pricing?.total || 0,
               customerAddress: orderToPopup.address,
               status: orderToPopup.status,
@@ -1858,10 +1861,10 @@ export default function OrdersMain() {
     return () => clearInterval(intervalId);
   }, [ordersRefreshToken]);
 
-  // Ring continuously for a new order on desktop only. Switching to a mobile
-  // viewport, accepting/rejecting the order, or unmounting stops the sound.
+  // Ring continuously for a new order. Accepting/rejecting the order, or unmounting stops the sound.
   useEffect(() => {
-    if (showNewOrderPopup && isDesktopView && !isMuted) {
+    setPopupSound(showNewOrderPopup ? { muted: isMuted } : null);
+    if (showNewOrderPopup && ringsInPage() && !isMuted) {
       if (audioRef.current) {
         audioRef.current.loop = true;
         audioRef.current.muted = false;
@@ -1875,7 +1878,8 @@ export default function OrdersMain() {
       audioRef.current.pause();
       audioRef.current.currentTime = 0;
     }
-  }, [showNewOrderPopup, isDesktopView, isMuted]);
+  }, [showNewOrderPopup, isMuted]);
+  useEffect(() => () => setPopupSound(null), []);
 
   useEffect(() => {
     if (showNewOrderPopup && countdown > 0) {
@@ -1883,25 +1887,34 @@ export default function OrdersMain() {
         setCountdown((prev) => prev - 1);
       }, 1000);
       return () => clearInterval(timer);
-    } else if (showNewOrderPopup && countdown === 0) {
+    } else if (showNewOrderPopup && countdown === 0 && !isAnsweringRef.current) {
       // Auto-reject when timer hits zero
       const orderToReject = popupOrder || newOrder;
       const orderId = resolveOrderActionId(orderToReject);
 
       if (orderId && !isAcceptingOrder) {
         debugLog("?? Timer expired. Auto-rejecting order:", orderId);
-        restaurantAPI.rejectOrder(orderId, "No response from restaurant (Auto-rejected)")
-          .then(() => {
-            toast.info("Order auto-rejected due to no response");
+        // Another device may have accepted it meanwhile, and the server would let that order be cancelled.
+        isAnsweringRef.current = true;
+        restaurantAPI.getOrderById(orderId)
+          .then(async (response) => {
+            const latest = response?.data?.data?.order || response?.data?.data;
+            if (latest?.orderStatus === "created") {
+              await restaurantAPI.rejectOrder(orderId, "No response from restaurant (Auto-rejected)");
+              toast.info("Order auto-rejected due to no response");
+            }
             requestOrdersRefresh();
             setShowNewOrderPopup(false);
             setPopupOrder(null);
-            clearNewOrder();
+            clearNewOrder(orderToReject);
             setCountdown(180);
           })
           .catch((err) => {
             debugError("Auto-reject failed:", err);
             setShowNewOrderPopup(false);
+          })
+          .finally(() => {
+            isAnsweringRef.current = false;
           });
       } else {
         setShowNewOrderPopup(false);
@@ -1987,11 +2000,13 @@ export default function OrdersMain() {
     if (isAcceptingOrder) return;
     acceptSwipeStartXRef.current = clientX;
     acceptSwipeActiveRef.current = true;
+    acceptSwipeMovedRef.current = false;
   };
 
   const handleAcceptSwipeMove = (clientX) => {
     if (!acceptSwipeActiveRef.current || isAcceptingOrder) return;
     const deltaX = Math.max(clientX - acceptSwipeStartXRef.current, 0);
+    if (Math.abs(clientX - acceptSwipeStartXRef.current) > 6) acceptSwipeMovedRef.current = true;
     const { maxTravel } = getAcceptSliderMetrics();
     setAcceptSwipeProgress(Math.min(deltaX / maxTravel, 1));
   };
@@ -2008,10 +2023,21 @@ export default function OrdersMain() {
     setAcceptSwipeProgress(0);
   };
 
+  // Unknown to the server for this restaurant, or answered or cancelled meanwhile: nothing to answer here.
+  const cannotBeAnswered = (error) => [400, 404].includes(error.response?.status);
+  const closeUnknownOrder = (order) => {
+    setShowNewOrderPopup(false);
+    setPopupOrder(null);
+    stopPopupOrderSound();
+    clearNewOrder(order);
+    requestOrdersRefresh();
+  };
+
   // Handle accept order
   const handleAcceptOrder = async () => {
     if (isAcceptingOrder) return;
     setIsAcceptingOrder(true);
+    isAnsweringRef.current = true;
 
     // Use popupOrder (from Socket.IO or API fallback) or newOrder (from hook)
     const orderToAccept = popupOrder || newOrder;
@@ -2043,27 +2069,20 @@ export default function OrdersMain() {
         requestOrdersRefresh();
       } catch (error) {
         debugError("? Error accepting order:", error);
-        const errorMessage =
+        toast.error(
           error.response?.data?.message ||
           error.message ||
-          "Failed to accept order. Please try again.";
-
-        // Show specific error message
-        if (error.response?.status === 400) {
-          toast.error(errorMessage);
-        } else if (error.response?.status === 404) {
-          toast.error(
-            "Order not found. It may have been cancelled or already processed.",
-          );
-        } else {
-          toast.error(errorMessage);
-        }
+          "Failed to accept order. Please try again.",
+        );
+        if (cannotBeAnswered(error)) closeUnknownOrder(orderToAccept);
+        isAnsweringRef.current = false;
         setIsAcceptingOrder(false);
         setAcceptSwipeProgress(0);
         return;
       }
     } else {
       toast.error("Unable to accept this order: order id missing");
+      isAnsweringRef.current = false;
       setIsAcceptingOrder(false);
       setAcceptSwipeProgress(0);
       return;
@@ -2072,7 +2091,8 @@ export default function OrdersMain() {
     setShowNewOrderPopup(false);
     setPopupOrder(null);
     stopPopupOrderSound();
-    clearNewOrder();
+    clearNewOrder(orderToAccept);
+    isAnsweringRef.current = false;
     setCountdown(180);
     setPrepTime(11);
     setAcceptSwipeProgress(0);
@@ -2088,7 +2108,7 @@ export default function OrdersMain() {
   };
 
   const handleRejectConfirm = async () => {
-    if (!rejectReason) return;
+    if (!rejectReason || isAnsweringRef.current) return;
 
     // Use popupOrder (from Socket.IO or API fallback) or newOrder (from hook)
     const orderToReject = popupOrder || newOrder;
@@ -2097,12 +2117,23 @@ export default function OrdersMain() {
     if (orderToReject?.orderMongoId || orderToReject?.orderId) {
       try {
         const orderId = orderToReject.orderMongoId || orderToReject.orderId;
+        isAnsweringRef.current = true;
         await restaurantAPI.rejectOrder(orderId, rejectReason);
         debugLog("? Order rejected:", orderId);
+        toast.info("Order cancelled");
         requestOrdersRefresh();
       } catch (error) {
+        isAnsweringRef.current = false;
         debugError("? Error rejecting order:", error);
-        alert("Failed to reject order. Please try again.");
+        toast.error(
+          error.response?.data?.message ||
+          error.message ||
+          "Failed to reject order. Please try again.",
+        );
+        if (cannotBeAnswered(error)) {
+          setShowRejectPopup(false);
+          closeUnknownOrder(orderToReject);
+        }
         return;
       }
     }
@@ -2111,20 +2142,26 @@ export default function OrdersMain() {
     setShowRejectPopup(false);
     setShowNewOrderPopup(false);
     setPopupOrder(null);
-    clearNewOrder();
+    clearNewOrder(orderToReject);
+    isAnsweringRef.current = false;
     setRejectReason("");
     setCountdown(180);
     setPrepTime(11);
   };
 
+  // Back to the order, which still needs an answer. Closing it here looked like a refusal, while the
+  // customer went on waiting.
   const handleRejectCancel = () => {
     setShowRejectPopup(false);
-    setShowNewOrderPopup(false);
-    setPopupOrder(null);
-    clearNewOrder();
     setRejectReason("");
-    setCountdown(180);
   };
+
+  // The dialog belongs to the order on screen: it must never answer the next one.
+  useEffect(() => {
+    if (showNewOrderPopup) return;
+    setShowRejectPopup(false);
+    setRejectReason("");
+  }, [showNewOrderPopup]);
 
   // Handle cancel order (for preparing orders)
   const handleCancelClick = (order) => {
@@ -2206,7 +2243,9 @@ export default function OrdersMain() {
       const tax = pricing.tax || 0;
       const deliveryFee = pricing.deliveryFee || 0;
       const platformFee = pricing.platformFee || 0;
-      const total = pricing.total || orderToPrint.total || (subtotal + tax + deliveryFee + platformFee);
+      const packagingFee = pricing.packagingFee || 0;
+      const discount = pricing.discount || 0;
+      const total = pricing.total || orderToPrint.total || (subtotal + tax + deliveryFee + platformFee + packagingFee - discount);
 
       const rawPay = (orderToPrint.paymentMethod || orderToPrint.payment?.method || "").toLowerCase().trim();
       const isCod = rawPay === "cash" || rawPay === "cod";
@@ -2298,6 +2337,16 @@ export default function OrdersMain() {
           <div class="flex-between">
             <span>Platform Fee:</span>
             <span>Rs.${platformFee.toFixed(2)}</span>
+          </div>` : ''}
+          ${packagingFee > 0 ? `
+          <div class="flex-between">
+            <span>Packaging Charges:</span>
+            <span>Rs.${packagingFee.toFixed(2)}</span>
+          </div>` : ''}
+          ${discount > 0 ? `
+          <div class="flex-between">
+            <span>Discount:</span>
+            <span>-Rs.${discount.toFixed(2)}</span>
           </div>` : ''}
           
           <div class="divider"></div>
@@ -2863,7 +2912,7 @@ export default function OrdersMain() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}>
               <motion.div
-                className="restaurant-modal-panel max-w-md max-h-[85vh] bg-white rounded-[2rem] shadow-2xl overflow-hidden p-1 flex flex-col"
+                className="restaurant-modal-panel flex-1 max-w-md max-h-[85vh] bg-white rounded-[2rem] shadow-2xl overflow-hidden p-1 flex flex-col"
                 initial={{ scale: 0.9, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 exit={{ scale: 0.9, opacity: 0 }}
@@ -3288,7 +3337,10 @@ export default function OrdersMain() {
                             onMouseUp={handleAcceptSwipeEnd}
                             onTouchEnd={handleAcceptSwipeEnd}
                             onTouchCancel={handleAcceptSwipeEnd}
-                            onClick={triggerSwipeAccept}
+                            onClick={() => {
+                              // A drag that was let go too early is no answer.
+                              if (!acceptSwipeMovedRef.current) triggerSwipeAccept();
+                            }}
                             disabled={isAcceptingOrder}>
                             <span className="text-lg font-bold">›</span>
                           </motion.button>
@@ -4136,6 +4188,7 @@ function PreparingOrders({
                 paymentMethod={order.paymentMethod}
                 deliveryPartnerId={order.deliveryPartnerId}
                 dispatchStatus={order.dispatchStatus}
+                pickupOtp={order.pickupOtp}
                 onSelect={onSelectOrder}
                 onCancel={onCancel}
                 onMarkReady={handleMarkReady}

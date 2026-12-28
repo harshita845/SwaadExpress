@@ -67,7 +67,7 @@ export default function MapPicker({ value, onChange, onAddress, radiusKm }) {
     <div className="space-y-3">
       <div className={problem && problem !== "ready" ? "hidden" : "space-y-2"}>
         {/* Enter picks a suggestion; it must not send the form */}
-        <input ref={search} className={inputClass} placeholder="Search the address, or tap the map" aria-label="Search address" onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault() }} />
+        <input ref={search} name="address" className={inputClass} placeholder="Search the address, or tap the map" aria-label="Search address" onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault() }} />
         <div ref={box} className="h-64 rounded-lg border border-border bg-gold-50" />
       </div>
       {problem && problem !== "ready" && <p className="text-sm text-amber-800">{problem}</p>}

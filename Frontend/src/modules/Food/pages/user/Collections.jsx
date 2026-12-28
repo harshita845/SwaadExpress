@@ -5,9 +5,6 @@ import { Button } from "@food/components/ui/button"
 import { Input } from "@food/components/ui/input"
 import useAppBackNavigation from "@food/hooks/useAppBackNavigation"
 
-// Import banner
-import collectionsBanner from "@food/assets/collectionspagebanner.png"
-
 // Gradient colors for collection cards
 const gradientColors = [
   "bg-gradient-to-br from-red-400 to-red-600",
@@ -69,16 +66,8 @@ export default function Collections() {
         <ArrowLeft className="h-5 w-5 text-white" />
       </button>
 
-      {/* Banner Section - Clean without dark overlay */}
-      <div className="relative w-full overflow-hidden min-h-[25vh] md:min-h-[30vh] bg-gradient-to-b from-amber-50 to-white">
-        <div className="absolute inset-0 z-0">
-          <img
-            src={collectionsBanner}
-            alt="Your Collections"
-            className="w-full h-full object-cover"
-          />
-        </div>
-      </div>
+      {/* Banner Section: collectionspagebanner.png is damaged beyond repair, the area keeps its size and background */}
+      <div className="relative w-full overflow-hidden min-h-[25vh] md:min-h-[30vh] bg-gradient-to-b from-amber-50 to-white" />
 
       {/* Tabs */}
       <div className="sticky top-0 bg-white dark:bg-[#1a1a1a] z-10 border-b dark:border-gray-800">

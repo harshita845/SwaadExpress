@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import AppRoutes from './routes'
 import SplashScreen from '@/shared/components/SplashScreen.jsx'
-import PageLoader from '@/shared/components/PageLoader.jsx'
 
 import { ThemeProvider } from '@food/context/ThemeContext'
 import { cleanupExpiredScopedEntries, readScopedValue, writeScopedValue } from '@food/utils/appStorage'
@@ -58,7 +57,6 @@ function App() {
     <ThemeProvider>
       <>
         {showSplash && <SplashScreen onFinish={handleSplashFinish} />}
-        <PageLoader />
         <AppRoutes />
       </>
     </ThemeProvider>

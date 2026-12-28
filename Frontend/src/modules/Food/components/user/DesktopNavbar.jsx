@@ -244,6 +244,8 @@ export default function DesktopNavbar({ showLogo = true, variant = "fixed" }) {
                             <div className="flex items-center px-3 py-2">
                                 <Search className="h-4 w-4 text-muted-foreground flex-shrink-0 mr-3" />
                                 <Input
+                                    name="search"
+                                    aria-label="Search for restaurants, food"
                                     value={heroSearch}
                                     onChange={(e) => {
                                         const nextValue = e.target.value

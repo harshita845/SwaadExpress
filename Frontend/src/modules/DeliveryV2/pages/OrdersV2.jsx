@@ -1,13 +1,13 @@
 import React from 'react';
 import { CheckCircle2, Clock3, MapPin, Package, Store, X, ExternalLink, Banknote, CreditCard } from 'lucide-react';
-import { getOrderAcceptId, getOrderMongoId } from '@food/utils/orderDispatchId';
+import { getOrderAcceptId, getOrderDisplayId, getOrderMongoId } from '@food/utils/orderDispatchId';
 import { GroceryActive, GroceryOffers } from '@/modules/Grocery/delivery/JobLists';
 import { useGroceryJobs } from '@/modules/Grocery/delivery/store';
 import { getRestaurantDisplayInfo, getCustomerDisplayInfo, getOrderPaymentInfo } from '@/modules/DeliveryV2/utils/orderLocation';
 
 const money = (value) => `₹${Number(value || 0).toFixed(0)}`;
 
-const displayOrderId = (order) => order?.order_id || order?.displayOrderId || getOrderAcceptId(order) || 'Order';
+const displayOrderId = (order) => order?.order_id || order?.displayOrderId || getOrderDisplayId(order) || 'Order';
 
 function OrderInfo({ order }) {
   const amount =

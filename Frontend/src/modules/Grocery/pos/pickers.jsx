@@ -71,7 +71,7 @@ export function ItemSearch({ onPick, placeholder = "Search or scan a product" })
   return (
     <div className="relative">
       <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
-      <input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={scan} placeholder={placeholder} aria-label={placeholder} className={`${inputClass} pl-9`} />
+      <input name="scan" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={scan} placeholder={placeholder} aria-label={placeholder} className={`${inputClass} pl-9`} />
       {query.length >= 2 && (
         <ul className="absolute inset-x-0 top-full z-20 mt-1 max-h-72 overflow-y-auto rounded-lg border border-border bg-white shadow-lg divide-y divide-border">
           {found.map((p) => (
@@ -152,7 +152,7 @@ export function PartyPicker({ kind, value, onChange }) {
   return (
     <div ref={box} className="relative">
       <div className="flex gap-2">
-        <input value={text} onChange={(e) => setText(e.target.value)} onFocus={() => setFound((f) => f || [])} onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault() }} placeholder={`Find a ${label}`} aria-label={`Find a ${label}`} className={inputClass} />
+        <input name="find" value={text} onChange={(e) => setText(e.target.value)} onFocus={() => setFound((f) => f || [])} onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault() }} placeholder={`Find a ${label}`} aria-label={`Find a ${label}`} className={inputClass} />
         <Button variant="outline" size="icon" aria-label={`Add a ${label}`} onClick={() => setAdding(true)}><UserPlus /></Button>
       </div>
       {open && (

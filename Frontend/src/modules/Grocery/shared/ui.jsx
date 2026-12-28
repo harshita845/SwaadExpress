@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 import { Link } from "react-router-dom"
 import { ArrowLeft, ChevronLeft, ChevronRight, FileText, ImagePlus, Inbox, Loader2, Search, X } from "lucide-react"
 import { Button as BaseButton } from "@food/components/ui/button"
@@ -229,8 +229,15 @@ export function Field({ label, hint, required, className, group = false, childre
   )
 }
 
-export const TextInput = ({ value, onChange, className, ...props }) => <input {...props} value={value ?? ""} onChange={(e) => onChange(e.target.value)} className={cn(inputClass, className)} />
-export const TextArea = ({ value, onChange, rows = 3, className, ...props }) => <textarea {...props} rows={rows} value={value ?? ""} onChange={(e) => onChange(e.target.value)} className={cn(inputClass, className)} />
+// Every field has a name, as browsers ask for; a page may give its own.
+export function TextInput({ value, onChange, className, ...props }) {
+  const name = useId()
+  return <input name={name} {...props} value={value ?? ""} onChange={(e) => onChange(e.target.value)} className={cn(inputClass, className)} />
+}
+export function TextArea({ value, onChange, rows = 3, className, ...props }) {
+  const name = useId()
+  return <textarea name={name} {...props} rows={rows} value={value ?? ""} onChange={(e) => onChange(e.target.value)} className={cn(inputClass, className)} />
+}
 export const NumberInput = ({ prefix, suffix, className, ...props }) => (
   <span className="relative block">
     {prefix && <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-500">{prefix}</span>}
@@ -239,17 +246,23 @@ export const NumberInput = ({ prefix, suffix, className, ...props }) => (
   </span>
 )
 /** options: [[value, label], ...] */
-export const Select = ({ value, onChange, options, className, ...props }) => (
-  <select {...props} value={value ?? ""} onChange={(e) => onChange(e.target.value)} className={cn(inputClass, "pr-8", className)}>
-    {options.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-  </select>
-)
-export const Toggle = ({ checked, onChange, label, hint, disabled }) => (
-  <label className="flex items-center justify-between gap-4 py-1 cursor-pointer">
-    {label && <span className="min-w-0"><span className="block text-sm font-medium text-slate-800">{label}</span>{hint && <span className="block text-xs text-slate-500">{hint}</span>}</span>}
-    <Switch checked={Boolean(checked)} onCheckedChange={onChange} disabled={disabled} aria-label={label} className="data-[state=checked]:bg-gold-500" />
-  </label>
-)
+export function Select({ value, onChange, options, className, ...props }) {
+  const name = useId()
+  return (
+    <select name={name} {...props} value={value ?? ""} onChange={(e) => onChange(e.target.value)} className={cn(inputClass, "pr-8", className)}>
+      {options.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+    </select>
+  )
+}
+export function Toggle({ checked, onChange, label, hint, disabled }) {
+  const name = useId()
+  return (
+    <label className="flex items-center justify-between gap-4 py-1 cursor-pointer">
+      {label && <span className="min-w-0"><span className="block text-sm font-medium text-slate-800">{label}</span>{hint && <span className="block text-xs text-slate-500">{hint}</span>}</span>}
+      <Switch name={name} checked={Boolean(checked)} onCheckedChange={onChange} disabled={disabled} aria-label={label} className="data-[state=checked]:bg-gold-500" />
+    </label>
+  )
+}
 
 /** Waits until typing stops before searching. */
 export function SearchBox({ value, onChange, placeholder = "Search", className }) {
@@ -268,7 +281,7 @@ export function SearchBox({ value, onChange, placeholder = "Search", className }
   return (
     <div className={cn("relative flex-1 min-w-52", className)}>
       <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-      <input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholder} aria-label={placeholder} className={cn(inputClass, "pl-9")} />
+      <input type="search" name="search" value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholder} aria-label={placeholder} className={cn(inputClass, "pl-9")} />
     </div>
   )
 }
@@ -311,7 +324,7 @@ export function Uploader({ value, onChange, max = 1, accept = "image/*", folder,
         {(max === 1 ? !list.length : list.length < max) && (
           <label className="w-20 h-20 rounded-lg border-2 border-dashed border-gold-300 bg-gold-50/50 flex flex-col items-center justify-center gap-1 text-xs text-gold-700 cursor-pointer hover:bg-gold-50">
             {busy ? <Loader2 className="w-5 h-5 animate-spin" /> : <><ImagePlus className="w-5 h-5" />Upload</>}
-            <input type="file" accept={accept} multiple={max > 1} disabled={Boolean(busy)} onChange={add} className="sr-only" />
+            <input type="file" name="file" accept={accept} multiple={max > 1} disabled={Boolean(busy)} onChange={add} className="sr-only" />
           </label>
         )}
       </div>

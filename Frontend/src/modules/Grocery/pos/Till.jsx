@@ -212,7 +212,7 @@ function TillScreen({ settings, changeHeld }) {
           <form onSubmit={scan} className="flex gap-2">
             <span className="relative flex-1">
               <ScanLine className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gold-600" />
-              <input ref={search} autoFocus type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Scan a barcode or type a name" aria-label="Scan a barcode or type a name" className={cn(inputClass, "py-3 pl-11 text-base")} />
+              <input ref={search} autoFocus type="search" name="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Scan a barcode or type a name" aria-label="Scan a barcode or type a name" className={cn(inputClass, "py-3 pl-11 text-base")} />
             </span>
             <Button variant="outline" className="h-auto" onClick={() => setOpen("other")}><Plus />Other item</Button>
           </form>

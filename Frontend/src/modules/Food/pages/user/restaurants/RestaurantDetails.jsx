@@ -59,7 +59,6 @@ import {
 } from "@food/utils/foodVariants"
 import fssaiLogo from "@food/assets/fssai.png"
 import { RestaurantDetailSkeleton } from "@food/components/ui/loading-skeletons"
-import MenuScanAnimation from "@food/components/user/MenuScanAnimation"
 
 const debugLog = (...args) => { }
 const debugWarn = (...args) => { }
@@ -157,7 +156,6 @@ function RestaurantDetailsContent() {
   const [selectedMenuCategory, setSelectedMenuCategory] = useState("all")
   const [visibleItemCount, setVisibleItemCount] = useState(20)
   const dishCardRefs = useRef({})
-  const [showScanAnimation, setShowScanAnimation] = useState(true)
 
   const getLineItemIdForDish = (item, variant = null) =>
     buildCartLineId(item?.id || item?._id || "", variant?.id || variant?._id || "")
@@ -2174,7 +2172,7 @@ function RestaurantDetailsContent() {
   }, [restaurant?.offers])
 
   // Render a single dish card with layout and performance optimizations
-  const renderDishCard = (item, isRecommendedSection) => {
+  const renderDishCard = (item) => {
     const quantity = getDishQuantity(item)
     const isVeg = item.foodType === "Veg"
     const isHighlighted = highlightedDishId === (item.id || item._id)
@@ -2294,11 +2292,7 @@ function RestaurantDetailsContent() {
               onClick={(e) => {
                 e.preventDefault()
                 e.stopPropagation()
-                if (isRecommendedSection) {
-                  handleSystemShare(item)
-                } else {
-                  handleShareClick(item)
-                }
+                handleShareClick(item)
               }}
               className="p-1.5 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
             >
@@ -2464,15 +2458,6 @@ function RestaurantDetailsContent() {
       className={`min-h-screen bg-white dark:bg-[#0a0a0a] flex flex-col transition-all duration-300 ${shouldShowGrayscale ? 'grayscale opacity-75' : ''
         }`}
     >
-      {/* ── Menu Scan Intro Animation ── */}
-      {showScanAnimation && (
-        <MenuScanAnimation
-          duration={2200}
-          ready={!loadingRestaurant && !loadingMenuItems}
-          onComplete={() => setShowScanAnimation(false)}
-        />
-      )}
-
       {/* Header - Back, Search, Menu (like reference image) */}
       <div className="px-4 sm:px-6 md:px-8 lg:px-10 xl:px-12 pt-3 md:pt-4 lg:pt-5 pb-2 md:pb-3 bg-white dark:bg-[#0a0a0a]">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
@@ -2585,7 +2570,7 @@ function RestaurantDetailsContent() {
                   </span>
                 </div>
                 <span
-                  className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold text-white ${isRestaurantOffline ? "bg-rose-600" : "bg-emerald-600"
+                  className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold text-white ${isRestaurantOffline ? "bg-rose-600" : "bg-emerald-600"
                     }`}
                 >
                   {isRestaurantOffline ? "Offline" : "Open now"}
@@ -2924,7 +2909,7 @@ function RestaurantDetailsContent() {
                   )}
                   {isExpanded && sectionItems.length > 0 && (
                     <div className="space-y-0 lg:grid lg:grid-cols-2 lg:gap-x-10">
-                      {sectionItems.map((item) => renderDishCard(item, isRecommended))}
+                      {sectionItems.map((item) => renderDishCard(item))}
                     </div>
                   )}
 
@@ -2968,7 +2953,7 @@ function RestaurantDetailsContent() {
                             {/* Subsection Items */}
                             {isSubsectionExpanded && subsectionItems.length > 0 && (
                               <div className="space-y-0 lg:grid lg:grid-cols-2 lg:gap-x-10">
-                                {subsectionItems.map((item) => renderDishCard(item, isRecommended))}
+                                {subsectionItems.map((item) => renderDishCard(item))}
                               </div>
                             )}
                           </div>
@@ -3459,7 +3444,7 @@ function RestaurantDetailsContent() {
                           )}
                         </div>
                         <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                          {getDishFavorites().length} dishes � {getFavorites().length} restaurant
+                          {getDishFavorites().length} dishes • {getFavorites().length} restaurant
                         </p>
                       </div>
                     </button>
@@ -4178,7 +4163,7 @@ function RestaurantDetailsContent() {
         )}
 
       {/* Floating menu button: occupies the cart slot while empty, then moves above the cart. */}
-      {typeof window !== "undefined" && !showScanAnimation &&
+      {typeof window !== "undefined" && !loadingMenuItems &&
         createPortal(
           <motion.div
             initial={{ y: 20, opacity: 0, scale: 0.9 }}
@@ -4205,7 +4190,7 @@ function RestaurantDetailsContent() {
         )}
 
       {/* Add to Cart Animation Component - Rendered via Portal to prevent transform interference */}
-      {typeof window !== "undefined" && !showScanAnimation &&
+      {typeof window !== "undefined" &&
         createPortal(
           <AddToCartAnimation
             bottomOffset={80}

@@ -68,7 +68,7 @@ export function EntityPicker({ kind, value = [], onChange, max = 60 }) {
       {(max === 1 ? !value.length : value.length < max) && (
         <div className="relative">
           <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
-          <input value={text} onChange={(e) => setText(e.target.value)} placeholder={type.find} aria-label={type.find} className={`${inputClass} pl-9`} onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault() }} />
+          <input name="find" value={text} onChange={(e) => setText(e.target.value)} placeholder={type.find} aria-label={type.find} className={`${inputClass} pl-9`} onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault() }} />
           {text.trim().length >= 2 && (
             <ul className="mt-1 rounded-lg border border-border bg-white divide-y divide-border max-h-56 overflow-y-auto">
               {choices.map((item) => (
@@ -96,7 +96,7 @@ export function CategoryTicks({ list, value = [], onChange, types }) {
     <div className="max-h-52 overflow-y-auto rounded-lg border border-input p-2">
       {rows.map((c) => (
         <label key={c._id} className="flex items-center gap-2 rounded px-1 py-1 text-sm hover:bg-gold-50 cursor-pointer" style={{ paddingLeft: 4 + c.level * 18 }}>
-          <input type="checkbox" className="accent-[#8C6914]" checked={value.includes(c._id)} onChange={(e) => onChange(e.target.checked ? [...value, c._id] : value.filter((v) => v !== c._id))} />
+          <input type="checkbox" name="category" className="accent-[#8C6914]" checked={value.includes(c._id)} onChange={(e) => onChange(e.target.checked ? [...value, c._id] : value.filter((v) => v !== c._id))} />
           <span className={c.level === 0 ? "font-semibold" : ""}>{c.name}</span>
         </label>
       ))}

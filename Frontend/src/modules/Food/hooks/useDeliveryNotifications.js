@@ -3,7 +3,8 @@ import io from 'socket.io-client';
 import { API_BASE_URL } from '@food/api/config';
 import { deliveryAPI } from '@food/api';
 import { toast } from 'sonner';
-import alertSound from '@food/assets/audio/alert.mp3';
+import { buzz, isRinging, prepareRing, startRing, stopRing } from '@/modules/DeliveryV2/utils/ring';
+import { useDeliveryStore } from '@/modules/DeliveryV2/store/useDeliveryStore';
 
 import { dispatchNotificationInboxRefresh } from '@food/hooks/useNotificationInbox';
 import {
@@ -41,21 +42,6 @@ const debugWarn = (...args) => {
 };
 const debugError = (...args) => {
   console.error('[DeliverySocket]', ...args);
-};
-
-if (typeof window !== 'undefined') {
-  debugLog('alertSound URL:', alertSound);
-}
-
-const resolveAudioSource = (source) => {
-  if (!source) return '';
-  // Handle ES6 module imports where the URL might be in a 'default' property
-  let url = typeof source === 'object' ? (source.default || source) : source;
-  if (typeof import.meta !== "undefined" && import.meta.env?.DEV) {
-    const separator = url.includes("?") ? "&" : "?";
-    url = `${url}${separator}cb=${Date.now()}`;
-  }
-  return url;
 };
 
 const safeReadJson = (key) => {
@@ -201,12 +187,7 @@ export const useDeliveryNotifications = () => {
   
   // Step 1: All refs first (unconditional)
   const socketRef = useRef(null);
-  const audioRef = useRef(null);
-  const audioUnlockAttemptedRef = useRef(false);
   const activeOrderRef = useRef(null);
-  const alertLoopTimerRef = useRef(null);
-  const alertLoopStartedAtRef = useRef(0);
-  const userInteractedRef = useRef(false);
   const lastAlertAtByOrderRef = useRef(new Map());
   const lastBrowserNotificationAtByOrderRef = useRef(new Map());
   const lastFirebaseOfferAtByOrderRef = useRef(new Map());
@@ -225,8 +206,6 @@ export const useDeliveryNotifications = () => {
   const [deliverySessionToken, setDeliverySessionToken] = useState(() => getDeliveryAuthToken());
   const joinedDeliveryRoomRef = useRef(null);
   const joinedTrackingOrdersRef = useRef(new Set());
-  const ALERT_LOOP_INTERVAL_MS = 4500;
-  const ALERT_LOOP_MAX_MS = 120000;
   const ALERT_DEDUPE_MS = 15000;
   const BROWSER_NOTIFICATION_DEDUPE_MS = 20000;
   const NOTIFICATION_PERMISSION_ASKED_KEY = 'delivery_notification_permission_asked';
@@ -252,71 +231,15 @@ export const useDeliveryNotifications = () => {
     return true;
   };
 
-  const stopAlertLoop = useCallback(() => {
-    if (alertLoopTimerRef.current) {
-      clearInterval(alertLoopTimerRef.current);
-      alertLoopTimerRef.current = null;
-    }
-    alertLoopStartedAtRef.current = 0;
-    if (audioRef.current) {
-      audioRef.current.pause();
-      audioRef.current.currentTime = 0;
-    }
-  }, []);
+  /** Stops the ring of this food offer, or of any food offer. */
+  const stopAlertLoop = useCallback((order) => stopRing(`food:${getOrderAlertKey(order || {})}`), []);
 
-  const startAlertLoop = useCallback((playSoundFn) => {
-    stopAlertLoop();
-    alertLoopStartedAtRef.current = Date.now();
-
-    alertLoopTimerRef.current = setInterval(() => {
-      const elapsed = Date.now() - alertLoopStartedAtRef.current;
-      if (elapsed >= ALERT_LOOP_MAX_MS || !activeOrderRef.current) {
-        stopAlertLoop();
-        return;
-      }
-
-      if (typeof document !== 'undefined') {
-        playSoundFn(activeOrderRef.current);
-      }
-    }, ALERT_LOOP_INTERVAL_MS);
-  }, [stopAlertLoop]);
-  
-  const playNotificationSound = useCallback(async (orderData = {}) => {
-    try {
-      // Temporarily disabled native bridge sound trigger
-      // const usedNativeBridge = await triggerWebViewNativeNotification(orderData);
-      const usedNativeBridge = false;
-
-      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-        navigator.vibrate([200, 100, 200, 100, 300]);
-      }
-
-      if (usedNativeBridge) {
-        return;
-      }
-
-      // Lazily create audio if it doesn't exist yet
-      if (!audioRef.current) {
-        const soundFile = resolveAudioSource(alertSound);
-        audioRef.current = new Audio(soundFile);
-        audioRef.current.preload = 'auto';
-        audioRef.current.volume = 0.9;
-      }
-
-      // audioRef.current.muted = false;
-      // audioRef.current.volume = 0.9;
-      // audioRef.current.currentTime = 0;
-      // audioRef.current.play().catch(error => {
-      //   // On strict autoplay environments, vibration/native bridge path stays active.
-      //   if (!error.message?.includes('user didn\'t interact') && !error.name?.includes('NotAllowedError')) {
-      //     debugWarn('Error playing notification sound:', error);
-      //   }
-      // });
-    } catch (error) {
-      if (!error.message?.includes('user didn\'t interact') && !error.name?.includes('NotAllowedError')) {
-        debugWarn('Error playing sound:', error);
-      }
-    }
+  // Rings on every rider page; the home page then rings for the offer on its screen (DeliveryHomeV2).
+  const startAlertLoop = useCallback((order) => {
+    const key = getOrderAlertKey(order || {});
+    // At the order limit no offer is shown, so none rings.
+    const full = useDeliveryStore.getState().orderCapacity.canAcceptMore === false;
+    if (key && !full && !isRinging('food:')) startRing(`food:${key}`);
   }, []);
 
   const showBackgroundOrderNotification = useCallback(async (orderData = {}) => {
@@ -367,13 +290,12 @@ export const useDeliveryNotifications = () => {
     }
 
     activeOrderRef.current = orderData || { id: Date.now() };
-    playNotificationSound(orderData);
-    startAlertLoop(playNotificationSound);
+    startAlertLoop(orderData);
 
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
       showBackgroundOrderNotification(orderData);
     }
-  }, [playNotificationSound, showBackgroundOrderNotification, startAlertLoop]);
+  }, [showBackgroundOrderNotification, startAlertLoop]);
 
   const shouldUseSocketOrderFallback = useCallback((orderData = {}) => {
     const channel = String(orderData?.channel || '').toLowerCase();
@@ -387,7 +309,8 @@ export const useDeliveryNotifications = () => {
     return shouldUse;
   }, []);
 
-  const recoverDeliveryState = useCallback(async () => {
+  /** Reads the trip and the open offers from the server; `wantedId` is the order a push was about. */
+  const recoverDeliveryState = useCallback(async (wantedId = '') => {
     if (!deliveryPartnerId) return;
 
     try {
@@ -397,11 +320,7 @@ export const useDeliveryNotifications = () => {
       ]);
 
       const currentTrip =
-        currentTripResult.status === 'fulfilled'
-          ? currentTripResult.value?.data?.data ??
-            currentTripResult.value?.data ??
-            null
-          : null;
+        currentTripResult.status === 'fulfilled' ? currentTripResult.value?.data?.data?.activeOrder : null;
 
       if (currentTrip) {
         debugLog('Recovered current delivery trip after reconnect/focus:', currentTrip);
@@ -409,32 +328,23 @@ export const useDeliveryNotifications = () => {
           ...currentTrip,
           recoverySource: 'delivery_reconnect',
         });
-        return;
       }
 
-      const availablePayload =
-        availableResult.status === 'fulfilled'
-          ? availableResult.value?.data?.data ??
-            availableResult.value?.data ??
-            {}
-          : {};
-      const availableOrders = Array.isArray(availablePayload?.docs)
-        ? availablePayload.docs
-        : Array.isArray(availablePayload?.items)
-          ? availablePayload.items
-          : Array.isArray(availablePayload)
-            ? availablePayload
-            : [];
+      if (!isRiderOnline()) return;
+      const availableOrders =
+        (availableResult.status === 'fulfilled' && availableResult.value?.data?.data?.data) || [];
 
-      const recoverableOrder = availableOrders.find((order) => {
+      const openOffers = availableOrders.filter((order) => {
         const dispatchStatus = order?.dispatch?.status;
         return (
           ['unassigned', 'assigned'].includes(dispatchStatus) &&
           ['confirmed', 'preparing', 'ready_for_pickup'].includes(order?.orderStatus)
         );
       });
+      const wantedOffer = wantedId && openOffers.find((order) => String(order?._id) === String(wantedId));
+      const recoverableOrder = wantedOffer || openOffers[0];
 
-      if (recoverableOrder && !activeOrderRef.current) {
+      if (recoverableOrder && (wantedOffer || !activeOrderRef.current)) {
         const normalized = normalizeIncomingOrder(recoverableOrder);
         debugLog('Recovered available delivery order after reconnect/focus:', normalized);
         setNewOrder(normalized);
@@ -546,7 +456,6 @@ export const useDeliveryNotifications = () => {
       }
       if (!activeOrderRef.current) return;
 
-      playNotificationSound(activeOrderRef.current);
       showBackgroundOrderNotification(activeOrderRef.current);
     };
 
@@ -554,7 +463,7 @@ export const useDeliveryNotifications = () => {
     return () => {
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [playNotificationSound, showBackgroundOrderNotification, recoverDeliveryState]);
+  }, [showBackgroundOrderNotification, recoverDeliveryState]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
@@ -567,16 +476,11 @@ export const useDeliveryNotifications = () => {
         return;
       }
 
-      const hintedOrder = normalizeIncomingOrder({
-        orderId: detail?.orderId || detail?.orderMongoId,
-        orderMongoId: detail?.orderMongoId || detail?.orderId,
-      });
+      // Every push with an order number comes here, "cancelled" and "accepted by another partner" too. Only a
+      // new order opens the window, and only one the server offers to this rider.
+      if (String(detail?.payload?.data?.type || '').toLowerCase() !== 'new_order') return;
 
-      if (hintedOrder && (hintedOrder.orderId || hintedOrder.orderMongoId)) {
-        setNewOrder(hintedOrder);
-      }
-
-      void recoverDeliveryState();
+      void recoverDeliveryState(detail?.orderMongoId || detail?.orderId);
     };
 
     window.addEventListener('delivery-fcm-order-alert', onDeliveryFcmAlert);
@@ -585,49 +489,15 @@ export const useDeliveryNotifications = () => {
     };
   }, [recoverDeliveryState]);
 
-  // Track user interaction — mark gesture only; never play alert.mp3 during unlock (iOS leak)
+  // The first tap readies the ring; it makes no sound itself.
   useEffect(() => {
-    const handleUserInteraction = async () => {
-      userInteractedRef.current = true;
-      audioUnlockAttemptedRef.current = true;
-
-      document.removeEventListener('click', handleUserInteraction);
-      document.removeEventListener('touchstart', handleUserInteraction);
-      document.removeEventListener('keydown', handleUserInteraction);
-      window.removeEventListener('pointerdown', handleUserInteraction);
-    };
-    
-    document.addEventListener('click', handleUserInteraction, { once: true });
-    document.addEventListener('touchstart', handleUserInteraction, { once: true });
-    document.addEventListener('keydown', handleUserInteraction, { once: true });
-    window.addEventListener('pointerdown', handleUserInteraction, { once: true, passive: true });
-    
+    document.addEventListener('click', prepareRing, { once: true });
+    document.addEventListener('keydown', prepareRing, { once: true });
     return () => {
-      document.removeEventListener('click', handleUserInteraction);
-      document.removeEventListener('touchstart', handleUserInteraction);
-      document.removeEventListener('keydown', handleUserInteraction);
-      window.removeEventListener('pointerdown', handleUserInteraction);
+      document.removeEventListener('click', prepareRing);
+      document.removeEventListener('keydown', prepareRing);
     };
   }, []);
-  
-  // Initialize audio on mount (delivery session only — provider mounts in delivery module)
-  useEffect(() => {
-    if (!deliverySessionToken) return;
-
-    const soundFile = resolveAudioSource(alertSound);
-    if (!audioRef.current) {
-      audioRef.current = new Audio(soundFile);
-      audioRef.current.preload = 'auto';
-      audioRef.current.volume = 0.9;
-      debugLog('?? Audio initialized on mount with Alert Sound');
-    }
-    return () => {
-      if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current = null;
-      }
-    };
-  }, [deliverySessionToken]);
 
   // Fetch delivery partner ID (only when logged in as delivery partner)
   useEffect(() => {
@@ -975,8 +845,7 @@ export const useDeliveryNotifications = () => {
       setNewOrder(normalizedData);
       // Force immediate buzz for notification events, even if dedupe would skip.
       activeOrderRef.current = normalizedData || { id: Date.now() };
-      playNotificationSound(normalizedData);
-      startAlertLoop(playNotificationSound);
+      startAlertLoop(normalizedData);
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
         showBackgroundOrderNotification(normalizedData);
       }
@@ -987,7 +856,7 @@ export const useDeliveryNotifications = () => {
         orderId: orderData?.orderId || orderData?.orderMongoId || orderData?._id,
       });
       setOrderReady(orderData);
-      playNotificationSound(orderData);
+      buzz();
     });
 
     socketRef.current.on('order_status_update', (statusData) => {
@@ -997,7 +866,7 @@ export const useDeliveryNotifications = () => {
 
     socketRef.current.on('order_cancelled', (statusData) => {
       debugLog('?? Delivery order cancelled event received via socket:', statusData);
-      stopAlertLoop();
+      stopAlertLoop(statusData);
       activeOrderRef.current = null;
       setNewOrder(null);
       
@@ -1020,7 +889,7 @@ export const useDeliveryNotifications = () => {
 
     socketRef.current.on('order_auto_killed', (data) => {
       debugLog('?? Delivery order auto-killed event received via socket:', data);
-      stopAlertLoop();
+      stopAlertLoop(data);
       activeOrderRef.current = null;
       setNewOrder(null);
       
@@ -1036,7 +905,7 @@ export const useDeliveryNotifications = () => {
 
     socketRef.current.on('order_reassigned_elsewhere', (data) => {
       debugLog('?? Order reassigned to another partner:', data);
-      stopAlertLoop();
+      stopAlertLoop(data);
       activeOrderRef.current = null;
       setNewOrder(null);
       const reassignedId = getOrderMongoId(data) || data?.orderId;
@@ -1061,8 +930,8 @@ export const useDeliveryNotifications = () => {
         activeOrderRefId,
         isCurrentAlertOrder,
       });
+      stopAlertLoop({ orderMongoId: claimedMongoId });
       if (isCurrentAlertOrder) {
-        stopAlertLoop();
         activeOrderRef.current = null;
         setNewOrder(null);
       }
@@ -1088,10 +957,9 @@ export const useDeliveryNotifications = () => {
       dispatchNotificationInboxRefresh();
     });
 
-    socketRef.current.on('admin_force_status', async (payload) => {
+    socketRef.current.on('admin_force_status', (payload) => {
       debugLog('Admin force status received via socket', payload);
       try {
-        const { useDeliveryStore } = await import('@/modules/DeliveryV2/store/useDeliveryStore');
         const isOnline = payload?.status === 'online';
         useDeliveryStore.getState().setOnline(isOnline);
         
@@ -1163,7 +1031,7 @@ export const useDeliveryNotifications = () => {
         socketRef.current = null;
       }
     };
-  }, [deliveryPartnerId, deliverySessionToken, handleIncomingOrderAlert, joinDeliveryRoomIfPossible, playNotificationSound, recoverDeliveryState, reconnectSocketWithToken, shouldUseSocketOrderFallback, showBackgroundOrderNotification, startAlertLoop, stopAlertLoop]);
+  }, [deliveryPartnerId, deliverySessionToken, handleIncomingOrderAlert, joinDeliveryRoomIfPossible, recoverDeliveryState, reconnectSocketWithToken, shouldUseSocketOrderFallback, showBackgroundOrderNotification, startAlertLoop, stopAlertLoop]);
 
   useEffect(() => {
     if (!deliveryPartnerId) {
@@ -1200,13 +1068,13 @@ export const useDeliveryNotifications = () => {
 
         for (const previousKey of prevFirebaseOfferKeysRef.current) {
           if (!currentKeys.has(previousKey)) {
+            stopAlertLoop({ orderMongoId: previousKey });
             const activeKey =
               getOrderMongoId(activeOrderRef.current) ||
               activeOrderRef.current?.orderId ||
               activeOrderRef.current?._id;
             if (activeKey && String(activeKey) === String(previousKey)) {
               debugLog('Firebase offer removed for active alert order', { orderId: previousKey });
-              stopAlertLoop();
               activeOrderRef.current = null;
               setNewOrder(null);
             }
@@ -1263,7 +1131,6 @@ export const useDeliveryNotifications = () => {
 
   // Helper functions
   const clearNewOrder = () => {
-    stopAlertLoop();
     activeOrderRef.current = null;
     setNewOrder(null);
   };
@@ -1316,7 +1183,6 @@ export const useDeliveryNotifications = () => {
     autoKilledOrder,
     clearAutoKilledOrder: () => setAutoKilledOrder(null),
     isConnected,
-    playNotificationSound,
     emitLocation
   };
 };

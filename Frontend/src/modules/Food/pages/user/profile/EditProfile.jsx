@@ -525,7 +525,7 @@ export default function EditProfile() {
                     textField: {
                       className: "w-full",
                       sx: {
-                        '& .MuiOutlinedInput-root': {
+                        '& .MuiOutlinedInput-root, & .MuiPickersOutlinedInput-root': {
                           height: '48px',
                           borderRadius: '8px',
                           color: 'inherit',
@@ -575,7 +575,7 @@ export default function EditProfile() {
                     textField: {
                       className: "w-full",
                       sx: {
-                        '& .MuiOutlinedInput-root': {
+                        '& .MuiOutlinedInput-root, & .MuiPickersOutlinedInput-root': {
                           height: '48px',
                           borderRadius: '8px',
                           color: 'inherit',
@@ -618,7 +618,7 @@ export default function EditProfile() {
                 value={formData.gender || ""}
                 onValueChange={(value) => handleChange('gender', value)}
               >
-                <SelectTrigger className="h-12 text-base border border-gray-300 dark:border-gray-700 focus:border-primary focus:ring-1 focus:ring-primary rounded-lg bg-white dark:bg-[#1a1a1a] text-gray-900 dark:text-white">
+                <SelectTrigger className="data-[size=default]:h-12 text-base border border-gray-300 dark:border-gray-700 focus:border-primary focus:ring-1 focus:ring-primary rounded-lg bg-white dark:bg-[#1a1a1a] text-gray-900 dark:text-white">
                   <SelectValue placeholder="Gender" />
                 </SelectTrigger>
                 <SelectContent>

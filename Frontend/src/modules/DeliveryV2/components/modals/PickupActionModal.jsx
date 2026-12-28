@@ -15,6 +15,7 @@ import { parseLatLng } from '@/modules/DeliveryV2/hooks/proximity.utils';
  * Includes Bill Upload feature prior to pickup.
  */
 export const PickupActionModal = ({ 
+  cardRef,
   order, 
   status, 
   isWithinRange, 
@@ -58,7 +59,7 @@ export const PickupActionModal = ({
   };
 
   const distanceLabel = Number.isFinite(distanceToTarget)
-    ? `${(distanceToTarget / 1000).toFixed(1)} km • ${eta || '--'} min to Store`
+    ? `${(distanceToTarget / 1000).toFixed(1)} km • ${eta ?? '--'} min to Store`
     : 'Locating your position...';
   const items = order.items || [];
   const restaurantLogo = order.restaurantImage || order.restaurant?.logo || order.restaurant?.profileImage || order.restaurantId?.profileImage || order.restaurantId?.logo || 'https://cdn-icons-png.flaticon.com/512/3170/3170733.png';
@@ -73,6 +74,7 @@ export const PickupActionModal = ({
       />
 
       <motion.div
+        ref={cardRef}
         initial={{ y: '100%' }}
         animate={{ y: 0 }}
         className="w-full max-w-md sm:max-w-lg bg-white rounded-t-3xl sm:rounded-t-[2.5rem] shadow-[0_-20px_60px_rgba(0,0,0,0.3)] p-4 sm:p-6 pb-6 sm:pb-12 max-h-[84vh] overflow-y-auto"

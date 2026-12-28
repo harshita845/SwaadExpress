@@ -10,7 +10,7 @@ import { RestaurantGridSkeleton } from "@food/components/ui/loading-skeletons"
 import { useDelayedLoading } from "@food/hooks/useDelayedLoading"
 
 // Themed header photo (public/)
-const OFFER_HERO = "/images/hero_bg.png"
+const OFFER_HERO = "/images/hero_bg.webp"
 const debugLog = (...args) => {}
 const debugWarn = (...args) => {}
 const debugError = (...args) => {}
@@ -190,8 +190,11 @@ export default function Offers() {
 
             {offers.length === 0 && !loading && (
               <div className="flex flex-col items-center text-center py-12 px-6">
-                <div className="w-20 h-20 rounded-[24px] bg-[#F6EDCF] dark:bg-[#2A2418] flex items-center justify-center mb-4 shadow-[0_12px_26px_-16px_rgba(140,105,20,0.7)] animate-[sx-pulse_2.6s_ease-in-out_infinite]">
-                  <Ticket className="h-9 w-9 text-[#8C6914] dark:text-[#E6C35C]" />
+                <div className="relative w-20 h-20 mb-4">
+                  <span aria-hidden="true" style={{ "--pulse-to": 1.2 }} className="absolute inset-0 rounded-[24px] bg-[rgba(212,175,55,0.55)] animate-[sx-pulse_2.6s_ease-in-out_infinite]" />
+                  <span className="relative flex h-20 w-20 items-center justify-center rounded-[24px] bg-[#F6EDCF] dark:bg-[#2A2418] shadow-[0_12px_26px_-16px_rgba(140,105,20,0.7)]">
+                    <Ticket className="h-9 w-9 text-[#8C6914] dark:text-[#E6C35C]" />
+                  </span>
                 </div>
                 <h2 className="text-lg font-bold text-gray-900 dark:text-white">No offers live right now</h2>
                 <p className="text-sm text-gray-500 dark:text-gray-400 mt-1 max-w-xs">New deals from your favourite restaurants will show up here as soon as they go live.</p>

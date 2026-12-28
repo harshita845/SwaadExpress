@@ -3,7 +3,7 @@ import { createPortal } from "react-dom"
 import { Link } from "react-router-dom"
 import { ChevronDown, Heart, Loader2, Minus, Plus, ShoppingBasket, Star, X } from "lucide-react"
 import { cn } from "@food/utils/utils"
-import { getMediaUrl } from "@/shared/utils/media.js"
+import { getMediaUrl, sizedMediaUrl } from "@/shared/utils/media.js"
 import { money } from "../shared/format"
 import { inkOn } from "../shared/banner"
 import { useStore } from "./store"
@@ -13,17 +13,19 @@ export const GOLD_TEXT = "text-[#8C6914] dark:text-[#F3D27A]"
 export const SOFT_TEXT = "text-gray-500 dark:text-gray-400"
 export const INPUT = "w-full rounded-xl border border-[#ECE5D3] bg-white px-4 py-3 text-base text-gray-900 outline-none focus:border-[#B8902A] dark:border-[#2A2418] dark:bg-[#0F0D0A] dark:text-white"
 
-export function Picture({ src, alt = "", className = "", fit = "object-contain", eager = false }) {
-  const [broken, setBroken] = useState(false)
-  useEffect(() => { setBroken(false) }, [src])
-  if (!src || broken) {
+export function Picture({ src, alt = "", className = "", fit = "object-contain", eager = false, width = 200 }) {
+  // The size it is shown in; the original only if that one does not load.
+  const [failed, setFailed] = useState([])
+  const original = src ? getMediaUrl(src) : ""
+  const url = [sizedMediaUrl(original, width), original].find((u) => u && !failed.includes(u))
+  if (!url) {
     return (
       <span className={cn("flex items-center justify-center bg-[#F6F1E4] text-[#B8902A]/60 dark:bg-[#1F1A10]", className)}>
         <ShoppingBasket className="h-1/3 w-1/3 max-h-12 max-w-12" aria-label={alt || undefined} />
       </span>
     )
   }
-  return <img src={getMediaUrl(src)} alt={alt} loading={eager ? "eager" : "lazy"} decoding="async" fetchPriority={eager ? "high" : "auto"} onError={() => setBroken(true)} className={cn(fit, className)} />
+  return <img src={url} alt={alt} loading={eager ? "eager" : "lazy"} decoding="async" fetchPriority={eager ? "high" : "auto"} onError={() => setFailed((was) => [...was, url])} className={cn(fit, className)} />
 }
 
 export function Button({ tone = "gold", busy, className, children, disabled, as: Tag = "button", ...props }) {
@@ -150,7 +152,7 @@ function VariantSheet({ product, onClose }) {
               <Price price={v.price} mrp={v.mrp} />
             </div>
             {v.inStock || quantities[v._id]
-              ? <Stepper label={`${product.name} ${v.name}`} quantity={quantities[v._id]} max={v.maxQuantity} onChange={(n) => setQuantity(product._id, v._id, n)} />
+              ? <Stepper label={`${product.name} ${v.name}`} quantity={quantities[v._id]} max={v.maxQuantity} onChange={(n) => setQuantity(product._id, v._id, n, product.seller)} />
               : <span className={cn("text-xs font-semibold", SOFT_TEXT)}>Out of stock</span>}
           </li>
         ))}
@@ -186,7 +188,7 @@ export function ProductCard({ product, className }) {
         <div className="mt-auto flex items-end justify-between gap-1 pt-1.5">
           <Price compact price={main.price} mrp={main.mrp} />
           {product.inStock || quantity
-            ? <Stepper compact label={product.name} quantity={quantity} max={main.maxQuantity} onMore={many ? () => setChoosingAt(conflictSeq) : undefined} onChange={(n) => setQuantity(product._id, main._id, n)} />
+            ? <Stepper compact label={product.name} quantity={quantity} max={main.maxQuantity} onMore={many ? () => setChoosingAt(conflictSeq) : undefined} onChange={(n) => setQuantity(product._id, main._id, n, product.seller)} />
             : <span className={cn("text-[10px] font-semibold", SOFT_TEXT)}>Out of stock</span>}
         </div>
       </div>

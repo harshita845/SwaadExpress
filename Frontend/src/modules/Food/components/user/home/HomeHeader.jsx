@@ -14,6 +14,7 @@ import quickIcon from "@food/assets/category-icons/quick.png";
 import taxiIcon from "@food/assets/category-icons/taxi.png";
 import hotelIcon from "@food/assets/category-icons/hotel.png";
 import useNotificationInbox from "@food/hooks/useNotificationInbox";
+import { readSavedNotifications } from "@food/utils/savedNotifications";
 import ServiceSwitch from "../../../../Grocery/user/ServiceSwitch";
 import { useGrocerySettings } from "../../../../Grocery/user/api";
 
@@ -24,6 +25,32 @@ const ICON_MAP = {
   AlertCircle
 };
 
+/** Search examples taking turns. Its own part, so that only this line is drawn again, not the whole page. */
+function SearchHint({ examples = [], className }) {
+  const [at, setAt] = useState(0);
+  useEffect(() => {
+    if (examples.length < 2) return undefined;
+    const timer = setInterval(() => {
+      if (!document.hidden) setAt((i) => (i + 1) % examples.length);
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [examples.length]);
+  return (
+    <AnimatePresence mode="wait">
+      <motion.span
+        key={at}
+        initial={{ y: 8, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        exit={{ y: -8, opacity: 0 }}
+        transition={{ duration: 0.2 }}
+        className={className}
+      >
+        {examples[at] || 'Search'}
+      </motion.span>
+    </AnimatePresence>
+  );
+}
+
 export default function HomeHeader({
   activeTab,
   setActiveTab,
@@ -31,7 +58,6 @@ export default function HomeHeader({
   savedAddressText,
   handleLocationClick,
   handleSearchFocus,
-  placeholderIndex,
   placeholders,
   vegMode = false,
   handleVegModeChange,
@@ -40,10 +66,7 @@ export default function HomeHeader({
   pushSearchDown = false
 }) {
   const groceryOn = Boolean(useGrocerySettings()?.isEnabled);
-  const [notifications, setNotifications] = useState(() => {
-    const saved = localStorage.getItem('food_user_notifications');
-    return saved ? JSON.parse(saved) : [];
-  });
+  const [notifications, setNotifications] = useState(readSavedNotifications);
   const {
     items: broadcastNotifications,
     unreadCount: broadcastUnreadCount,
@@ -51,10 +74,7 @@ export default function HomeHeader({
   } = useNotificationInbox("user", { limit: 20 });
 
   useEffect(() => {
-    const syncNotifications = () => {
-      const saved = localStorage.getItem('food_user_notifications');
-      setNotifications(saved ? JSON.parse(saved) : []);
-    };
+    const syncNotifications = () => setNotifications(readSavedNotifications());
 
     window.addEventListener('notificationsUpdated', syncNotifications);
 
@@ -120,8 +140,11 @@ export default function HomeHeader({
             className="flex items-center gap-2 cursor-pointer group min-w-0 flex-1"
             onClick={handleLocationClick}
           >
-            <div className="flex-shrink-0 flex items-center justify-center h-10 w-10 rounded-full bg-[linear-gradient(135deg,#F3D27A,#B8902A)] shadow-[0_0_0_0_rgba(212,175,55,0.55)] animate-[sx-pulse_2.2s_ease-in-out_infinite] group-active:scale-95 transition-transform">
-              <MapPin className="h-[20px] w-[20px] text-[#0B0B0B]" strokeWidth={2.4} />
+            <div className="relative h-10 w-10 flex-shrink-0 group-active:scale-95 transition-transform">
+              <span aria-hidden="true" className="absolute inset-0 rounded-full bg-[rgba(212,175,55,0.55)] animate-[sx-pulse_2.2s_ease-in-out_infinite]" />
+              <span className="relative flex h-10 w-10 items-center justify-center rounded-full bg-[linear-gradient(135deg,#F3D27A,#B8902A)]">
+                <MapPin className="h-[20px] w-[20px] text-[#0B0B0B]" strokeWidth={2.4} />
+              </span>
             </div>
             <div className="flex flex-col min-w-0">
               <div className="flex items-center gap-1">
@@ -251,18 +274,10 @@ export default function HomeHeader({
             <Search className={`relative h-[19px] w-[19px] mr-2.5 shrink-0 ${isCategoryStuck ? 'text-[#8C6914] dark:text-[#F3D27A]' : 'text-[#F3D27A]'}`} strokeWidth={2.3} />
             
             <div className="flex-1 overflow-hidden relative h-5">
-              <AnimatePresence mode="wait">
-                <motion.span
-                  key={placeholderIndex}
-                  initial={{ y: 8, opacity: 0 }}
-                  animate={{ y: 0, opacity: 1 }}
-                  exit={{ y: -8, opacity: 0 }}
-                  transition={{ duration: 0.2 }}
-                  className={`absolute inset-0 text-[13px] font-semibold truncate flex items-center ${isCategoryStuck ? 'text-gray-800 dark:text-white' : 'text-white/95'}`}
-                >
-                  {placeholders?.[placeholderIndex] || 'Search'}
-                </motion.span>
-              </AnimatePresence>
+              <SearchHint
+                examples={placeholders}
+                className={`absolute inset-0 text-[13px] font-semibold truncate flex items-center ${isCategoryStuck ? 'text-gray-800 dark:text-white' : 'text-white/95'}`}
+              />
             </div>
 
             <div className="relative flex items-center gap-2 pl-2">

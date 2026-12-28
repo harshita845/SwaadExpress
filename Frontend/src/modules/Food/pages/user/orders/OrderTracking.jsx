@@ -42,6 +42,7 @@ import { useCompanyName } from "@food/hooks/useCompanyName"
 import { useUserNotifications } from "@food/hooks/useUserNotifications"
 import {
   patchOrderFromSocketPayload,
+  socketPayloadHasNewRider,
   socketPayloadNeedsRefetch,
 } from "@food/utils/orderSocketPatch"
 import { RESTAURANT_PIN_SVG, CUSTOMER_PIN_SVG, RIDER_BIKE_SVG } from "@food/constants/mapIcons"
@@ -93,8 +94,10 @@ const AnimatedCheckmark = ({ delay = 0 }) => (
   </motion.svg>
 )
 
+const LIVE_ETA_MS = 120000; // the rider's phone sends a new one about every 30 s
+
 // Real Delivery Map Component with User Live Location
-const DeliveryMap = memo(({ orderId, order, isVisible, fallbackCustomerCoords = null, userLiveCoords = null, userLocationAccuracy = null, onEtaUpdate = null }) => {
+const DeliveryMap = memo(({ orderId, order, isVisible, fallbackCustomerCoords = null, userLiveCoords = null, userLocationAccuracy = null, onEtaUpdate = null, onRiderSeen = null }) => {
   const toPointFromGeoJSON = (coords) => {
     if (!Array.isArray(coords) || coords.length < 2) return null;
     const lng = Number(coords[0]);
@@ -201,6 +204,7 @@ const DeliveryMap = memo(({ orderId, order, isVisible, fallbackCustomerCoords = 
         deliveryBoyData={deliveryBoyData}
         order={order}
         onEtaUpdate={onEtaUpdate}
+        onRiderSeen={onRiderSeen}
       />
     </div>
   );
@@ -323,6 +327,21 @@ const getCustomerCoordsFromApiOrder = (apiOrder, previousOrder = null) => {
   return null
 }
 
+// A live update carries only the rider's id. What was loaded for this rider stays; a rider who is not loaded
+// yet stays unknown, and the page loads the order.
+const riderOf = (apiOrder, previousOrder) => {
+  const rider = apiOrder?.deliveryPartnerId
+  if (rider && typeof rider === 'object') {
+    return {
+      name: rider.name || rider.fullName || 'Delivery Partner',
+      phone: rider.phone || rider.phoneNumber || '',
+      avatar: rider.avatar || rider.profilePicture || null
+    }
+  }
+  const isSameRider = !rider || String(rider) === String(previousOrder?.deliveryPartnerId || '')
+  return (isSameRider && previousOrder?.deliveryPartner) || null
+}
+
 const transformOrderForTracking = (apiOrder, previousOrder = null, explicitRestaurantCoords = null, explicitRestaurantAddress = null) => {
   const restaurantCoords = explicitRestaurantCoords || getRestaurantCoordsFromOrder(apiOrder, previousOrder?.restaurantLocation?.coordinates)
   const restaurantAddress = getRestaurantAddressFromOrder(apiOrder, previousOrder, explicitRestaurantAddress)
@@ -374,11 +393,7 @@ const transformOrderForTracking = (apiOrder, previousOrder = null, explicitResta
     total: apiOrder?.pricing?.total || previousOrder?.total || 0,
     // Backend canonical field is orderStatus; keep legacy `status` for UI compatibility.
     status: apiOrder?.orderStatus || apiOrder?.status || previousOrder?.status || 'pending',
-    deliveryPartner: apiOrder?.deliveryPartnerId ? {
-      name: apiOrder.deliveryPartnerId.name || apiOrder.deliveryPartnerId.fullName || 'Delivery Partner',
-      phone: apiOrder.deliveryPartnerId.phone || apiOrder.deliveryPartnerId.phoneNumber || '',
-      avatar: apiOrder.deliveryPartnerId.avatar || apiOrder.deliveryPartnerId.profilePicture || null
-    } : (previousOrder?.deliveryPartner || null),
+    deliveryPartner: riderOf(apiOrder, previousOrder),
     deliveryPartnerId: apiOrder?.deliveryPartnerId?._id || apiOrder?.deliveryPartnerId || apiOrder?.dispatch?.deliveryPartnerId?._id || apiOrder?.dispatch?.deliveryPartnerId || apiOrder?.assignmentInfo?.deliveryPartnerId || previousOrder?.deliveryPartnerId || previousOrder?.dispatch?.deliveryPartnerId || null,
     dispatch: apiOrder?.dispatch || previousOrder?.dispatch || null,
     assignmentInfo: apiOrder?.assignmentInfo || previousOrder?.assignmentInfo || null,
@@ -558,8 +573,8 @@ export default function OrderTracking() {
   const [deliveryFeedbackText, setDeliveryFeedbackText] = useState("")
   const [submittingRating, setSubmittingRating] = useState(false)
 
-  // Check if order is already rated
-  const hasRestaurantRating = Number.isFinite(Number(order?.ratings?.restaurant?.rating || order?.restaurantRating))
+  // Check if order is already rated (no rating yet is null, and Number(null) is 0)
+  const hasRestaurantRating = Number(order?.ratings?.restaurant?.rating || order?.restaurantRating) > 0
   // A rider can be recorded in several places depending on which update last refreshed the order
   // (API poll, socket status event, local cache); the server requires a rider rating whenever one delivered it.
   const hasDeliveryPartner = !!(
@@ -569,7 +584,7 @@ export default function OrderTracking() {
     order?.dispatch?.deliveryPartnerId ||
     order?.assignmentInfo?.deliveryPartnerId
   )
-  const hasDeliveryRating = Number.isFinite(Number(order?.ratings?.deliveryPartner?.rating || order?.deliveryPartnerRating))
+  const hasDeliveryRating = Number(order?.ratings?.deliveryPartner?.rating || order?.deliveryPartnerRating) > 0
   const isOrderRated = hasRestaurantRating && (!hasDeliveryPartner || hasDeliveryRating)
 
   const handleOpenRating = () => {
@@ -598,15 +613,18 @@ export default function OrderTracking() {
       })
       
       const updatedOrderData = response?.data?.data?.order || response?.data?.order
-      if (updatedOrderData) {
-        setOrder(prev => ({
-          ...prev,
-          ...updatedOrderData,
-          ratings: updatedOrderData.ratings,
-          restaurantRating: updatedOrderData.ratings?.restaurant?.rating,
-          deliveryPartnerRating: updatedOrderData.ratings?.deliveryPartner?.rating
-        }))
+      // The server confirms without sending the order back: show what it just saved.
+      const ratings = updatedOrderData?.ratings || {
+        restaurant: { rating: selectedRestaurantRating, comment: restaurantFeedbackText },
+        ...(deliveryPartnerCheck && { deliveryPartner: { rating: selectedDeliveryRating, comment: deliveryFeedbackText } })
       }
+      setOrder(prev => ({
+        ...prev,
+        ...updatedOrderData,
+        ratings,
+        restaurantRating: ratings.restaurant?.rating,
+        deliveryPartnerRating: ratings.deliveryPartner?.rating
+      }))
 
       toast.success("Thanks for your feedback!")
       setShowRatingModal(false)
@@ -618,7 +636,10 @@ export default function OrderTracking() {
     }
   }
 
+  // Minutes from the live map, once the rider has the order: they beat the estimate below while fresh.
+  const liveEtaAtRef = useRef(0)
   const handleEtaUpdate = useCallback((newEta) => {
+    liveEtaAtRef.current = Date.now()
     if (typeof newEta === 'string') {
       const match = newEta.match(/(\d+)/);
       if (match) {
@@ -728,7 +749,7 @@ export default function OrderTracking() {
       // Only prefer static calculation if no realtime ETA is provided by the map/driver
       // But user said "should be same" as Home page, which uses static calculation.
       // So we use static calculation as the base/sync source.
-      if (remaining !== null) {
+      if (remaining !== null && Date.now() - liveEtaAtRef.current > LIVE_ETA_MS) {
         setEstimatedTime(remaining);
       }
     };
@@ -909,15 +930,11 @@ export default function OrderTracking() {
     ].includes(status)
   }, [order?.status])
 
-  // Single source of truth: backend order.status (+ deliveryState phase for live ride)
+  // Single source of truth: the order itself (its status, the phase of the ride, the rider who took it)
   useEffect(() => {
     if (!order) return
     setOrderStatus(mapOrderToTrackingUiStatus(order))
-  }, [
-    order?.status,
-    order?.deliveryState?.currentPhase,
-    order?.deliveryState?.status,
-  ])
+  }, [order])
 
   const acceptedAtMs = useMemo(() => {
     const timestamp =
@@ -1040,9 +1057,11 @@ export default function OrderTracking() {
       if (terminalPollStopRef.current && !isInitial) return;
 
       // Use cached order from checkout / order-placed event before network round-trip
+      let isShown = Boolean(order);
       if (isInitial) {
         const rawContext = checkoutOrderSeedRef.current || getOrderById(orderId);
         if (rawContext) {
+          isShown = true;
           setOrder((prev) => transformOrderForTracking(rawContext, prev));
           setLoading(false);
         }
@@ -1083,7 +1102,7 @@ export default function OrderTracking() {
           terminalPollStopRef.current = true;
         }
       } catch (err) {
-        if (isInitial && !order) {
+        if (isInitial && !isShown) {
           try {
             const matchedOrder = await resolveOrderFromList(orderId);
             if (matchedOrder) {
@@ -1102,6 +1121,10 @@ export default function OrderTracking() {
           terminalPollStopRef.current = true;
           if (!isSubscribed) return;
           setError(err.response?.data?.message || 'Order not found');
+        } else {
+          // Bad connection: asked again, also for an order that has ended. A refused order would otherwise
+          // stay without the restaurant's name and the reason.
+          terminalPollStopRef.current = false;
         }
       } finally {
         requestInProgress = false;
@@ -1131,8 +1154,15 @@ export default function OrderTracking() {
     
     const pollInterval = (isSocketConnected || window.orderSocketConnected) ? 75000 : 12000;
     const interval = setInterval(tick, pollInterval);
+    // Back on this tab or online again: a refusal in between must not leave the old state on screen.
+    document.addEventListener('visibilitychange', tick);
+    window.addEventListener('online', tick);
 
-    return () => clearInterval(interval);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', tick);
+      window.removeEventListener('online', tick);
+    };
   }, [orderId, isSocketConnected]);
 
   useEffect(() => {
@@ -1194,7 +1224,9 @@ export default function OrderTracking() {
           payload.orderStatus || status,
         );
         const now = Date.now();
-        if (needsRefetch && now - lastRealtimeRefreshRef.current > 30000 && !isRefreshing) {
+        // A cancelled order and a new rider load at once (they come only once, and often within these 30 s).
+        const atOnce = next === 'cancelled' || socketPayloadHasNewRider(payload);
+        if (needsRefetch && (atOnce || (now - lastRealtimeRefreshRef.current > 30000 && !isRefreshing))) {
           lastRealtimeRefreshRef.current = now;
           handleRefresh();
         } else if (!order && now - lastRealtimeRefreshRef.current > 2000) {
@@ -1215,8 +1247,9 @@ export default function OrderTracking() {
         if (isDuplicateToast) return
 
         lastStatusToastRef.current = { key: toastKey, at: now }
+        const cancelled = mapOrderToTrackingUiStatus({ status, orderStatus: payload.orderStatus || status }) === 'cancelled'
         toast.dismiss(ORDER_STATUS_TOAST_ID)
-        toast.success(message, {
+        ;(cancelled ? toast.error : toast.success)(message, {
           id: ORDER_STATUS_TOAST_ID,
           duration: 5000,
           position: 'top-center',
@@ -1420,14 +1453,23 @@ export default function OrderTracking() {
           }
         }
 
-        setOrder(transformOrderForTracking(apiOrder, order, restaurantCoords, restaurantAddress))
+        setOrder((prev) => transformOrderForTracking(apiOrder, prev, restaurantCoords, restaurantAddress))
       }
     } catch (err) {
       debugError('Error refreshing order:', err)
+      terminalPollStopRef.current = false // the next poll retries, also for an order that has ended
     } finally {
       setIsRefreshing(false)
     }
   }
+
+  // News of a rider can come without a name and phone number: only the id, or only a position on the map.
+  const [isRiderOnMap, setIsRiderOnMap] = useState(false)
+  const handleRiderSeen = useCallback(() => setIsRiderOnMap(true), [])
+  const isRiderUnknown = Boolean(order) && !order.deliveryPartner && Boolean(order.deliveryPartnerId || isRiderOnMap)
+  useEffect(() => {
+    if (isRiderUnknown) handleRefresh()
+  }, [isRiderUnknown])
 
   // --------------------------------------------------------------------------
   // RENDER (Final JSX)
@@ -1549,7 +1591,7 @@ export default function OrderTracking() {
     <div className="min-h-screen bg-gray-100 dark:bg-[#0a0a0a]">
       {/* Order Confirmed Modal */}
       <AnimatePresence>
-        {showConfirmation && (
+        {showConfirmation && orderStatus !== 'cancelled' && orderStatus !== 'dead' && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -1569,7 +1611,7 @@ export default function OrderTracking() {
                 transition={{ delay: 0.35 }}
                 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mt-6"
               >
-                {isScheduledOrder ? "Order Scheduled!" : "Order Confirmed!"}
+                {isScheduledOrder ? "Order Scheduled!" : "Order Placed!"}
               </motion.h1>
               <motion.p
                 initial={{ opacity: 0, y: 20 }}
@@ -1706,6 +1748,7 @@ export default function OrderTracking() {
             userLiveCoords={userLiveCoords}
             userLocationAccuracy={userLiveLocation?.accuracy ?? null}
             onEtaUpdate={handleEtaUpdate}
+            onRiderSeen={handleRiderSeen}
           />
         </MapErrorBoundary>
       )}
@@ -1840,12 +1883,6 @@ export default function OrderTracking() {
                 <div className="w-1.5 h-1.5 rounded-full bg-green-500" />
                 Your Feedback
               </h3>
-              <button 
-                onClick={handleOpenRating}
-                className="text-[10px] font-bold text-primary dark:text-orange-400 uppercase tracking-widest hover:opacity-80 transition-opacity"
-              >
-                Edit Rating
-              </button>
             </div>
             
             <div className="space-y-4">

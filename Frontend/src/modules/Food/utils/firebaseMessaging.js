@@ -2,7 +2,7 @@ import { toast } from "sonner";
 import { userAPI, restaurantAPI, deliveryAPI, adminAPI } from "@food/api";
 import { sellerClient } from "@/services/api/axios.js";
 import apiClient from "@/services/api/axios.js";
-import { getModuleToken } from "@food/utils/auth";
+import { getModuleToken, normalizeModuleFromPath } from "@food/utils/auth";
 import { initializeApp, getApp, getApps } from "firebase/app";
 import fallbackNotificationSound from "@food/assets/audio/alert.mp3";
 import { getPublicConfig, loadPublicConfig } from "@/services/publicConfig";
@@ -34,16 +34,6 @@ const notificationDedupWindowMs = 8000;
 
 const pushDebugLog = (prefix, message, data = {}) => {};
 const pushDebugWarn = (prefix, message, data = {}) => {};
-
-function normalizeModuleFromPath(pathname = window.location.pathname) {
-  // Admin routes can contain words such as "restaurant" and "delivery" in
-  // their settings URLs, so admin must be resolved before those modules.
-  if (pathname.includes("/admin")) return "admin";
-  if (pathname.startsWith("/seller")) return "seller";
-  if (pathname.includes("/restaurant") && !pathname.includes("/restaurants")) return "restaurant";
-  if (pathname.includes("/delivery")) return "delivery";
-  return "user";
-}
 
 function isRecord(value) {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);

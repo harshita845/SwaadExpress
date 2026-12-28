@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { notificationAPI } from "@food/api";
+import { isModuleAuthenticated } from "@food/utils/auth";
 
 const normalizeInboxItems = (rows = []) =>
   (Array.isArray(rows) ? rows : []).map((item, index) => ({
@@ -14,6 +15,21 @@ const normalizeInboxItems = (rows = []) =>
   }));
 
 const REFRESH_EVENT = "foodNotificationInboxRefresh";
+
+const running = new Map();
+/** Callers at the same moment (top bar, bottom bar) share one request. */
+const askInbox = (module, limit) => {
+  const key = `${module}:${limit}`;
+  if (!running.has(key)) {
+    running.set(
+      key,
+      notificationAPI
+        .getInbox({ page: 1, limit }, { contextModule: module })
+        .finally(() => running.delete(key))
+    );
+  }
+  return running.get(key);
+};
 
 export const dispatchNotificationInboxRefresh = () => {
   if (typeof window === "undefined") return;
@@ -30,10 +46,8 @@ export default function useNotificationInbox(module, options = {}) {
 
     try {
       setLoading(true);
-      const response = await notificationAPI.getInbox(
-        { page: 1, limit: options?.limit || 50 },
-        { contextModule: module }
-      );
+      // Without a login there are no messages to ask for.
+      const response = isModuleAuthenticated(module) ? await askInbox(module, options?.limit || 50) : null;
       const payload = response?.data?.data || {};
       setItems(normalizeInboxItems(payload?.items));
       setUnreadCount(Number(payload?.unreadCount || 0));

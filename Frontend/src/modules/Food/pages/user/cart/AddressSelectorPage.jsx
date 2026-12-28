@@ -851,7 +851,7 @@ export default function AddressSelectorPage() {
             <div className="bg-primary/5 dark:bg-primary/10 border border-primary/10 dark:border-primary/20 rounded-xl p-4 flex gap-3">
               <MapPin className="h-5 w-5 text-primary mt-0.5" />
               <div className="min-w-0">
-                <p className="text-xs font-bold text-primary dark:text-primary/80 uppercase mb-1">Pinnned Location</p>
+                <p className="text-xs font-bold text-primary dark:text-primary/80 uppercase mb-1">Pinned Location</p>
                 <p className="text-sm text-gray-700 dark:text-gray-300 line-clamp-2">{currentAddress || "Select a location on map"}</p>
               </div>
             </div>

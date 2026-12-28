@@ -13,7 +13,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@food/components/ui/select"
-import loginBg from "@food/assets/loginbanner.png"
 import { useCompanyName } from "@food/hooks/useCompanyName"
 
 const countryCodes = [
@@ -22,6 +21,7 @@ const countryCodes = [
 
 export default function RestaurantSignup() {
   const navigate = useNavigate()
+  const companyName = useCompanyName()
   const [formData, setFormData] = useState({
     phone: "",
     countryCode: "+91",
@@ -139,7 +139,7 @@ export default function RestaurantSignup() {
       {/* Left image section */}
       <div className="hidden lg:flex lg:w-1/2 relative">
         <img
-          src={loginBg}
+          src="/restaurant-banner.jpg"
           alt="Restaurant background"
           className="w-full h-full object-cover"
         />
@@ -164,7 +164,7 @@ export default function RestaurantSignup() {
       {/* Right form section */}
       <div className="w-full lg:w-1/2 h-full flex flex-col">
         {/* Top logo and version */}
-        <div className="relative flex items-center justify-center px-6 sm:px-10 lg:px-16 pt-6 pb-4">
+        <div className="relative flex flex-col items-center justify-center gap-3 px-6 sm:px-10 lg:px-16 pt-6 pb-4">
           <div
             className="flex items-center gap-3"
             style={{ animation: "fadeInDown 0.7s ease-out both" }}
@@ -181,7 +181,7 @@ export default function RestaurantSignup() {
               </span>
             </div>
           </div>
-          <div className="absolute right-6 sm:right-10 lg:right-16 top-6 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-medium text-emerald-700 shadow-sm">
+          <div className="sm:absolute sm:right-10 sm:top-6 lg:static 2xl:absolute 2xl:right-16 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-medium text-emerald-700 shadow-sm">
             Software Version : 1.0.0
           </div>
         </div>
@@ -244,13 +244,13 @@ export default function RestaurantSignup() {
                   value={formData.countryCode}
                   onValueChange={handleCountryCodeChange}
                 >
-                  <SelectTrigger className="w-20 sm:w-24 md:w-[100px] text-xs sm:text-sm">
+                  <SelectTrigger className="w-20 sm:w-24 md:w-[100px] data-[size=default]:h-11 px-1.5 sm:px-2 gap-1 text-xs sm:text-sm">
                     <SelectValue placeholder="Code" />
                   </SelectTrigger>
                   <SelectContent>
                     {countryCodes.map((country) => (
                       <SelectItem key={country.code} value={country.code}>
-                        <span className="flex items-center gap-2 text-xs sm:text-sm">
+                        <span className="flex items-center gap-1 sm:gap-2 text-xs sm:text-sm">
                           <span>{country.flag}</span>
                           <span>{country.code}</span>
                         </span>

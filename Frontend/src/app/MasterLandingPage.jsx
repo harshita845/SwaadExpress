@@ -29,7 +29,7 @@ export default function MasterLandingPage() {
   const content = {
     heroHeadline: settings?.heroHeadline || "Taste, delivered with care",
     heroSubtitle: settings?.heroSubtitle || "Experience fast & easy online ordering on the SwaadExpress app",
-    heroBgImage: settings?.heroBgImage || "/images/hero_bg.png",
+    heroBgImage: settings?.heroBgImage || "/images/hero_bg.webp",
     googlePlayUrl: settings?.playStoreUrl || settings?.googlePlayUrl || settings?.appLinks?.playStore || "#get-app-section",
     appStoreUrl: settings?.appStoreUrl || settings?.appLinks?.appStore || "#get-app-section",
     restaurantsCount: settings?.restaurantsCount || "3,00,000+",

@@ -15,6 +15,9 @@ const debugLog = (...args) => {
   }
 };
 
+// Some server events carry the database id instead of the order number; customers can't use that.
+const orderTitle = (id) => (id && !/^[0-9a-f]{24}$/i.test(String(id)) ? `Order #${id}` : 'Order update');
+
 /**
  * Hook for user to receive real-time order notifications.
  * Dispatches 'orderStatusNotification' custom event for OrderTrackingCard.
@@ -64,7 +67,7 @@ export const useUserNotifications = () => {
     const onOrderStatus = (data) => {
       debugLog('🔔 Order status update received:', data);
 
-      const title = data.title || `Order #${data.orderId || 'Update'}`;
+      const title = data.title || orderTitle(data.orderId);
       const message =
         data.message ||
         `Your order status is now ${String(data.orderStatus || '').replace(/_/g, ' ')}`;
@@ -105,6 +108,7 @@ export const useUserNotifications = () => {
             deliveryState: data.deliveryState,
             deliveryVerification: data.deliveryVerification,
             dispatch: data.dispatch,
+            dispatchStatus: data.dispatchStatus,
             deliveryPartner: data.deliveryPartner,
             deliveryPartnerId: data.deliveryPartnerId,
             timestamp: new Date().toISOString(),

@@ -41,7 +41,7 @@ function ChooseProducts({ campaign, onClose }) {
           {list.map((p) => (
             <li key={p._id}>
               <label className="flex cursor-pointer items-center gap-3 py-2">
-                <input type="checkbox" className="h-4 w-4 accent-gold-600" checked={chosen.has(p._id)} onChange={() => flip(p._id)} />
+                <input type="checkbox" name="product" className="h-4 w-4 accent-gold-600" checked={chosen.has(p._id)} onChange={() => flip(p._id)} />
                 <Picture src={p.images?.[0]} />
                 <span className="min-w-0 flex-1 truncate text-sm font-medium text-slate-900">{p.name}</span>
                 <span className="text-sm text-slate-600">{money(p.minPrice)}</span>

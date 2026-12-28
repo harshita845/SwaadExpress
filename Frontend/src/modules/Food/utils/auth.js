@@ -182,6 +182,31 @@ export function isModuleAuthenticated(module) {
   return false;
 }
 
+/** The app a page belongs to: customer, restaurant, rider, seller and admin each have their own login. */
+export function normalizeModuleFromPath(pathname = window.location.pathname) {
+  // Admin routes can contain words such as "restaurant" and "delivery" in
+  // their settings URLs, so admin must be resolved before those modules.
+  if (pathname.includes("/admin")) return "admin";
+  if (pathname.startsWith("/seller")) return "seller";
+  if (pathname.includes("/restaurant") && !pathname.includes("/restaurants")) return "restaurant";
+  if (pathname.includes("/delivery")) return "delivery";
+  return "user";
+}
+
+/**
+ * All tabs of a browser share one login per app. When another tab logged in to a different account, this one
+ * still got the old account's live orders, but its answers went out for the new account and failed with "Order
+ * not found". It starts again as whoever is logged in now.
+ */
+export function followAccountChanges() {
+  const accountOf = (token) => String(decodeJwtPayload(token)?.userId || "");
+  window.addEventListener("storage", (event) => {
+    if (event.key !== `${normalizeModuleFromPath()}_accessToken`) return;
+    const before = accountOf(event.oldValue);
+    if (before && before !== accountOf(event.newValue)) window.location.reload();
+  });
+}
+
 /**
  * Clear authentication data for a specific module
  * @param {string} module - Module name (admin, restaurant, delivery, user)

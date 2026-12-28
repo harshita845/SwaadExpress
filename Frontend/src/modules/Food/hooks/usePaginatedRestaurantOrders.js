@@ -87,6 +87,13 @@ export function usePaginatedRestaurantOrders({
     return () => clearInterval(intervalId)
   }, [enablePoll, pollMs, page, fetchOrders])
 
+  // Live updates (useRestaurantNotifications) show at once; the poll above only catches missed ones.
+  useEffect(() => {
+    const refresh = () => fetchOrders(page, { silent: true })
+    window.addEventListener("restaurantOrderStatusUpdate", refresh)
+    return () => window.removeEventListener("restaurantOrderStatusUpdate", refresh)
+  }, [page, fetchOrders])
+
   const goToPage = (nextPage) => {
     setPage((current) => {
       const max = meta.totalPages || 1

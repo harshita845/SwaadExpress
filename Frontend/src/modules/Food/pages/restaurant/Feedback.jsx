@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react"
+import { useState, useEffect, useMemo, useRef } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import { motion, AnimatePresence } from "framer-motion"
 import { Bell, HelpCircle, Menu, Search, SlidersHorizontal, Calendar, ChevronLeft, X, Loader2, ChevronRight, Star, RotateCcw } from "lucide-react"
@@ -50,6 +50,87 @@ const extractReviewText = (order) => {
 const toComparableId = (value) =>
   String(value?._id || value || "").trim()
 
+const ISSUE_TYPES = ["Missing Item", "Wrong Item", "Quality Issue", "Delivery Delay", "Other"].map((type) => ({ value: type, label: type }))
+const SORT_OPTIONS = [
+  { value: "newest", label: "Newest first" },
+  { value: "oldest", label: "Oldest first" },
+  { value: "bestRated", label: "Best rated" },
+  { value: "worstRated", label: "Worst rated" },
+]
+const DURATIONS = [7, 30, 90].map((days) => ({ value: days, label: `Last ${days} days` }))
+const NO_FILTER = { duration: null, sortBy: "newest" }
+
+const FilterChips = ({ title, options, selected, onSelect }) => (
+  <div>
+    <h4 className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-4">{title}</h4>
+    <div className="flex flex-wrap gap-2">
+      {options.map(({ value, label }) => (
+        <button
+          key={value}
+          onClick={() => onSelect(value)}
+          className={`px-4 py-2.5 rounded-xl text-sm font-bold transition-all ${
+            value === selected
+              ? "bg-slate-900 dark:bg-white text-white dark:text-black shadow-lg shadow-slate-200 dark:shadow-none"
+              : "bg-slate-50 dark:bg-gray-800 text-slate-600 dark:text-gray-400 hover:bg-slate-100 dark:hover:bg-gray-700"
+          }`}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  </div>
+)
+
+const FilterSheet = ({ open, onClose, onReset, onApply, children }) => (
+  <AnimatePresence>
+    {open && (
+      <>
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 bg-black/40 z-50 backdrop-blur-sm"
+          onClick={onClose}
+        />
+        <motion.div
+          initial={{ y: "100%" }}
+          animate={{ y: 0 }}
+          exit={{ y: "100%" }}
+          transition={{ type: "spring", damping: 25, stiffness: 200 }}
+          className="restaurant-modal-sheet bg-white dark:bg-[#1a1a1a] rounded-t-[32px] shadow-2xl z-50 overflow-hidden"
+          style={{ maxHeight: "80vh" }}
+        >
+          <div className="p-6 flex flex-col h-full">
+            <div className="flex justify-between items-center mb-6">
+              <h3 className="text-xl font-bold font-primary text-slate-900 dark:text-white">Filters</h3>
+              <button onClick={onClose} className="p-2 hover:bg-slate-50 dark:hover:bg-gray-800 rounded-full transition-colors">
+                <X className="w-5 h-5 text-slate-400" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto pr-2 -mr-2 space-y-6 mb-6">{children}</div>
+
+            <div className="flex gap-3 mt-auto">
+              <button
+                onClick={onReset}
+                className="flex-1 py-4 rounded-2xl font-bold text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
+              >
+                Reset
+              </button>
+              <button
+                onClick={onApply}
+                className="flex-[2] bg-slate-900 dark:bg-white text-white dark:text-black py-4 rounded-2xl font-bold shadow-xl shadow-slate-200 dark:shadow-none active:scale-[0.98] transition-all"
+              >
+                Apply Filters
+              </button>
+            </div>
+          </div>
+        </motion.div>
+      </>
+    )}
+  </AnimatePresence>
+)
+
 export default function Feedback() {
   const [searchParams, setSearchParams] = useSearchParams()
   const tabFromUrl = searchParams.get("tab")
@@ -75,14 +156,8 @@ export default function Feedback() {
   const feedbackTabs = ["complaints", "reviews"]
   const [reviews, setReviews] = useState([])
   const [isFilterOpen, setIsFilterOpen] = useState(false)
-  const [selectedFilterCategory, setSelectedFilterCategory] = useState("duration")
-  const [filterValues, setFilterValues] = useState({
-    duration: null,
-    sortBy: "newest",
-    reviewType: []
-  })
-  const [isFilterLoading, setIsFilterLoading] = useState(false)
-  const [displayedReviews, setDisplayedReviews] = useState([])
+  const [filterValues, setFilterValues] = useState(NO_FILTER)
+  const [reviewSearchQuery, setReviewSearchQuery] = useState("")
   
   const [isComplaintsFilterOpen, setIsComplaintsFilterOpen] = useState(false)
   const [selectedComplaintsFilterCategory, setSelectedComplaintsFilterCategory] = useState("issueType")
@@ -260,6 +335,7 @@ export default function Feedback() {
               ordersCount: userOrdersCount,
               rating: rating,
               date: formattedDate,
+              time: orderDate.getTime(),
               reviewText: reviewText,
               orderData: order
             }
@@ -285,23 +361,21 @@ export default function Feedback() {
     if (!isLoadingRestaurant) fetchReviews()
   }, [isLoadingRestaurant, restaurantData])
 
-  useEffect(() => {
-    let filtered = [...reviews]
+  const displayedReviews = useMemo(() => {
+    const query = reviewSearchQuery.trim().toLowerCase()
+    const from = filterValues.duration ? new Date().setHours(0, 0, 0, 0) - (filterValues.duration - 1) * 86400000 : 0
+    const filtered = reviews.filter((r) => r.time >= from && `${r.orderNumber} ${r.userName} ${r.reviewText}`.toLowerCase().includes(query))
     if (filterValues.sortBy) {
       filtered.sort((a, b) => {
-        const dateA = new Date(a.date); const dateB = new Date(b.date)
-        if (filterValues.sortBy === "newest") return dateB - dateA
-        if (filterValues.sortBy === "oldest") return dateA - dateB
+        if (filterValues.sortBy === "newest") return b.time - a.time
+        if (filterValues.sortBy === "oldest") return a.time - b.time
         if (filterValues.sortBy === "bestRated") return (b.rating ?? 0) - (a.rating ?? 0)
         if (filterValues.sortBy === "worstRated") return (a.rating ?? 0) - (b.rating ?? 0)
         return 0
       })
     }
-    setDisplayedReviews(filtered)
-  }, [reviews, filterValues])
-
-  const handleFilterReset = () => { setFilterValues({ duration: null, sortBy: "newest", reviewType: [] }); setIsFilterApply() }
-  const handleFilterApply = () => { setIsFilterLoading(true); setIsFilterOpen(false); setTimeout(() => setIsFilterLoading(false), 200) }
+    return filtered
+  }, [reviews, filterValues, reviewSearchQuery])
 
   const formatDate = (date) => {
     const day = date.getDate()
@@ -358,16 +432,16 @@ export default function Feedback() {
     }
   }
 
-  const handleComplaintsFilterApply = () => { setIsComplaintsLoading(true); setIsComplaintsFilterOpen(false); setTimeout(() => setIsComplaintsLoading(false), 200) }
-  const handleComplaintsFilterReset = () => { setComplaintsFilterValues({ issueType: [], reasons: [] }); setComplaintsSearchQuery(""); setIsComplaintsLoading(true); setTimeout(() => setIsComplaintsLoading(false), 200) }
+  const handleComplaintsFilterApply = () => setIsComplaintsFilterOpen(false)
+  const handleComplaintsFilterReset = () => { setComplaintsFilterValues({ issueType: [], reasons: [] }); setComplaintsSearchQuery("") }
 
   const handleDateRangeSelect = (range) => {
     setSelectedDateRange(range)
     if (range === "custom") setIsCustomDateOpen(true)
-    else { setIsDateSelectorOpen(false); setIsComplaintsLoading(true); setTimeout(() => setIsComplaintsLoading(false), 200) }
+    else setIsDateSelectorOpen(false)
   }
 
-  const handleCustomDateApply = () => { setIsCustomDateOpen(false); setIsDateSelectorOpen(false); setIsComplaintsLoading(true); setTimeout(() => setIsComplaintsLoading(false), 200) }
+  const handleCustomDateApply = () => { setIsCustomDateOpen(false); setIsDateSelectorOpen(false) }
 
   const handleTouchStart = (e) => { touchStartX.current = e.touches[0].clientX; touchStartY.current = e.touches[0].clientY; isSwiping.current = false }
   const handleTouchMove = (e) => {
@@ -442,7 +516,7 @@ export default function Feedback() {
                 </div>
                 <Calendar className="w-4 h-4 text-gray-400" />
               </button>
-              <button onClick={() => setIsComplaintsFilterOpen(true)} className="bg-white dark:bg-[#1a1a1a] p-3 rounded-xl border border-gray-200 dark:border-gray-800">
+              <button aria-label="Filter complaints" onClick={() => setIsComplaintsFilterOpen(true)} className="bg-white dark:bg-[#1a1a1a] p-3 rounded-xl border border-gray-200 dark:border-gray-800">
                 <SlidersHorizontal className="w-4 h-4 text-gray-900 dark:text-white" />
               </button>
             </div>
@@ -497,13 +571,20 @@ export default function Feedback() {
             <div className="flex gap-2">
               <div className="flex-1 bg-white dark:bg-[#1a1a1a] p-3 rounded-xl border border-gray-200 dark:border-gray-800 flex items-center gap-2">
                 <Search className="w-4 h-4 text-gray-400" />
-                <input type="text" placeholder="Search reviews" className="flex-1 text-sm bg-transparent focus:outline-none dark:text-white" />
+                <input type="text" placeholder="Search reviews" value={reviewSearchQuery} onChange={(e) => setReviewSearchQuery(e.target.value)} className="flex-1 text-sm bg-transparent focus:outline-none dark:text-white" />
               </div>
-              <button onClick={() => setIsFilterOpen(true)} className="bg-white dark:bg-[#1a1a1a] p-3 rounded-xl border border-gray-200 dark:border-gray-800">
+              <button aria-label="Filter reviews" onClick={() => setIsFilterOpen(true)} className="bg-white dark:bg-[#1a1a1a] p-3 rounded-xl border border-gray-200 dark:border-gray-800">
                 <SlidersHorizontal className="w-4 h-4 text-gray-900 dark:text-white" />
               </button>
             </div>
 
+            {isLoadingReviews ? (
+              <div className="flex justify-center p-10"><Loader2 className="animate-spin text-gray-400" /></div>
+            ) : displayedReviews.length === 0 ? (
+              <div className="text-center py-20 bg-gray-50 rounded-3xl border border-dashed border-gray-200">
+                <p className="text-sm text-gray-500 font-medium">No reviews found</p>
+              </div>
+            ) : (
             <div className="space-y-4 pb-20">
               {displayedReviews.map((review) => (
                 <div key={review.id} className="bg-white dark:bg-[#1a1a1a] rounded-2xl p-4 border border-gray-100 dark:border-gray-800 shadow-sm space-y-3">
@@ -524,6 +605,7 @@ export default function Feedback() {
                 </div>
               ))}
             </div>
+            )}
           </div>
         )}
       </div>
@@ -607,79 +689,39 @@ export default function Feedback() {
         )}
       </AnimatePresence>
 
-      {/* Complaints Filter Popup */}
-      <AnimatePresence>
-        {isComplaintsFilterOpen && (
-          <>
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/40 z-50 backdrop-blur-sm"
-              onClick={() => setIsComplaintsFilterOpen(false)}
-            />
-            <motion.div
-              initial={{ y: "100%" }}
-              animate={{ y: 0 }}
-              exit={{ y: "100%" }}
-              transition={{ type: "spring", damping: 25, stiffness: 200 }}
-              className="restaurant-modal-sheet bg-white dark:bg-[#1a1a1a] rounded-t-[32px] shadow-2xl z-50 overflow-hidden"
-              style={{ maxHeight: "80vh" }}
-            >
-              <div className="p-6 flex flex-col h-full">
-                <div className="flex justify-between items-center mb-6">
-                  <h3 className="text-xl font-bold font-primary text-slate-900 dark:text-white">Filters</h3>
-                  <button onClick={() => setIsComplaintsFilterOpen(false)} className="p-2 hover:bg-slate-50 dark:hover:bg-gray-800 rounded-full transition-colors">
-                    <X className="w-5 h-5 text-slate-400" />
-                  </button>
-                </div>
+      <FilterSheet
+        open={isComplaintsFilterOpen}
+        onClose={() => setIsComplaintsFilterOpen(false)}
+        onReset={handleComplaintsFilterReset}
+        onApply={handleComplaintsFilterApply}
+      >
+        <FilterChips
+          title="Issue Type"
+          options={ISSUE_TYPES}
+          selected={complaintsFilterValues.issueType[0]}
+          onSelect={(type) => setComplaintsFilterValues((prev) => ({ ...prev, issueType: prev.issueType.includes(type) ? [] : [type] }))}
+        />
+      </FilterSheet>
 
-                <div className="flex-1 overflow-y-auto pr-2 -mr-2 space-y-6 mb-6">
-                  <div>
-                    <h4 className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-4">Issue Type</h4>
-                    <div className="flex flex-wrap gap-2">
-                      {["Missing Item", "Wrong Item", "Quality Issue", "Delivery Delay", "Other"].map((type) => (
-                        <button
-                          key={type}
-                          onClick={() => {
-                            const current = complaintsFilterValues.issueType || [];
-                            setComplaintsFilterValues({
-                              ...complaintsFilterValues,
-                              issueType: current.includes(type) ? [] : [type]
-                            });
-                          }}
-                          className={`px-4 py-2.5 rounded-xl text-sm font-bold transition-all ${
-                            complaintsFilterValues.issueType?.includes(type)
-                              ? "bg-slate-900 dark:bg-white text-white dark:text-black shadow-lg shadow-slate-200 dark:shadow-none"
-                              : "bg-slate-50 dark:bg-gray-800 text-slate-600 dark:text-gray-400 hover:bg-slate-100 dark:hover:bg-gray-700"
-                          }`}
-                        >
-                          {type}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex gap-3 mt-auto">
-                  <button
-                    onClick={handleComplaintsFilterReset}
-                    className="flex-1 py-4 rounded-2xl font-bold text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
-                  >
-                    Reset
-                  </button>
-                  <button
-                    onClick={handleComplaintsFilterApply}
-                    className="flex-[2] bg-slate-900 dark:bg-white text-white dark:text-black py-4 rounded-2xl font-bold shadow-xl shadow-slate-200 dark:shadow-none active:scale-[0.98] transition-all"
-                  >
-                    Apply Filters
-                  </button>
-                </div>
-              </div>
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
+      <FilterSheet
+        open={isFilterOpen}
+        onClose={() => setIsFilterOpen(false)}
+        onReset={() => setFilterValues(NO_FILTER)}
+        onApply={() => setIsFilterOpen(false)}
+      >
+        <FilterChips
+          title="Sort by"
+          options={SORT_OPTIONS}
+          selected={filterValues.sortBy}
+          onSelect={(sortBy) => setFilterValues((prev) => ({ ...prev, sortBy }))}
+        />
+        <FilterChips
+          title="Duration"
+          options={DURATIONS}
+          selected={filterValues.duration}
+          onSelect={(days) => setFilterValues((prev) => ({ ...prev, duration: prev.duration === days ? null : days }))}
+        />
+      </FilterSheet>
     </div>
   )
 }
