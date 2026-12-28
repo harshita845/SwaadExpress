@@ -205,7 +205,7 @@ export default function SupportScreen() {
       textAlignVertical="top"
       style={[
         styles.textarea,
-        { borderColor: isDark ? "#27272A" : c.slate200, backgroundColor: v.inputBg, color: v.foreground },
+        { borderColor: v.input, backgroundColor: v.inputBg, color: v.foreground },
       ]}
     />
   );
@@ -311,7 +311,7 @@ export default function SupportScreen() {
                     placeholder="Select/search order"
                     onFocus={() => setFocusedList("orders")}
                     onBlur={() => setFocusedList(null)}
-                    style={{ backgroundColor: v.inputBg, borderColor: isDark ? "#27272A" : c.slate200 }}
+                    style={{ backgroundColor: v.inputBg, borderColor: v.input }}
                   />
                   {datalist("orders", filteredOrders, getOrderLabel, handleOrderSearchChange)}
                   {filteredOrders.length === 0 ? <Text style={styles.note}>No matching orders found</Text> : null}
@@ -347,7 +347,7 @@ export default function SupportScreen() {
                     placeholder="Select/search restaurant"
                     onFocus={() => setFocusedList("restaurants")}
                     onBlur={() => setFocusedList(null)}
-                    style={{ backgroundColor: v.inputBg, borderColor: isDark ? "#27272A" : c.slate200 }}
+                    style={{ backgroundColor: v.inputBg, borderColor: v.input }}
                   />
                   {datalist("restaurants", filteredRestaurants, getRestaurantLabel, handleRestaurantSearchChange)}
                   {filteredRestaurants.length === 0 ? (
@@ -380,7 +380,7 @@ export default function SupportScreen() {
                 placeholder="Subject"
                 value={subject}
                 onChangeText={setSubject}
-                style={{ backgroundColor: v.inputBg, borderColor: isDark ? "#27272A" : c.slate200 }}
+                style={{ backgroundColor: v.inputBg, borderColor: v.input }}
               />
               {textArea("Describe your issue", description, setDescription)}
               <View style={styles.actions}>

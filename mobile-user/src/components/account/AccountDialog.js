@@ -81,6 +81,6 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   header: { padding: 20, paddingBottom: 12, gap: 8, alignItems: "center" },
-  title: { fontSize: 18, fontWeight: "700", textAlign: "center", lineHeight: 22 },
+  title: { fontSize: 18, fontWeight: "700", textAlign: "center", lineHeight: 28 },
   description: { fontSize: 14, textAlign: "center", lineHeight: 20 },
 });

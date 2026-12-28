@@ -126,6 +126,7 @@ const styles = StyleSheet.create({
   inputIcon: { position: "absolute", left: 16, zIndex: 1 },
   input: {
     height: 56,
+    paddingVertical: 0,
     paddingLeft: 48,
     paddingRight: 16,
     backgroundColor: "#ffffff",

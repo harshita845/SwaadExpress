@@ -184,6 +184,7 @@ export default function DiningRestaurantDetailsScreen() {
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
   const halfWidth = Math.floor((windowWidth - 32 - 12) / 2);
+  const facilityWidth = Math.floor((windowWidth - 32 - 34 - 16) / 2); // inside the card: padding 16 and border 1 on both sides
   const goBack = useAppBack();
   const [routeState] = useState(() => getNavState(NAV_KEYS.details(slug)));
   const routeRestaurant = routeState?.restaurant || null;
@@ -453,7 +454,7 @@ export default function DiningRestaurantDetailsScreen() {
         {/* Sections */}
         <View style={styles.sections} onLayout={(e) => (contentY.current = e.nativeEvent.layout.y)}>
           <View onLayout={(e) => (sectionY.current.prebook = e.nativeEvent.layout.y)}>
-            <Text style={sectionTitle}>Pre-book offers</Text>
+            <Text style={[sectionTitle, { fontSize: 29, lineHeight: 29 }]}>Pre-book offers</Text>
             <Text style={[styles.prebookSub, { color: isDark ? pal.purple400 : colors.primary }]}>
               Limited slots with extra offers
             </Text>
@@ -507,7 +508,7 @@ export default function DiningRestaurantDetailsScreen() {
                   key={section.id}
                   style={[
                     styles.menuCard,
-                    { borderColor: isDark ? pal.slate800 : "#ede8dd", backgroundColor: isDark ? pal.slate900 : "#ffffff" },
+                    { width: halfWidth, borderColor: isDark ? pal.slate800 : "#ede8dd", backgroundColor: isDark ? pal.slate900 : "#ffffff" },
                   ]}
                 >
                   <View style={{ aspectRatio: 0.88, backgroundColor: isDark ? pal.slate800 : "#f7f1e7" }}>
@@ -607,7 +608,7 @@ export default function DiningRestaurantDetailsScreen() {
                 <Text style={[styles.aboutSubTitle, { color: isDark ? pal.slate100 : "#23180f" }]}>Facilities</Text>
                 <View style={styles.facilities}>
                   {facilities.slice(0, 6).map((facility) => (
-                    <View key={facility} style={styles.facility}>
+                    <View key={facility} style={[styles.facility, { width: facilityWidth }]}>
                       <View style={styles.facilityDot} />
                       <Text style={[styles.aboutText, { color: isDark ? pal.slate400 : "#5f6474" }]}>{facility}</Text>
                     </View>
@@ -701,9 +702,9 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: 12,
   },
-  heroName: { fontSize: 36, lineHeight: 40, fontWeight: "900", letterSpacing: -1.08, color: "#ffffff" },
+  heroName: { fontSize: 36, lineHeight: 36, fontWeight: "900", letterSpacing: -1.08, color: "#ffffff" },
   heroAddress: { marginTop: 8, maxWidth: "94%", fontSize: 14, lineHeight: 20, color: "rgba(255,255,255,0.92)" },
-  heroMeta: { marginTop: 8, fontSize: 14, color: "rgba(255,255,255,0.9)" },
+  heroMeta: { marginTop: 8, fontSize: 14, lineHeight: 21, color: "rgba(255,255,255,0.9)" },
   openPill: {
     marginTop: 8,
     alignSelf: "flex-start",
@@ -727,8 +728,8 @@ const styles = StyleSheet.create({
     boxShadow: "0px 20px 25px -5px rgba(0,0,0,0.1), 0px 8px 10px -6px rgba(0,0,0,0.1)",
   },
   ratingRow: { flexDirection: "row", alignItems: "center", gap: 4 },
-  ratingValue: { fontSize: 31, lineHeight: 34, fontWeight: "900" },
-  ratingStar: { fontSize: 18, color: "#18b54f" },
+  ratingValue: { fontSize: 31, lineHeight: 31, fontWeight: "900" },
+  ratingStar: { fontSize: 18, lineHeight: 18, fontWeight: "900", color: "#18b54f" },
   reviews: { marginTop: 4, fontSize: 13, lineHeight: 16 },
   bookWrap: { paddingHorizontal: 12, paddingTop: 12, paddingBottom: 4 },
   bookPill: {
@@ -760,38 +761,38 @@ const styles = StyleSheet.create({
   tabText: { fontSize: 14 },
   sections: { paddingHorizontal: 16, paddingTop: 16 },
   section: { marginTop: 20, borderTopWidth: 1, paddingTop: 16 },
-  sectionTitle: { fontSize: 28, lineHeight: 30, fontWeight: "900" },
+  sectionTitle: { fontSize: 28, lineHeight: 28, fontWeight: "900" },
   prebookSub: { marginTop: 4, fontSize: 15 },
   offerCard: { marginTop: 12, borderRadius: 18, overflow: "hidden", boxShadow: "0px 10px 26px rgba(8,52,95,0.25)" },
   offerTop: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", paddingHorizontal: 16, paddingTop: 16, paddingBottom: 12 },
-  offerTitle: { fontSize: 28, lineHeight: 30, fontWeight: "900", color: "#ffffff" },
-  offerSub: { marginTop: 8, fontSize: 14, color: "rgba(255,255,255,0.8)" },
+  offerTitle: { fontSize: 28, lineHeight: 28, fontWeight: "900", color: "#ffffff" },
+  offerSub: { marginTop: 8, fontSize: 14, lineHeight: 21, color: "rgba(255,255,255,0.8)" },
   offerBtn: { borderRadius: 999, backgroundColor: "rgba(0,0,0,0.45)", paddingHorizontal: 16, paddingVertical: 8 },
   offerBtnText: { fontSize: 13, fontWeight: "600", color: "#ffffff" },
   offerFooter: { borderTopWidth: 1, borderColor: "rgba(255,255,255,0.1)", paddingHorizontal: 16, paddingVertical: 8 },
-  offerFooterText: { textAlign: "center", fontSize: 12, color: "rgba(255,255,255,0.75)" },
+  offerFooterText: { textAlign: "center", fontSize: 12, lineHeight: 18, color: "rgba(255,255,255,0.75)" },
   menuHeader: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: 12 },
   menuUpdated: { marginTop: 8, fontSize: 13 },
   dishesPill: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 4 },
   dishesPillText: { fontSize: 12, fontWeight: "600" },
   grid2: { marginTop: 16, flexDirection: "row", flexWrap: "wrap", gap: 12 },
-  menuCard: { flex: 1, borderRadius: 18, borderWidth: 1, overflow: "hidden" },
+  menuCard: { borderRadius: 18, borderWidth: 1, overflow: "hidden" },
   menuCardBody: { paddingHorizontal: 8, paddingBottom: 12, paddingTop: 8, alignItems: "center" },
   menuCardTitle: { fontSize: 16, lineHeight: 20, fontWeight: "500", textAlign: "center" },
-  menuCardPages: { marginTop: 4, fontSize: 12 },
+  menuCardPages: { marginTop: 4, fontSize: 12, lineHeight: 18 },
   placeholderText: { fontSize: 14, textAlign: "center" },
   photo: { borderRadius: 18, overflow: "hidden" },
   aboutCard: { marginTop: 16, borderRadius: 18, borderWidth: 1, padding: 16 },
   aboutRow: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
-  aboutText: { flexShrink: 1, fontSize: 14 },
+  aboutText: { flexShrink: 1, fontSize: 14, lineHeight: 21 },
   aboutDot: { marginTop: 7, height: 8, width: 8, borderRadius: 999, backgroundColor: "#8a8f9d" },
   aboutSub: { marginTop: 20, borderTopWidth: 1, paddingTop: 16 },
-  aboutSubTitle: { fontSize: 20, fontWeight: "600" },
+  aboutSubTitle: { fontSize: 20, lineHeight: 30, fontWeight: "600" },
   featuredCard: { marginTop: 12, borderRadius: 16, overflow: "hidden", boxShadow: "0px 1px 2px rgba(0,0,0,0.05)" },
   featuredCaption: { marginTop: -56, padding: 12, paddingTop: 40 },
   featuredCaptionText: { fontSize: 14, fontWeight: "500", color: "#ffffff" },
   facilities: { marginTop: 12, flexDirection: "row", flexWrap: "wrap", rowGap: 12, columnGap: 16 },
-  facility: { width: "46%", flexDirection: "row", alignItems: "center", gap: 8 },
+  facility: { flexDirection: "row", alignItems: "center", gap: 8 },
   facilityDot: { height: 7, width: 7, borderRadius: 999, borderWidth: 1, borderColor: "#8a8f9d" },
   bottomBar: { position: "absolute", left: 0, right: 0, bottom: 0, borderTopWidth: 1, paddingHorizontal: 16, paddingTop: 16 },
   bottomBtn: { height: 48, width: "100%", borderRadius: 16, borderWidth: 1, alignItems: "center", justifyContent: "center" },
@@ -806,6 +807,6 @@ const styles = StyleSheet.create({
   guestGrid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
   guestCell: { borderRadius: 16, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 16, alignItems: "center", justifyContent: "center" },
   guestText: { fontSize: 14, fontWeight: "700" },
-  bookedLabel: { fontSize: 10, fontWeight: "900", letterSpacing: -0.5, opacity: 0.6 },
+  bookedLabel: { fontSize: 10, lineHeight: 14.3, fontWeight: "900", letterSpacing: -0.5, opacity: 0.6 },
   continueBtn: { marginTop: 24, height: 48, width: "100%", borderRadius: 16 },
 });

@@ -430,6 +430,7 @@ function LoginScreenContent() {
                         onFocus={() => setFocusedOtp(0)}
                         onBlur={() => setFocusedOtp(-1)}
                         keyboardType="number-pad"
+                        onSubmitEditing={handleVerifyOTP}
                         maxLength={OTP_LENGTH}
                         autoFocus
                         caretHidden
@@ -540,7 +541,7 @@ const styles = StyleSheet.create({
     gap: 8,
     boxShadow: "0px 2px 10px rgba(0,0,0,0.06)",
   },
-  supportText: { color: "#1D293D", fontWeight: "800", fontSize: 12, letterSpacing: 0.6 },
+  supportText: { color: "#1D293D", fontWeight: "800", fontSize: 12, lineHeight: 18, letterSpacing: 0.6 },
   main: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 24, paddingTop: 4, paddingBottom: 16, zIndex: 20 },
   logoWrap: {
     width: 176,
@@ -557,7 +558,7 @@ const styles = StyleSheet.create({
   heading: { width: "100%", alignItems: "center", marginBottom: 24 },
   h1: { fontSize: 34, fontWeight: "800", letterSpacing: -1.02, lineHeight: 38, textAlign: "center" },
   h1Row: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 2 },
-  emoji: { fontSize: 32, lineHeight: 38 },
+  emoji: { fontSize: 32, lineHeight: 35.84 },
   subtitle: { color: "#6B7280", fontWeight: "500", fontSize: 15, marginTop: 8, textAlign: "center" },
   h1Otp: { fontSize: 30, fontWeight: "800", letterSpacing: -0.75, color: INK, textAlign: "center" },
   sentRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 6 },
@@ -600,7 +601,7 @@ const styles = StyleSheet.create({
   mt16: { marginTop: 16 },
   mt12: { marginTop: 12 },
   disabled: { opacity: 0.6 },
-  terms: { fontSize: 12, color: "#6B7280", textAlign: "center", marginTop: 16 },
+  terms: { fontSize: 12, lineHeight: 18, color: "#6B7280", textAlign: "center", marginTop: 16 },
   termsLink: {
     fontSize: 12,
     color: INK,
@@ -646,6 +647,7 @@ const styles = StyleSheet.create({
   nameLabel: { fontSize: 12, fontWeight: "700", color: tw.gray700, letterSpacing: 0.6 },
   nameInput: {
     height: 48,
+    paddingVertical: 0,
     borderRadius: 12,
     backgroundColor: tw.gray50,
     borderWidth: 1,

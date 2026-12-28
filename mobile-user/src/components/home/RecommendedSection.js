@@ -40,6 +40,7 @@ function Card({ restaurant, width }) {
           restaurant={restaurant}
           showRecommended={false}
           autoPlay
+          swipe={false}
           height={MEDIA_HEIGHT}
           radiusStyle={styles.topRadius}
         />

@@ -7,7 +7,7 @@ import Text from "../../components/ui/Text";
 import { toast } from "../../components/ui/Toast";
 import { useAuth } from "../../context/AuthContext";
 import { groceryUser } from "../../api/grocery";
-import { GroceryScreen, RoundButton } from "../../components/grocery/frame";
+import { GroceryScreen, PAGE_TOP, RoundButton } from "../../components/grocery/frame";
 import { formatDateTime, isLive, money, ORDER_WORDS, statusColor } from "../../components/grocery/format";
 import { useAction, useQuery } from "../../components/grocery/hooks";
 import { openOrder } from "../../components/grocery/links";
@@ -17,26 +17,22 @@ import { Card, Empty, GButton, Loaded, Picture, Skeleton, usePalette } from "../
 
 /** Puts an old order's items back in the cart and opens it. */
 export function useReorder() {
-  const { setCart, openStoreConflict } = useStore();
+  const { setCart, openStoreConflict, askBeforeOtherStore } = useStore();
   const { busy, run } = useAction();
-  const reorder = (orderId) =>
+  const reorder = ({ _id: orderId, seller }) =>
     run(
       async () => {
-        try {
+        const again = async () => {
           const { cart, skipped } = await groceryUser.post(`/orders/${orderId}/reorder`);
           setCart(cart);
           if (skipped.length) toast(`Not available now: ${skipped.join(", ")}`);
           router.push("/grocery/cart");
+        };
+        if (askBeforeOtherStore(seller, { run: again })) return;
+        try {
+          await again();
         } catch (err) {
-          if (openStoreConflict(err, {
-            run: async () => {
-              const { cart, skipped } = await groceryUser.post(`/orders/${orderId}/reorder`);
-              setCart(cart);
-              if (skipped.length) toast(`Not available now: ${skipped.join(", ")}`);
-              router.push("/grocery/cart");
-            },
-          })) return;
-          throw err;
+          if (!openStoreConflict(err, { run: again })) throw err;
         }
       },
       { key: orderId },
@@ -57,7 +53,7 @@ function OrderCard({ order, busy, onReorder }) {
             <Text numberOfLines={1} style={{ fontSize: 16, fontWeight: "800", color: p.text }}>
               {order.seller?.shopName}
             </Text>
-            <Text style={{ marginTop: 2, fontSize: 13, color: p.soft }}>
+            <Text style={{ marginTop: 2, fontSize: 14, color: p.soft }}>
               {order.orderNumber} · {formatDateTime(order.createdAt)}
             </Text>
           </View>
@@ -80,10 +76,10 @@ function OrderCard({ order, busy, onReorder }) {
         <Text style={{ fontSize: 16, fontWeight: "800", color: p.text }}>{money(order.total)}</Text>
         {live ? (
           <Pressable onPress={() => openOrder(order._id)} hitSlop={8} accessibilityRole="button">
-            <Text style={{ fontSize: 15, fontWeight: "700", color: p.gold }}>Track order</Text>
+            <Text style={{ fontSize: 16, fontWeight: "700", color: p.gold }}>Track order</Text>
           </Pressable>
         ) : (
-          <GButton tone="quiet" icon={RotateCw} title="Order again" busy={busy} onPress={() => onReorder(order._id)} style={{ paddingVertical: 8 }} textStyle={{ fontSize: 15 }} />
+          <GButton tone="quiet" icon={RotateCw} title="Order again" busy={busy} onPress={() => onReorder(order)} style={{ paddingVertical: 8 }} textStyle={{ fontSize: 15 }} />
         )}
       </View>
     </Card>
@@ -139,7 +135,7 @@ export default function GroceryOrdersScreen() {
       scroll={false}
       action={<RoundButton icon={LifeBuoy} label="Help" onPress={() => (isAuthenticated ? router.push("/grocery/help") : router.push({ pathname: "/login", params: { from: "/grocery/orders" } }))} />}
     >
-      <ServiceSwitch side="grocery" foodPath="/orders" groceryPath="/grocery/orders" style={{ marginHorizontal: 16, marginBottom: 16, maxWidth: 320, alignSelf: "flex-start", width: 240 }} />
+      <ServiceSwitch side="grocery" foodPath="/orders" groceryPath="/grocery/orders" style={{ marginHorizontal: 16, marginTop: PAGE_TOP, marginBottom: 16, maxWidth: 320 }} />
       {isAuthenticated ? <OrdersList /> : <LoggedOut />}
     </GroceryScreen>
   );

@@ -46,7 +46,7 @@ export default function BannerCard({ banner, width, big }) {
           </View>
         ) : null}
         <View style={styles.cardText}>
-          <Text numberOfLines={2} style={{ fontSize: big ? 20 : 16, lineHeight: big ? 25 : 20, fontWeight: "800", color: ink }}>
+          <Text numberOfLines={2} style={{ fontSize: big ? 20 : 16, lineHeight: big ? 28 : 24, fontWeight: "800", color: ink }}>
             {title}
           </Text>
           {subtitle ? (
@@ -61,7 +61,7 @@ export default function BannerCard({ banner, width, big }) {
   }
   return (
     <View style={[styles.box, { width, height }]}>
-      <Picture src={image} fit="cover" style={{ width, height }} />
+      <Picture src={image} fit="cover" width={width} style={{ width, height }} />
       {title || subtitle || buttonText ? (
         <LinearGradient colors={["transparent", "rgba(0,0,0,0.8)"]} style={styles.photoText}>
           {title ? (
@@ -83,7 +83,7 @@ export default function BannerCard({ banner, width, big }) {
 
 const styles = StyleSheet.create({
   box: { borderRadius: 16, overflow: "hidden" },
-  button: { marginTop: 12, maxWidth: "100%", alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 2, borderRadius: 999, paddingLeft: 14, paddingRight: 10, paddingVertical: 6, shadowColor: "#17130B", shadowOpacity: 0.1, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
-  cardText: { position: "absolute", left: 0, top: 0, bottom: 0, width: "56%", justifyContent: "center", padding: 16 },
+  button: { marginTop: 12, maxWidth: "100%", alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 2, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6, shadowColor: "#17130B", shadowOpacity: 0.1, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
+  cardText: { position: "absolute", left: 0, top: 0, bottom: 0, width: "56%", justifyContent: "center", padding: 16, paddingRight: 10 },
   photoText: { position: "absolute", left: 0, right: 0, bottom: 0, padding: 16, paddingTop: 48 },
 });

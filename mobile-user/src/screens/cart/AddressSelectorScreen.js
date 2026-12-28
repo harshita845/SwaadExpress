@@ -440,7 +440,7 @@ export default function AddressSelectorScreen() {
         ListEmptyComponent={
           <View style={styles.empty}>
             <MapPin size={48} color={tw.gray400} />
-            <Text style={{ color: colors.foreground, marginTop: 8 }}>No addresses saved yet</Text>
+            <Text style={{ fontSize: 16, color: colors.foreground, marginTop: 8 }}>No addresses saved yet</Text>
           </View>
         }
         renderItem={({ item: addr }) => {
@@ -496,7 +496,7 @@ const styles = StyleSheet.create({
   currentWrap: { padding: 16, borderBottomWidth: 1 },
   currentBtn: { flexDirection: "row", alignItems: "center", gap: 16, padding: 16, borderRadius: radius.xl, ...shadow.sm },
   navCircle: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
-  currentTitle: { fontWeight: "700", fontSize: 14 },
+  currentTitle: { fontWeight: "700", fontSize: 16 },
   savedHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -506,12 +506,12 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   savedTitle: { fontSize: 14, fontWeight: "700", letterSpacing: 0.7, color: tw.gray500 },
-  addNew: { flexDirection: "row", alignItems: "center", gap: 4 },
+  addNew: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 12 },
   addNewText: { fontWeight: "700", fontSize: 14 },
   empty: { alignItems: "center", paddingVertical: 40, opacity: 0.5 },
   addrItem: { marginHorizontal: 16, flexDirection: "row", alignItems: "flex-start", gap: 16, padding: 16, borderRadius: radius.xl },
   addrIcon: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", ...shadow.sm },
-  addrLabel: { fontWeight: "700", fontSize: 14 },
+  addrLabel: { fontWeight: "700", fontSize: 16 },
   addrText: { fontSize: 12, marginTop: 2 },
   actions: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8 },
   actionBtn: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },

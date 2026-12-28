@@ -60,7 +60,7 @@ function CouponRow({ offer, isDark, v }) {
         variant="outline"
         onPress={() => handleCopy(code)}
         style={[styles.copyBtn, !isDark && { backgroundColor: v.background }]}
-        left={<Copy size={16} color={v.foreground} />}
+        left={<Copy size={16} color={v.foreground} style={styles.copyIcon} />}
         title="Copy"
         textStyle={{ color: v.foreground }}
       />
@@ -182,4 +182,5 @@ const styles = StyleSheet.create({
   restaurant: { fontSize: 12, marginTop: 4 },
   expiry: { fontSize: 11, color: c.gray500, marginTop: 4 },
   copyBtn: { height: 36, paddingHorizontal: 12, borderRadius: 12 },
+  copyIcon: { marginRight: 8 },
 });

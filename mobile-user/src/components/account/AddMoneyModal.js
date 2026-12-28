@@ -187,6 +187,7 @@ const styles = StyleSheet.create({
   rupee: { position: "absolute", left: 12, top: 0, bottom: 0, justifyContent: "center", zIndex: 1 },
   input: {
     height: 48,
+    paddingVertical: 0,
     borderRadius: 8,
     borderWidth: 1,
     paddingLeft: 40,

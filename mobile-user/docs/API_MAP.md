@@ -74,7 +74,6 @@ Every customer endpoint the web app calls, where it lives in `mobile-user/src`, 
 | GET | `/food/restaurant/categories/public` | `getPublicCategories(zoneId)` | `getPublicCategories` | cached 5 min; unwrapped |
 | GET | `/food/restaurant/foods/public` | `getPublicFoods(params)` | `getPublicFoods` | cached 5 min; unwrapped |
 | GET | `/food/search/unified` | `unifiedSearch(params)` | `searchAPI.unifiedSearch` | |
-| GET | `/food/search/categories/admin` | `getSearchCategories(params)` | (`adminAPI.getPublicCategories`, broken) | public; working version of the broken call |
 | GET | `/food/promocodes/restaurant/:id` | `getActivePromocodes(id)` | `userAPI.getActivePromocodes` | |
 | POST | `/food/promocodes/validate` | `validatePromocode(body)` | `userAPI.validatePromocode` | |
 
@@ -170,7 +169,7 @@ Every customer endpoint the web app calls, where it lives in `mobile-user/src`, 
 | `diningAPI.updateBookingStatusRestaurant` | Restaurant only. |
 | `restaurantAPI.getPublicDishes` (SearchOverlay.jsx) | Method undefined and no backend route. Use `getPublicFoods`. |
 | `restaurantAPI.getInventoryByRestaurantId` (RestaurantDetails.jsx) | Method undefined and no backend route. Use the menu items' `isAvailable`. |
-| `adminAPI.getPublicCategories` (Categories.jsx, ProfessionalSearch.jsx) | Method undefined. Ported as `getSearchCategories` (public `/food/search/categories/admin`), or use `getPublicCategories`. |
+| `adminAPI.getPublicCategories` (Categories.jsx, ProfessionalSearch.jsx) | Method undefined at the time of the port; both sides use `getPublicCategories` now. |
 | `userAPI.getOrders` (Cart.jsx first-order coupon count) | Method undefined. Use `getOrders({limit: 1})`. |
 | `diningAPI.getOfferBanners`, `getStories`, `getBankOffers` | Web stubs that resolve to `[]` with no request; there is no endpoint. |
 | `uploadAPI.uploadMedia` / `uploadFile` (`/uploads/image`, `/uploads/file`) | Not used by customer screens. The profile photo goes through `uploadProfileImage`. |

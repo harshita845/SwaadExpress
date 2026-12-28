@@ -251,6 +251,6 @@ const styles = StyleSheet.create({
   cartIcon: { backgroundColor: "rgba(255,255,255,0.2)", padding: 6, borderRadius: 9999, marginRight: 10 },
   pillText: { flex: 1, alignItems: "center" },
   pillTitle: { color: "#ffffff", fontWeight: "700", fontSize: 13, lineHeight: 16 },
-  pillSub: { color: "#ffffff", fontSize: 9, fontWeight: "500", opacity: 0.9, lineHeight: 12 },
+  pillSub: { color: "#ffffff", fontSize: 9, fontWeight: "500", opacity: 0.9, lineHeight: 13.5 },
   chevron: { marginLeft: 6 },
 });

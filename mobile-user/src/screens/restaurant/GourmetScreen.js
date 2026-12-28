@@ -148,7 +148,7 @@ export default function GourmetScreen() {
   return (
     <Screen background={isDark ? "#0a0a0a" : "#ffffff"} edges={[]} statusBarStyle="light">
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
-        <View style={[styles.banner, { height: height * 0.3 }]}>
+        <View style={[styles.banner, { height: height * 0.3 + insets.top }]}>
           <Image source={BANNER} contentFit="cover" style={[StyleSheet.absoluteFill, { transform: [{ scale: 1.05 }] }]} />
           <LinearGradient colors={["transparent", "rgba(0,0,0,0.4)", "rgba(0,0,0,0.8)"]} style={StyleSheet.absoluteFill} />
           <Pressable onPress={goBack} style={({ pressed }) => [styles.back, { top: insets.top + 16, transform: [{ scale: pressed ? 0.9 : 1 }] }]}>
@@ -183,7 +183,7 @@ export default function GourmetScreen() {
 
           {error && !loading ? (
             <View style={{ alignItems: "center", justifyContent: "center", paddingVertical: 80 }}>
-              <Text style={{ textAlign: "center", color: isDark ? "#ff6467" : tw.red500 }}>{error}</Text>
+              <Text style={{ fontSize: 16, textAlign: "center", color: isDark ? "#ff6467" : tw.red500 }}>{error}</Text>
               <Button title="Retry" onPress={fetchList} style={{ marginTop: 16 }} />
             </View>
           ) : null}

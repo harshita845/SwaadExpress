@@ -15,7 +15,10 @@ export default function TabsLayout() {
       <Tabs.Screen name="under-250" />
       <Tabs.Screen name="orders" />
       <Tabs.Screen name="profile" />
-      <Tabs.Screen name="dining" options={{ href: null }} />
+      {/* Dining has no button in the bar (BottomNavigation only draws its own list), but it must stay a
+          declared tab: Expo Router 58 turns `href: null` into a hidden tab and sends every visit to it
+          back to the first tab. */}
+      <Tabs.Screen name="dining" />
     </Tabs>
   );
 }

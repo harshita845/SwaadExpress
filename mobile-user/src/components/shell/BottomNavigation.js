@@ -27,10 +27,11 @@ const TABS = [
 export default function BottomNavigation({ state, emitter, navigateToTab }) {
   const { isDark } = useTheme();
   const insets = useSafeAreaInsets();
-  const { zoneId, isOutOfService } = useAppLocation();
+  const { zoneId, loading: zoneLoading, isOutOfService } = useAppLocation();
   const [limit, setLimit] = useState(250);
 
   useEffect(() => {
+    if (zoneLoading) return undefined;
     let cancelled = false;
     getPublicLandingSettings(zoneId || null)
       .then((settings) => {
@@ -44,7 +45,7 @@ export default function BottomNavigation({ state, emitter, navigateToTab }) {
     return () => {
       cancelled = true;
     };
-  }, [zoneId]);
+  }, [zoneId, zoneLoading]);
 
   if (isOutOfService) return null;
 
@@ -137,5 +138,5 @@ const styles = StyleSheet.create({
     gap: 4,
     borderRadius: 20,
   },
-  label: { fontSize: 10, lineHeight: 13 },
+  label: { fontSize: 10, lineHeight: 10 },
 });

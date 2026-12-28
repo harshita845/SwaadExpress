@@ -1,7 +1,7 @@
 // Port of Frontend/src/modules/Food/pages/user/Under250.jsx (bottom-nav tab).
 // The web imports PageNavbar but does not render it ("Header removed"), so neither does this screen.
 import * as Clipboard from "expo-clipboard";
-import { router, useFocusEffect } from "expo-router";
+import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Linking, Share, View } from "react-native";
 import {
@@ -20,7 +20,6 @@ import {
 } from "../../components/browse/Under250Parts";
 import { ItemDetailSheet, ShareOptionsSheet, SortSheet, UNDER250_SORT_OPTIONS } from "../../components/browse/Under250Sheets";
 import { getRestaurantAvailabilityStatus } from "../../components/restaurant-cards";
-import { MenuScanAnimation } from "../../components/restaurant/Skeletons";
 import AddToCartAnimation from "../../components/shell/AddToCartAnimation";
 import { measureSourcePosition, useBottomNavSpace, useFloatingBottom } from "../../components/shell/floating";
 import { Grayscale, Screen, Text, toast } from "../../components/ui";
@@ -89,11 +88,9 @@ export default function Under250Screen() {
   const { addToCart, updateQuantity, removeFromCart, getCartItem, cart } = useCart();
 
   const [initialCacheValid] = useState(() => pageCache.zoneId === zoneId);
-  const [showScanAnimation, setShowScanAnimation] = useState(true);
   const [showSearch, setShowSearch] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState(null);
-  const [isSwitchingCategory, setIsSwitchingCategory] = useState(false);
   const [showSortPopup, setShowSortPopup] = useState(false);
   const [selectedSort, setSelectedSort] = useState(null);
   const [draftSelectedSort, setDraftSelectedSort] = useState(null);
@@ -129,14 +126,6 @@ export default function Under250Screen() {
   useEffect(() => {
     locationRef.current = location;
   }, [location]);
-
-  // The web page remounts (and replays the scan intro) on every visit; tabs stay mounted.
-  useFocusEffect(
-    useCallback(() => {
-      setShowScanAnimation(true);
-    }, []),
-  );
-  const onScanComplete = useCallback(() => setShowScanAnimation(false), []);
 
   // Restore persisted filters (web: scoped storage key food-under-250-filters).
   useEffect(() => {
@@ -178,15 +167,6 @@ export default function Under250Screen() {
     setSelectedSort(draftSelectedSort);
     setShowSortPopup(false);
   };
-
-  const switchTimerRef = useRef(null);
-  const handleCategorySwitch = useCallback((categoryId) => {
-    setIsSwitchingCategory(true);
-    setActiveCategory(categoryId);
-    if (switchTimerRef.current) clearTimeout(switchTimerRef.current);
-    switchTimerRef.current = setTimeout(() => setIsSwitchingCategory(false), 400);
-  }, []);
-  useEffect(() => () => switchTimerRef.current && clearTimeout(switchTimerRef.current), []);
 
   const sortedAndFilteredRestaurants = useMemo(() => {
     let filtered = under250Restaurants.map((r) => ({ ...r, menuItems: [...(r.menuItems || [])] }));
@@ -305,9 +285,11 @@ export default function Under250Screen() {
   // 1. Raw restaurant list.
   useEffect(() => {
     let cancelled = false;
+    // The list of an earlier visit stays until the new one is there.
+    const keepsList = pageCache.zoneId === zoneId && Boolean(pageCache.allRawRestaurants);
     (async () => {
       try {
-        setLoadingRestaurants(true);
+        if (!keepsList) setLoadingRestaurants(true);
         const params = zoneId ? { zoneId } : {};
         const loc = locationRef.current;
         if (loc?.latitude && loc?.longitude) {
@@ -318,13 +300,15 @@ export default function Under250Screen() {
         const restaurantsRaw = Array.isArray(response?.data?.restaurants) ? response.data.restaurants : [];
         if (!cancelled) {
           setAllRawRestaurants(restaurantsRaw);
-          setVisibleRestaurantCount(5);
-          setUnder250Restaurants([]);
+          setVisibleRestaurantCount((count) => (keepsList ? Math.max(5, count) : 5));
+          if (!keepsList) setUnder250Restaurants([]);
           fetchedIdsRef.current.clear();
           setHasMore(restaurantsRaw.length > 0);
           pageCache.allRawRestaurants = restaurantsRaw;
-          pageCache.visibleRestaurantCount = 5;
-          pageCache.under250Restaurants = [];
+          if (!keepsList) {
+            pageCache.visibleRestaurantCount = 5;
+            pageCache.under250Restaurants = [];
+          }
           pageCache.fetchedIds = new Set();
           pageCache.hasMore = restaurantsRaw.length > 0;
           pageCache.zoneId = zoneId;
@@ -444,9 +428,10 @@ export default function Under250Screen() {
 
         if (!cancelled) {
           const valid = results.filter(Boolean);
+          const startsAnew = fetchedIdsRef.current.size === 0;
           toFetch.forEach((r) => fetchedIdsRef.current.add(String(r?.restaurantId || r?._id)));
           setUnder250Restaurants((prev) => {
-            const updated = [...prev, ...valid];
+            const updated = startsAnew ? valid : [...prev, ...valid];
             pageCache.under250Restaurants = updated;
             return updated;
           });
@@ -467,7 +452,7 @@ export default function Under250Screen() {
   }, [allRawRestaurants, visibleRestaurantCount, userLat, userLng, under250PriceLimit, zoneId]);
 
   // 3. Infinite scroll (web IntersectionObserver on a sentinel 200px before the end).
-  const canLoadMore = hasMore && !loadingMore && !loadingRestaurants && !isSwitchingCategory;
+  const canLoadMore = hasMore && !loadingMore && !loadingRestaurants;
   const loadMore = useCallback(() => {
     if (canLoadMore) setVisibleRestaurantCount((prev) => prev + 5);
   }, [canLoadMore]);
@@ -704,7 +689,8 @@ export default function Under250Screen() {
     else router.navigate("/");
   };
 
-  const showSkeleton = loadingRestaurants || isSwitchingCategory;
+  // Also while the menus of the first restaurants are on their way: only then is it known that nothing fits.
+  const showSkeleton = loadingRestaurants || (hasMore && allRawRestaurants.length > 0 && under250Restaurants.length === 0);
   const rows = useMemo(() => {
     const head = [{ key: "banner" }, { key: "chips" }, { key: "filters" }];
     if (showSkeleton) return [...head, { key: "skeleton" }];
@@ -739,7 +725,7 @@ export default function Under250Screen() {
             categories={categories}
             loading={loadingCategories}
             activeCategory={activeCategory}
-            onSelect={handleCategorySwitch}
+            onSelect={setActiveCategory}
           />
         );
       case "filters":
@@ -763,7 +749,7 @@ export default function Under250Screen() {
       case "empty":
         return (
           <View style={{ paddingHorizontal: 12, paddingTop: padTop, paddingVertical: 48, alignItems: "center" }}>
-            <Text style={{ color: isDark ? tw.gray400 : tw.gray500 }}>
+            <Text style={{ fontSize: 16, color: isDark ? tw.gray400 : tw.gray500 }}>
               {under250Restaurants.length === 0
                 ? `No restaurants with dishes under ${RUPEE}${under250PriceLimit} found.`
                 : "No restaurants match the selected filters."}
@@ -824,7 +810,7 @@ export default function Under250Screen() {
           onEndReached={loadMore}
           ListFooterComponent={
             <>
-              {loadingMore ? (
+              {loadingMore && !showSkeleton ? (
                 <View style={{ paddingVertical: 32, alignItems: "center" }}>
                   <ActivityIndicator size="large" color={colors.primary} />
                 </View>
@@ -861,8 +847,7 @@ export default function Under250Screen() {
       />
       <ShareOptionsSheet visible={showShareOptions && !!selectedItem} onClose={() => setShowShareOptions(false)} onSelect={handleShareOption} />
 
-      {showScanAnimation ? <MenuScanAnimation duration={2200} onComplete={onScanComplete} /> : null}
-      {!showScanAnimation ? <AddToCartAnimation bottom={cartBottom} /> : null}
+      <AddToCartAnimation bottom={cartBottom} />
     </Screen>
   );
 }

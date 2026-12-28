@@ -78,8 +78,8 @@ export function OrdersProvider({ children }) {
   );
 
   const value = useMemo(
-    () => ({ orders, upsertOrder, getOrderById, getAllOrders }),
-    [orders, upsertOrder, getOrderById, getAllOrders],
+    () => ({ orders, hydrated, upsertOrder, getOrderById, getAllOrders }),
+    [orders, hydrated, upsertOrder, getOrderById, getAllOrders],
   );
 
   return <OrdersContext.Provider value={value}>{children}</OrdersContext.Provider>;

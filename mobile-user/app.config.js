@@ -28,13 +28,13 @@ module.exports = {
     slug: "swaadexpress-user",
     owner: "harshita412",
     scheme: "swaadexpress",
-    version: "1.0.7",
+    version: "1.0.15",
     orientation: "portrait",
     icon: "./assets/icon.png",
     userInterfaceStyle: "automatic",
     android: {
       package: ANDROID_PACKAGE,
-      versionCode: 8,
+      versionCode: 16,
       adaptiveIcon: {
         foregroundImage: "./assets/android-icon-foreground.png",
         backgroundImage: "./assets/android-icon-background.png",
@@ -63,6 +63,8 @@ module.exports = {
           },
         },
       ],
+      // Android 15+: labels must not lose their last word (see the file).
+      "./plugins/withMeasuredTextWidth.js",
       "expo-router",
       "expo-status-bar",
       "expo-secure-store",

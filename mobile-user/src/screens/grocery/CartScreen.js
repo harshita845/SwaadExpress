@@ -87,14 +87,14 @@ function LinkButton({ title, onPress }) {
   );
 }
 
-function Row({ item, problem, first }) {
+function Row({ item, problem, first, last }) {
   const p = usePalette();
   const { quantities, setQuantity } = useStore();
   const quantity = quantities[item.variantId] ?? 0;
   const set = (n) => setQuantity(item.productId, item.variantId, n);
   if (!quantity) return null;
   return (
-    <View style={[styles.row, !first && { borderTopWidth: 1, borderTopColor: p.divider }]}>
+    <View style={[styles.row, first ? { paddingTop: 0 } : { borderTopWidth: 1, borderTopColor: p.divider }, last && { paddingBottom: 0 }]}>
       <Picture src={item.image} style={{ width: 48, height: 48, borderRadius: 12, backgroundColor: "#ffffff" }} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text numberOfLines={2} style={{ fontSize: 13, fontWeight: "600", lineHeight: 18, color: p.text }}>
@@ -175,7 +175,7 @@ function CouponSheet({ onPick, onClose }) {
           onSubmitEditing={apply}
           style={[styles.input, inputFont, { flex: 1, borderColor: p.border, backgroundColor: p.input, color: p.text }]}
         />
-        <GButton title="Apply" disabled={!code.trim()} onPress={apply} />
+        <GButton title="Apply" disabled={!code.trim()} onPress={apply} style={{ paddingVertical: 10 }} />
       </View>
       <Loaded query={query}>
         {(coupons) =>
@@ -191,12 +191,12 @@ function CouponSheet({ onPick, onClose }) {
                       <View style={styles.couponStub}>
                         <GoldFill />
                         <Text style={{ fontSize: 14, fontWeight: "900", color: INK, lineHeight: 16 }}>{top}</Text>
-                        <Text style={{ marginTop: 2, fontSize: 8, fontWeight: "800", letterSpacing: 1, color: INK, opacity: 0.8 }}>{bottom}</Text>
+                        <Text style={{ marginTop: 2, fontSize: 9, fontWeight: "800", letterSpacing: 0.9, color: INK, opacity: 0.8 }}>{bottom}</Text>
                       </View>
                       <View style={[styles.couponTicketBody, { borderLeftColor: p.isDark ? "#3A3222" : "#E6D6A6" }]}>
                         <View style={{ flex: 1, minWidth: 0 }}>
                           <Text numberOfLines={1} style={{ fontSize: 13, fontWeight: "800", color: p.text }}>{c.title || offerText(c)}</Text>
-                          <Text style={{ marginTop: 2, fontSize: 11, color: p.soft }}>
+                          <Text style={{ marginTop: 2, fontSize: 11, lineHeight: 15, color: p.soft }}>
                             {[c.title && offerText(c), c.minOrder > 0 && `on orders above ${money(c.minOrder)}`, `until ${formatDate(c.endsAt)}`].filter(Boolean).join(", ")}
                           </Text>
                           <View style={[styles.couponCodePill, { backgroundColor: p.tint }]}>
@@ -397,10 +397,11 @@ export default function GroceryCartScreen() {
           disabled={!fresh || data.issues.length > 0 || data.belowMinimum || !data.shops.length || (!covered && !picked)}
           onPress={pay}
           title={`${covered || picked === "cod" ? "Place order" : "Pay"} · ${money(covered ? data.totals.total : data.totals.payable)}`}
+          style={{ paddingVertical: 10 }}
           textStyle={{ fontSize: 15 }}
         />
       ) : (
-        <GButton title="Add a delivery address" onPress={addAddress} textStyle={{ fontSize: 15 }} />
+        <GButton title="Add a delivery address" onPress={addAddress} style={{ paddingVertical: 10 }} textStyle={{ fontSize: 15 }} />
       )}
     </View>
   ) : null;
@@ -416,19 +417,19 @@ export default function GroceryCartScreen() {
             {visibleIssues.length > 0 ? (
               <Box title="Please fix these first" icon={TriangleAlert} style={{ borderColor: p.isDark ? "#7f1d1d" : "#fca5a5" }}>
                 {visibleIssues.map((i, n) => (
-                  <Row key={i.variantId} item={i} problem={i.problem} first={n === 0} />
+                  <Row key={i.variantId} item={i} problem={i.problem} first={n === 0} last={n === visibleIssues.length - 1} />
                 ))}
               </Box>
             ) : null}
             {visibleShops.map((shop) => (
-              <Box key={shop.sellerId} title={shop.shopName} icon={Store} action={<Text style={{ fontSize: 14, color: p.soft }}>{address ? `${shop.distanceKm} km` : ""}</Text>}>
-                {shop.items.map((i, n) => (
-                  <Row key={i.variantId} item={i} first={n === 0} />
+              <Box key={shop.sellerId} title={shop.shopName} icon={Store} action={<Text style={{ fontSize: 12, color: p.soft }}>{address ? `${shop.distanceKm} km` : ""}</Text>}>
+                {shop.items.filter(hasQty).map((i, n, all) => (
+                  <Row key={i.variantId} item={i} first={n === 0} last={n === all.length - 1} />
                 ))}
               </Box>
             ))}
             {visibleShops.length > 1 ? (
-              <Text style={{ paddingHorizontal: 4, fontSize: 14, color: p.soft }}>
+              <Text style={{ paddingHorizontal: 4, fontSize: 12, color: p.soft }}>
                 Your items come from {visibleShops.length} shops, so they arrive as {visibleShops.length} deliveries.
               </Text>
             ) : null}
@@ -456,12 +457,12 @@ export default function GroceryCartScreen() {
                       style={[styles.tip, { borderColor: on ? "transparent" : p.border }]}
                     >
                       {on ? <GoldFill radius={999} /> : null}
-                      <Text style={{ fontSize: 15, fontWeight: "700", color: on ? INK : p.text }}>{money(t)}</Text>
+                      <Text style={{ fontSize: 12, fontWeight: "700", color: on ? INK : p.text }}>{money(t)}</Text>
                     </Pressable>
                   );
                 })}
               </View>
-              <Text style={{ marginTop: 8, fontSize: 13, color: p.soft }}>The whole tip goes to the rider.</Text>
+              <Text style={{ marginTop: 6, fontSize: 12, color: p.soft }}>The whole tip goes to the rider.</Text>
             </Box>
 
             <Box title="Deliver to" icon={MapPin} action={address ? <LinkButton title="Change" onPress={() => setSheet("address")} /> : null}>
@@ -471,7 +472,7 @@ export default function GroceryCartScreen() {
                   <Text style={{ fontSize: 12, color: p.soft, marginTop: 2 }}>{addressText(address)}</Text>
                 </View>
               ) : (
-                <GButton tone="quiet" icon={Plus} title="Add a delivery address" onPress={addAddress} />
+                <GButton tone="quiet" icon={Plus} title="Add a delivery address" onPress={addAddress} style={{ paddingVertical: 10 }} textStyle={{ fontSize: 12 }} />
               )}
             </Box>
             <Box>
@@ -480,7 +481,7 @@ export default function GroceryCartScreen() {
                   <View style={styles.boxTitle}>
                     <Tag size={16} color={p.green} />
                     <Text style={{ fontSize: 13, fontWeight: "700", color: p.text }}>{coupon.code}</Text>
-                    <Text style={{ fontSize: 12, fontWeight: "600", color: p.green }}>{money(coupon.discount)} off</Text>
+                    <Text style={{ fontSize: 13, fontWeight: "600", color: p.green }}>{money(coupon.discount)} off</Text>
                   </View>
                   <Pressable onPress={() => setCouponCode("")} accessibilityRole="button" accessibilityLabel="Remove coupon" hitSlop={8}>
                     <X size={16} color="#99a1af" />
@@ -498,7 +499,7 @@ export default function GroceryCartScreen() {
             </Box>
             <Box title="Bill">
               <Bill totals={totals} />
-              {!address ? <Text style={{ marginTop: 6, fontSize: 12, color: p.soft }}>The delivery fee is added once you choose an address.</Text> : null}
+              {!address ? <Text style={{ marginTop: 8, fontSize: 12, color: p.soft }}>The delivery fee is added once you choose an address.</Text> : null}
               {totals.savings > 0 ? (
                 <View style={[styles.savings, { backgroundColor: "rgba(6,118,71,0.1)" }]}>
                   <Text style={{ textAlign: "center", fontSize: 12, fontWeight: "700", color: p.green }}>You save {money(totals.savings)} on this order</Text>
@@ -520,7 +521,7 @@ export default function GroceryCartScreen() {
                       <Text style={{ fontSize: 12, color: p.soft }}>{money(walletBalance)} available</Text>
                     </View>
                     <View style={[styles.check, useWallet ? { borderColor: "#B8902A", backgroundColor: "#B8902A" } : { borderColor: p.isDark ? "#4a5565" : "#d1d5dc" }]}>
-                      {useWallet ? <Check size={14} color="#ffffff" strokeWidth={4} /> : null}
+                      {useWallet ? <Check size={12} color="#ffffff" strokeWidth={4} /> : null}
                     </View>
                   </Pressable>
                 ) : null}
@@ -560,20 +561,20 @@ const styles = StyleSheet.create({
   boxTitle: { flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1 },
   row: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10 },
   rowEnd: { alignItems: "flex-end", gap: 4 },
-  addressRow: { flexDirection: "row", alignItems: "flex-start", gap: 12, padding: 12 },
+  addressRow: { flexDirection: "row", alignItems: "flex-start", gap: 12, padding: 16 },
   codeRow: { flexDirection: "row", gap: 8, marginBottom: 16 },
-  input: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14 },
+  input: { height: 42, borderWidth: 1, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 0, fontSize: 14 },
   couponTicket: { flexDirection: "row", overflow: "hidden", position: "relative" },
   couponNotch: { position: "absolute", left: 64, width: 16, height: 16, borderRadius: 8, borderWidth: 1, zIndex: 2 },
   couponStub: { width: 72, alignItems: "center", justifyContent: "center", paddingHorizontal: 6, paddingVertical: 12 },
-  couponTicketBody: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, padding: 12, borderLeftWidth: 2, borderStyle: "dashed" },
-  couponCodePill: { alignSelf: "flex-start", marginTop: 6, borderWidth: 1, borderStyle: "dashed", borderColor: "rgba(184,144,42,0.6)", borderRadius: 6, paddingHorizontal: 8, paddingVertical: 2 },
+  couponTicketBody: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, padding: 12, borderLeftWidth: 2, borderStyle: "dashed" },
+  couponCodePill: { alignSelf: "flex-start", marginTop: 6, borderWidth: 1, borderStyle: "dashed", borderColor: "rgba(184,144,42,0.6)", borderRadius: 4, paddingHorizontal: 8, paddingVertical: 2 },
   couponApplyPill: { borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
   tips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   tip: { borderRadius: 999, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 6, overflow: "hidden" },
   between: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
-  savings: { marginTop: 10, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 6 },
+  savings: { marginTop: 10, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 6 },
   wallet: { flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 12, borderWidth: 1, padding: 10 },
-  check: { width: 18, height: 18, borderRadius: 6, borderWidth: 2, alignItems: "center", justifyContent: "center" },
+  check: { width: 16, height: 16, borderRadius: 6, borderWidth: 2, alignItems: "center", justifyContent: "center" },
   footer: { borderTopWidth: 1, paddingHorizontal: 12, paddingVertical: 10 },
 });

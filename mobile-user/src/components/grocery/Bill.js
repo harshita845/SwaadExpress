@@ -35,6 +35,6 @@ export default function Bill({ totals, paidLabel = "To pay" }) {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", justifyContent: "space-between", gap: 16 },
-  total: { borderTopWidth: 1, borderStyle: "dashed", paddingTop: 10, marginTop: 2 },
+  row: { flexDirection: "row", justifyContent: "space-between", gap: 12 },
+  total: { borderTopWidth: 1, borderStyle: "dashed", paddingTop: 8 },
 });

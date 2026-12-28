@@ -21,7 +21,6 @@ import { OutOfRadiusState, RestaurantsHeading } from "../../components/home/Rest
 import {
   ApplyingVegOverlay,
   SwitchOffVegPopup,
-  SwitchingOffOverlay,
   VegModePopup,
 } from "../../components/home/VegModeDialogs";
 import { RestaurantGrid } from "../../components/restaurant-cards";
@@ -115,7 +114,6 @@ export default function HomeScreen() {
   const [showVegModePopup, setShowVegModePopup] = useState(false);
   const [showSwitchOffPopup, setShowSwitchOffPopup] = useState(false);
   const [isApplyingVegMode, setIsApplyingVegMode] = useState(false);
-  const [isSwitchingOffVegMode, setIsSwitchingOffVegMode] = useState(false);
   if (seenVegMode !== vegMode) {
     setSeenVegMode(vegMode);
     if (!handlingSwitchOff) setPrevVegMode(vegMode);
@@ -154,7 +152,7 @@ export default function HomeScreen() {
     setIsApplyingVegMode(true);
     setVegMode(true);
     setPrevVegMode(true);
-    later(() => setIsApplyingVegMode(false), 2000);
+    later(() => setIsApplyingVegMode(false), 1000);
   };
   const keepVegMode = () => {
     setShowSwitchOffPopup(false);
@@ -163,13 +161,9 @@ export default function HomeScreen() {
   };
   const switchOffVegMode = () => {
     setShowSwitchOffPopup(false);
-    setIsSwitchingOffVegMode(true);
-    later(() => {
-      setIsSwitchingOffVegMode(false);
-      setHandlingSwitchOff(false);
-      setVegMode(false);
-      setPrevVegMode(false);
-    }, 2000);
+    setHandlingSwitchOff(false);
+    setVegMode(false);
+    setPrevVegMode(false);
   };
 
   // ---- Filters ----
@@ -376,7 +370,8 @@ export default function HomeScreen() {
 
   const header = (
     <View style={styles.header}>
-      <HomeHeroBackground images={landing.festBannerImages} paused={!isFocused} style={heroStyle} />
+      {/* Under the stuck category bar it is out of sight: the video and the slides rest until it comes back. */}
+      <HomeHeroBackground images={landing.festBannerImages} paused={!isFocused || phase === 2} style={heroStyle} />
       <View
         style={{ paddingTop: insets.top }}
         onLayout={(e) => setHeaderBgHeight(e.nativeEvent.layout.height)}
@@ -412,7 +407,7 @@ export default function HomeScreen() {
         showSkeleton={landing.loadingLandingConfig}
       />
 
-      <MealsUnderSection config={landing.mealsUnderConfig} zoneId={zoneId} />
+      <MealsUnderSection config={landing.mealsUnderConfig} zoneId={zoneId} zoneLoading={zoneLoading} />
 
       <View style={styles.restaurantsTop}>
         <GourmetSection restaurants={gourmet} />
@@ -489,7 +484,6 @@ export default function HomeScreen() {
       />
       <SwitchOffVegPopup visible={showSwitchOffPopup} onSwitchOff={switchOffVegMode} onKeep={keepVegMode} />
       <ApplyingVegOverlay visible={isApplyingVegMode} />
-      <SwitchingOffOverlay visible={isSwitchingOffVegMode} />
 
       <ManageCollectionsSheet
         visible={showManageCollections}

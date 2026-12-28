@@ -190,7 +190,7 @@ export function DiningHeroBanner({ banners, loading }) {
               <Text style={styles.fallbackBody}>
                 {loading
                   ? "Hold tight while we load categories, offers, and the best tables around you."
-                  : "Banner will appear here as soon as a dining hero banner is available from the new API."}
+                  : "Pick a place you like and book a table in a few taps."}
               </Text>
             </View>
             {loading ? (
@@ -348,8 +348,8 @@ export function DiningFilterChips({ loading, activeFilters, onToggle, onOpenFilt
   return (
     <View style={styles.chipsSection}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
-        <Pressable onPress={onOpenFilters} style={[styles.chip, { backgroundColor: idleBg, borderColor: idleBorder }]}>
-          <SlidersHorizontal size={12} color={isDark ? tw.gray300 : tw.gray700} />
+        <Pressable onPress={onOpenFilters} style={[styles.chip, styles.chipWithIcon, { backgroundColor: idleBg, borderColor: idleBorder }]}>
+          <SlidersHorizontal size={16} color={isDark ? tw.gray300 : tw.gray700} />
           <Text style={[styles.chipText, { color: idleText }]}>Filters</Text>
         </Pressable>
         {DINING_QUICK_FILTERS.map((filter) => {
@@ -361,6 +361,7 @@ export function DiningFilterChips({ loading, activeFilters, onToggle, onOpenFilt
               onPress={() => onToggle(filter.id)}
               style={[
                 styles.chip,
+                Icon && styles.chipWithIcon,
                 active
                   ? { backgroundColor: colors.primary, borderColor: colors.primary }
                   : { backgroundColor: idleBg, borderColor: idleBorder },
@@ -368,7 +369,7 @@ export function DiningFilterChips({ loading, activeFilters, onToggle, onOpenFilt
             >
               {Icon ? (
                 <Icon
-                  size={12}
+                  size={16}
                   color={active ? "#ffffff" : isDark ? tw.gray300 : tw.gray600}
                   fill={active ? "#ffffff" : "none"}
                 />
@@ -643,8 +644,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     gap: 8,
-    marginTop: 8,
-    marginBottom: 40,
+    marginBottom: 24,
     paddingHorizontal: 4,
   },
   sectionTitle: { flex: 1, fontSize: 18, fontWeight: "700", letterSpacing: -0.45 },
@@ -661,6 +661,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 6,
   },
+  // The website's Button gives every button with an icon 12 px sides and a 16 px icon.
+  chipWithIcon: { paddingHorizontal: 12 },
   chipText: { fontSize: 12, fontWeight: "700" },
   chipSkeleton: {
     height: 32,
@@ -712,7 +714,7 @@ const styles = StyleSheet.create({
   cardContent: { paddingHorizontal: 10, paddingTop: 6, paddingBottom: 10 },
   cardName: { flex: 1, fontSize: 18, fontWeight: "700" },
   ratingBadge: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
-  ratingText: { color: "#ffffff", fontSize: 14, fontWeight: "700", lineHeight: 16 },
+  ratingText: { color: "#ffffff", fontSize: 14, fontWeight: "700", lineHeight: 20 },
   metaText: { fontSize: 14, fontWeight: "500" },
   metaPlain: { fontSize: 14 },
   statusBadge: { height: 20, paddingHorizontal: 8, borderRadius: 6, borderWidth: 1, justifyContent: "center" },

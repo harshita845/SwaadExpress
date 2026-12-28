@@ -1,14 +1,14 @@
 // Port of components/user/home/HeroMediaStrip.jsx: the home page's hero slider (the admin's fest
 // videos/images, or the default food photo) as a compact 16:9 card, for pages such as Search.
-// Same timing as Home: images 2.5 s, videos play to the end (capped at 15 s).
+// Same slides and timing as Home. It starts with the default photo, so nothing below it moves later.
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { useIsFocused } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Animated, StyleSheet, View } from "react-native";
 import { getPublicLandingSettings } from "../../api";
 import { useAppLocation } from "../../context/LocationContext";
-import { HeroSlide, WORDMARK, WORDMARK_RATIO, useHeroRotation, withDefaultHeroImage } from "../shell/HomeHeroBackground";
+import { HeroSlides, WORDMARK, WORDMARK_RATIO, useHeroSlides, withDefaultHeroImage } from "../shell/HomeHeroBackground";
 import Text from "../ui/Text";
 
 // The slide dots: the active one widens to a gold bar (web transition-all, 150 ms).
@@ -33,7 +33,7 @@ function Dot({ active }) {
 export default function HeroMediaStrip({ style }) {
   const { zoneId } = useAppLocation();
   const isFocused = useIsFocused();
-  const [media, setMedia] = useState([]);
+  const [media, setMedia] = useState(() => withDefaultHeroImage([]));
 
   useEffect(() => {
     let cancelled = false;
@@ -43,49 +43,37 @@ export default function HeroMediaStrip({ style }) {
         const images = Array.isArray(settings?.festBannerImages) ? settings.festBannerImages : [];
         setMedia(withDefaultHeroImage(images));
       })
-      .catch(() => {
-        if (!cancelled) setMedia(withDefaultHeroImage([]));
-      });
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
   }, [zoneId]);
 
-  const items = useMemo(() => media.filter(Boolean), [media]);
   // Stop the video while another screen (a restaurant opened from the results) covers this one.
-  const { active, advance } = useHeroRotation(items, !isFocused);
-
-  if (!items.length) return null;
+  const slides = useHeroSlides(media, !isFocused);
 
   return (
-    <View style={[styles.root, style]} pointerEvents="none">
-      {items.map((item, i) => (
-        <HeroSlide
-          key={`strip-${i}-${typeof item === "string" ? item : "default"}`}
-          item={item}
-          index={i}
-          active={i === active}
-          loop={items.length === 1}
-          onEnded={advance}
-          paused={!isFocused}
+    // Margins stay outside: Android takes them off a box with an aspectRatio, which then gets narrower.
+    <View style={style} pointerEvents="none">
+      <View style={styles.root}>
+        <HeroSlides media={media} slides={slides} paused={!isFocused} />
+        <LinearGradient
+          colors={["rgba(11,11,11,0.05)", "rgba(11,11,11,0.05)", "rgba(11,11,11,0.65)"]}
+          locations={[0, 0.4, 1]}
+          style={StyleSheet.absoluteFill}
         />
-      ))}
-      <LinearGradient
-        colors={["rgba(11,11,11,0.05)", "rgba(11,11,11,0.05)", "rgba(11,11,11,0.65)"]}
-        locations={[0, 0.4, 1]}
-        style={[StyleSheet.absoluteFill, styles.wash]}
-      />
-      <View style={styles.brand}>
-        <Image source={WORDMARK} style={styles.wordmark} contentFit="contain" />
-        <Text style={styles.tagline}>Taste, delivered with care</Text>
-      </View>
-      {items.length > 1 ? (
-        <View style={styles.dots}>
-          {items.map((_, i) => (
-            <Dot key={i} active={i === active} />
-          ))}
+        <View style={styles.brand}>
+          <Image source={WORDMARK} style={styles.wordmark} contentFit="contain" />
+          <Text style={styles.tagline}>Taste, delivered with care</Text>
         </View>
-      ) : null}
+        {media.length > 1 ? (
+          <View style={styles.dots}>
+            {media.map((_, i) => (
+              <Dot key={i} active={i === slides.shown} />
+            ))}
+          </View>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -98,8 +86,7 @@ const styles = StyleSheet.create({
     boxShadow: "0px 14px 34px -18px rgba(140,105,20,0.8)",
     aspectRatio: 16 / 9,
   },
-  wash: { zIndex: 3 },
-  brand: { position: "absolute", left: 16, bottom: 12, zIndex: 4, gap: 2 },
+  brand: { position: "absolute", left: 16, bottom: 12, gap: 2 },
   wordmark: {
     alignSelf: "flex-start",
     height: 24,
@@ -115,6 +102,6 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 0, height: 2 },
     textShadowRadius: 14,
   },
-  dots: { position: "absolute", right: 12, bottom: 12, zIndex: 4, flexDirection: "row", gap: 4 },
+  dots: { position: "absolute", right: 12, bottom: 12, flexDirection: "row", gap: 4 },
   dot: { height: 6, borderRadius: 999 },
 });

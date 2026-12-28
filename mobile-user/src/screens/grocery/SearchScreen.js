@@ -3,11 +3,11 @@ import { History, Mic, Search as SearchIcon, Store, X } from "lucide-react-nativ
 import { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import Text from "../../components/ui/Text";
-import { inputFont } from "../../components/ui/primitives";
+import { fontFamilyByWeight } from "../../theme/tokens";
 import { useVoiceSearch } from "../../components/shell/useVoiceSearch";
 import { groceryPublic } from "../../api/grocery";
 import { store } from "../../storage";
-import { GroceryOff, GroceryScreen, useGroceryOff } from "../../components/grocery/frame";
+import { GroceryOff, GroceryScreen, PAGE_TOP, useGroceryOff } from "../../components/grocery/frame";
 import { useQuery } from "../../components/grocery/hooks";
 import { openCategory, openList } from "../../components/grocery/links";
 import ProductList, { SortButton } from "../../components/grocery/ProductList";
@@ -31,7 +31,7 @@ function Matches({ q, sellerId }) {
   const { data } = useQuery(() => groceryPublic.get("/search/suggestions", { q, ...place, sellerId }), [q, place, sellerId]);
   if (!data?.categories.length && !data?.brands.length) return null;
   return (
-    <View style={styles.matches}>
+    <View style={[styles.matches, { marginBottom: 16 }]}>
       {data.categories.map((c) => (
         <Pill key={c._id} onPress={() => openCategory(c)}>
           <Text style={{ fontSize: 12, fontWeight: "600", color: p.text }}>{c.name}</Text>
@@ -113,7 +113,7 @@ export default function GrocerySearchScreen() {
         returnKeyType="search"
         accessibilityLabel="Search groceries"
         selectionColor="#B8902A"
-        style={[styles.input, inputFont, { color: p.text }]}
+        style={[styles.input, { color: p.text }]}
       />
       {text ? (
         <Pressable
@@ -144,9 +144,9 @@ export default function GrocerySearchScreen() {
 
   return (
     <GroceryScreen title="Search" back="/grocery" scroll={false} action={q ? <SortButton value={sort} onChange={setSort} /> : null}>
-      <View style={{ paddingHorizontal: 16, paddingBottom: activeStore?.sellerId ? 10 : 16 }}>{box}</View>
+      <View style={{ paddingHorizontal: 16, paddingTop: PAGE_TOP, paddingBottom: 16 }}>{box}</View>
       {activeStore?.sellerId ? (
-        <View style={{ paddingHorizontal: 16, paddingBottom: 12 }}>
+        <View style={{ paddingHorizontal: 16, paddingBottom: 16 }}>
           <View style={[styles.scopeBar, { borderColor: p.border, backgroundColor: p.tint }]}>
             <View style={styles.scopeLabel}>
               <Store size={14} color={p.gold} />
@@ -165,6 +165,7 @@ export default function GrocerySearchScreen() {
       {q ? (
         <ProductList
           filters={{ q, sort, ...(scopedSellerId ? { sellerId: scopedSellerId } : {}) }}
+          top={0}
           header={<Matches q={q} sellerId={scopedSellerId} />}
           empty={<Empty icon={SearchIcon} title={`Nothing found for "${q}"`} text={storeScoped ? `No matches in ${activeStore?.shopName || "your cart store"}. Try showing all stores.` : "Check the spelling, or try a shorter word."} />}
         />
@@ -217,10 +218,10 @@ export default function GrocerySearchScreen() {
 
 const styles = StyleSheet.create({
   box: { height: 48, flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 16, borderWidth: 1.5, borderColor: "rgba(212,175,55,0.8)", paddingHorizontal: 16 },
-  input: { flex: 1, minWidth: 0, fontSize: 14, paddingVertical: 0 },
+  input: { flex: 1, minWidth: 0, fontSize: 14, fontFamily: fontFamilyByWeight["500"], paddingVertical: 0 },
   pill: { flexDirection: "row", alignItems: "center", gap: 6, borderRadius: 999, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 8 },
-  matches: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 16 },
+  matches: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   pastHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 },
-  scopeBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 8 },
+  scopeBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, borderRadius: 12, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 8 },
   scopeLabel: { flexDirection: "row", alignItems: "center", gap: 6, flex: 1, minWidth: 0 },
 });

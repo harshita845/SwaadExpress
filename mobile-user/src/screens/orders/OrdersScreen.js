@@ -13,6 +13,7 @@ import { inputFont, Screen, Text, toast } from "../../components/ui";
 import { ASSET_ORIGIN } from "../../config";
 import { getCompanyNameAsync } from "../../context/AppSettingsContext";
 import { useCart } from "../../context/CartContext";
+import { useNotificationEvent } from "../../context/UserNotificationContext";
 import { withProtected } from "../../navigation/Protected";
 import { store } from "../../storage";
 import { useTheme } from "../../theme/ThemeContext";
@@ -114,6 +115,11 @@ function OrdersScreen() {
     }, [fetchOrders]),
   );
 
+  // Accepted, refused, picked up...: the open list follows at once instead of up to 60 s later.
+  useNotificationEvent("orderStatusNotification", () => {
+    if (loadedOnce.current) fetchOrders();
+  });
+
   // ETA countdowns, refreshed every 10 s.
   useEffect(() => {
     const update = () => {
@@ -157,7 +163,7 @@ function OrdersScreen() {
     () =>
       orders.filter((order) => {
         const orderIsToday = isToday(order.createdAt);
-        const isActiveStatus = ["preparing", "outForDelivery", "confirmed"].includes(order.status);
+        const isActiveStatus = ["placed", "preparing", "outForDelivery", "confirmed"].includes(order.status);
         if (activeTab === "today") {
           if (!orderIsToday && !isActiveStatus) return false;
         } else if (orderIsToday || isActiveStatus) {

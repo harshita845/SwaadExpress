@@ -1,6 +1,5 @@
 // Home.jsx veg-mode UI (web L3092-3297, L3390-3540): the "See veg dishes from" popup when
-// turning Veg Mode on, the "Switch off Veg Mode?" confirm, and the two 2-second
-// full-screen transitions ("100% VEG" ripple, "Switching off" spinner).
+// turning Veg Mode on, the "Switch off Veg Mode?" confirm, and the one-second "100% VEG" ripple.
 import { AlertCircle } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Animated, Modal, Pressable, StyleSheet, View } from "react-native";
@@ -187,54 +186,6 @@ export function ApplyingVegOverlay({ visible }) {
   );
 }
 
-function Spinner() {
-  const outer = useLoop(1500, { linear: true });
-  const inner = useLoop(1000, { linear: true });
-  const { isDark } = useTheme();
-  const pink = isDark ? "#A8834A" : "#8A6634";
-  return (
-    <View style={styles.spinner}>
-      <Animated.View
-        style={[
-          styles.arcOuter,
-          {
-            borderTopColor: pink,
-            borderRightColor: pink,
-            transform: [{ rotate: outer.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] }) }],
-          },
-        ]}
-      />
-      <Animated.View
-        style={[
-          styles.arcInner,
-          {
-            borderRightColor: pink,
-            transform: [{ rotate: inner.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "-360deg"] }) }],
-          },
-        ]}
-      />
-    </View>
-  );
-}
-
-export function SwitchingOffOverlay({ visible }) {
-  const { isDark } = useTheme();
-  const color = isDark ? tw.gray200 : tw.gray800;
-  return (
-    <Modal visible={visible} transparent animationType="fade" statusBarTranslucent onRequestClose={() => {}}>
-      <View style={[styles.full, { backgroundColor: isDark ? "#0a0a0a" : "#ffffff" }]}>
-        <View style={styles.switchingCol}>
-          {visible ? <Spinner /> : null}
-          <View style={styles.switchingText}>
-            <Text style={[styles.switchingLine, { color }]}>Switching off</Text>
-            <Text style={[styles.switchingLine, { color }]}>Veg Mode for you</Text>
-          </View>
-        </View>
-      </View>
-    </Modal>
-  );
-}
-
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 16 },
   popup: {
@@ -300,24 +251,4 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     fontFamily: "Poppins_400Regular",
   },
-  switchingCol: { alignItems: "center", gap: 24 },
-  spinner: { width: 64, height: 64, alignItems: "center", justifyContent: "center" },
-  arcOuter: {
-    position: "absolute",
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    borderWidth: 4,
-    borderColor: "transparent",
-  },
-  arcInner: {
-    position: "absolute",
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    borderWidth: 4,
-    borderColor: "transparent",
-  },
-  switchingText: { alignItems: "center" },
-  switchingLine: { fontSize: 20, lineHeight: 28 },
 });

@@ -1,50 +1,49 @@
 // Small animation pieces shared by the Home sections: the skewed white "glint" that
 // sweeps across category circles, explore tiles and hero banners, and the fade-in-up entrance.
 import { LinearGradient } from "expo-linear-gradient";
-import { useEffect, useState } from "react";
-import { Animated, Easing, StyleSheet } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Animated, Easing, StyleSheet, View } from "react-native";
+import useOnScreenLoop from "../../hooks/useOnScreenLoop";
 
 /**
  * Glint over a box of `width`. The gradient strip is 150% wide and travels from
  * translateX(-200%) to 200% of its own width, like the web classes.
  * mode "loop": framer `x: ["-200%","200%"]`, `duration`, then `repeatDelay` pause, forever.
  * mode "keyframe": the `explore-shine` keyframes (hold 15%, sweep to 50%, hold), `duration` per cycle.
+ * It rests while the box is not on the screen.
  */
 export function Shine({ width, duration = 2000, delay = 0, repeatDelay = 0, mode = "loop", alpha = 0.4, skew = -20 }) {
   const [t] = useState(() => new Animated.Value(0));
-  useEffect(() => {
+  const boxRef = useRef(null);
+  const sweep = () => {
     const ease = Easing.inOut(Easing.ease);
-    const cycle =
-      mode === "keyframe"
-        ? Animated.sequence([
-            Animated.delay(duration * 0.15),
-            Animated.timing(t, { toValue: 1, duration: duration * 0.35, easing: ease, useNativeDriver: true }),
-            Animated.delay(duration * 0.5),
-          ])
-        : Animated.sequence([
-            Animated.timing(t, { toValue: 1, duration, easing: ease, useNativeDriver: true }),
-            Animated.delay(repeatDelay),
-          ]);
-    const anim = Animated.sequence([Animated.delay(delay), Animated.loop(cycle)]);
-    anim.start();
-    return () => anim.stop();
-  }, [t, duration, delay, repeatDelay, mode]);
+    return mode === "keyframe"
+      ? Animated.sequence([
+          Animated.delay(duration * 0.15),
+          Animated.timing(t, { toValue: 1, duration: duration * 0.35, easing: ease, useNativeDriver: true }),
+          Animated.delay(duration * 0.5),
+        ])
+      : Animated.sequence([
+          Animated.timing(t, { toValue: 1, duration, easing: ease, useNativeDriver: true }),
+          Animated.delay(repeatDelay),
+        ]);
+  };
+  useOnScreenLoop(boxRef, t, sweep, delay);
 
   if (!width) return null;
   const strip = width * 1.5;
   const translateX = t.interpolate({ inputRange: [0, 1], outputRange: [-2 * strip, 2 * strip] });
   return (
-    <Animated.View
-      pointerEvents="none"
-      style={[styles.shine, { width: strip, transform: [{ translateX }, { skewX: `${skew}deg` }] }]}
-    >
-      <LinearGradient
-        colors={["rgba(255,255,255,0)", `rgba(255,255,255,${alpha})`, "rgba(255,255,255,0)"]}
-        start={{ x: 0, y: 0.5 }}
-        end={{ x: 1, y: 0.5 }}
-        style={StyleSheet.absoluteFill}
-      />
-    </Animated.View>
+    <View ref={boxRef} pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <Animated.View style={[styles.shine, { width: strip, transform: [{ translateX }, { skewX: `${skew}deg` }] }]}>
+        <LinearGradient
+          colors={["rgba(255,255,255,0)", `rgba(255,255,255,${alpha})`, "rgba(255,255,255,0)"]}
+          start={{ x: 0, y: 0.5 }}
+          end={{ x: 1, y: 0.5 }}
+          style={StyleSheet.absoluteFill}
+        />
+      </Animated.View>
+    </View>
   );
 }
 

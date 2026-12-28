@@ -235,6 +235,6 @@ const styles = StyleSheet.create({
   plusCircle: { width: 48, height: 48, borderRadius: 999, borderWidth: 2, alignItems: "center", justifyContent: "center" },
   modalHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 16, borderBottomWidth: 1 },
   modalClose: { width: 32, height: 32, borderRadius: 999, alignItems: "center", justifyContent: "center" },
-  input: { height: 48, fontSize: 16, borderWidth: 2, borderRadius: 12, paddingHorizontal: 12 },
+  input: { height: 48, paddingVertical: 0, fontSize: 16, borderWidth: 2, borderRadius: 12, paddingHorizontal: 12 },
   modalBtn: { flex: 1, height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center" },
 });

@@ -41,7 +41,7 @@ export default function GroceryProductsScreen() {
   const top = (
     <>
       {group?.children.length > 0 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16, marginBottom: 4 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16, marginBottom: 16 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>
           <Chip small on={!filters[level]} onPress={() => pick("")}>
             All
           </Chip>
@@ -67,7 +67,7 @@ export default function GroceryProductsScreen() {
           </Pressable>
         </View>
       ) : null}
-      {filters.sellerId ? <Text style={{ marginBottom: 4, fontSize: 12, color: p.soft }}>Everything this shop delivers to you</Text> : null}
+      {filters.sellerId ? <Text style={{ marginTop: -8, marginBottom: 16, fontSize: 12, color: p.soft }}>Everything this shop delivers to you</Text> : null}
     </>
   );
 
@@ -84,6 +84,6 @@ export default function GroceryProductsScreen() {
 }
 
 const styles = StyleSheet.create({
-  scopeBar: { marginBottom: 4, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 8 },
-  scopeLabel: { flexDirection: "row", alignItems: "center", gap: 6, flex: 1, minWidth: 0 },
+  scopeBar: { marginBottom: 16, flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8, borderRadius: 12, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 8 },
+  scopeLabel: { flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1, minWidth: 0 },
 });

@@ -12,8 +12,8 @@ import { tw } from "../../theme/tokens";
 import { AppImage, Text } from "../ui";
 import { Shine } from "./anim";
 
-const ITEM_WIDTH = 76;
-const CIRCLE = 68;
+const ITEM_WIDTH = 68;
+const CIRCLE = 60;
 
 const categoryPath = (category) =>
   category.slug === "all"
@@ -161,14 +161,14 @@ const styles = StyleSheet.create({
     boxShadow: "0px 4px 30px rgba(0,0,0,0.05)",
   },
   headingRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16 },
-  heading: { fontSize: 18, fontWeight: "700", lineHeight: 23, flexShrink: 1 },
+  heading: { fontSize: 17, fontWeight: "700", lineHeight: 21, flexShrink: 1 },
   line: { height: 1, flex: 1 },
   viewAll: { flexDirection: "row", alignItems: "center", gap: 2, flexShrink: 0 },
-  viewAllText: { fontSize: 14, fontWeight: "700" },
+  viewAllText: { fontSize: 12, fontWeight: "700" },
   rot90: { transform: [{ rotate: "90deg" }] },
   slider: { flexGrow: 0 },
-  sliderContent: { paddingHorizontal: 16, paddingBottom: 8, gap: 6 },
-  item: { width: ITEM_WIDTH, alignItems: "center", gap: 6 },
+  sliderContent: { paddingHorizontal: 16, paddingBottom: 6, gap: 8 },
+  item: { width: ITEM_WIDTH, alignItems: "center", gap: 4 },
   ring: { width: CIRCLE, height: CIRCLE, borderRadius: CIRCLE / 2, padding: 3 },
   ringActive: { boxShadow: "0px 10px 22px -10px rgba(140,105,20,0.8)" },
   ringIdle: { boxShadow: "0px 6px 16px -8px rgba(23,19,11,0.45)" },

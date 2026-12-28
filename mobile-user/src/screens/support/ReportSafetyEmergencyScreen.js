@@ -204,7 +204,7 @@ export default function ReportSafetyEmergencyScreen() {
                 textAlignVertical="top"
                 style={[
                   styles.textarea,
-                  { borderColor: isDark ? "#27272A" : c.slate200, backgroundColor: v.inputBg, color: v.foreground },
+                  { borderColor: v.input, backgroundColor: v.inputBg, color: v.foreground },
                 ]}
               />
               <View style={styles.counterRow}>

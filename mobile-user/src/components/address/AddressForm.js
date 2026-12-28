@@ -183,7 +183,7 @@ export default function AddressForm({
               <MapPin size={20} color={colors.primary} style={{ marginTop: 2 }} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={[styles.pinnedLabel, { color: isDark ? colors.primary + "CC" : colors.primary }]}>
-                  PINNNED LOCATION
+                  PINNED LOCATION
                 </Text>
                 <Text numberOfLines={2} style={[styles.pinnedText, { color: isDark ? tw.gray300 : tw.gray700 }]}>
                   {currentAddress || "Select a location on map"}

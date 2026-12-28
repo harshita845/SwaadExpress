@@ -14,7 +14,7 @@ export function useFieldColors() {
     border: isDark ? tw.gray700 : tw.gray300,
     background: isDark ? "#1a1a1a" : "#ffffff",
     text: isDark ? "#ffffff" : tw.gray900,
-    placeholder: isDark ? tw.gray400 : brand.accent,
+    placeholder: isDark ? tw.gray400 : "#6B6152",
   };
 }
 

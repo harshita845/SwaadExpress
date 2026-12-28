@@ -107,7 +107,7 @@ export function FilterSheet({ visible, onClose, filters, setFilters, vegMode, ve
             : { borderColor: p.optionBorder, backgroundColor: p.optionBg },
         ]}
       >
-        <Text style={{ color: active ? (p.isDark ? "#D4AF37" : "#7A5C12") : p.isDark ? tw.gray300 : tw.gray700 }}>{label}</Text>
+        <Text style={{ fontSize: 16, color: active ? (p.isDark ? "#D4AF37" : "#7A5C12") : p.isDark ? tw.gray300 : tw.gray700 }}>{label}</Text>
       </Pressable>
     );
   };
@@ -128,7 +128,7 @@ export function FilterSheet({ visible, onClose, filters, setFilters, vegMode, ve
         ]}
       >
         <View style={{ height: 16, width: 16, borderRadius: 999, backgroundColor: isVeg ? (p.isDark ? tw.green500 : tw.green600) : tw.red600 }} />
-        <Text style={{ fontWeight: "500", color: active ? activeText : p.isDark ? tw.gray300 : tw.gray700 }}>{isVeg ? "Veg" : "Non-veg"}</Text>
+        <Text style={{ fontSize: 16, fontWeight: "500", color: active ? activeText : p.isDark ? tw.gray300 : tw.gray700 }}>{isVeg ? "Veg" : "Non-veg"}</Text>
       </Pressable>
     );
   };
@@ -167,7 +167,7 @@ export function FilterSheet({ visible, onClose, filters, setFilters, vegMode, ve
         </Pressable>
         <Pressable onPress={onClose} style={({ pressed }) => [styles.applyBtn, { backgroundColor: p.colors.primary, opacity: pressed ? 0.9 : 1 }]}>
           <Text style={{ color: "#ffffff", fontWeight: "700" }}>
-            Apply {activeFilterCount > 0 ? `(${activeFilterCount})` : ""}
+            {activeFilterCount > 0 ? `Apply (${activeFilterCount})` : "Apply"}
           </Text>
         </Pressable>
       </View>
@@ -295,7 +295,7 @@ export function ItemDetailSheet({
           </View>
           <Text style={{ fontSize: 20, fontWeight: "700", color: p.title, flex: 1 }}>{item.name}</Text>
         </View>
-        <Text style={{ fontSize: 14, lineHeight: 22, marginBottom: 16, color: p.isDark ? tw.gray400 : tw.gray600 }}>{item.description}</Text>
+        <Text style={{ fontSize: 14, lineHeight: 22.75, marginBottom: 16, color: p.isDark ? tw.gray400 : tw.gray600 }}>{item.description}</Text>
         {isRecommendedItem(item) ? (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 16 }}>
             <View style={{ flex: 1, height: 2, borderRadius: 999, overflow: "hidden", backgroundColor: p.isDark ? tw.gray700 : tw.gray200 }}>
@@ -551,7 +551,7 @@ const styles = StyleSheet.create({
   groupTitle: { fontSize: 14, fontWeight: "600" },
   option: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 8, borderWidth: 2 },
   filterFooter: { borderTopWidth: 1, paddingHorizontal: 16, paddingVertical: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  applyBtn: { paddingHorizontal: 24, height: 40, borderRadius: 8, alignItems: "center", justifyContent: "center" },
+  applyBtn: { paddingHorizontal: 24, height: 36, borderRadius: 8, alignItems: "center", justifyContent: "center" },
   floatingCloseWrap: { position: "absolute", top: -44, left: 0, right: 0, alignItems: "center", zIndex: 20 },
   floatingClose: {
     height: 40,

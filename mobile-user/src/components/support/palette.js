@@ -71,6 +71,7 @@ export function webVars(isDark) {
     foreground: isDark ? "#F3F4F6" : "#17130B",
     mutedForeground: isDark ? "#9ca3af" : "#6B6152",
     border: isDark ? "#2A2418" : "#ECE5D3",
+    input: isDark ? "#2A2418" : "#E6DEC8",
     background: isDark ? "#0B0B0B" : "#FAF8F3",
     muted: isDark ? "#1f2937" : "#F4F0E6",
     inputBg: isDark ? "rgba(39,39,42,0.3)" : "#FAF8F3",

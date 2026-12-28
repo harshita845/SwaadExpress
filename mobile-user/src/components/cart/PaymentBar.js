@@ -164,7 +164,7 @@ const styles = StyleSheet.create({
   },
   payLeft: { flexDirection: "row", alignItems: "center", gap: 12 },
   payIcon: { width: 36, height: 36, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
-  payingWith: { fontSize: 10, fontWeight: "700", letterSpacing: 0.5, opacity: 0.8 },
+  payingWith: { fontSize: 10, lineHeight: 12.5, fontWeight: "700", letterSpacing: 0.5, opacity: 0.8 },
   methodRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   method: { fontSize: 14, fontWeight: "700" },
   balPill: { paddingHorizontal: 4, borderRadius: 4 },

@@ -42,7 +42,15 @@ export function getListOrderStatus(order) {
   if (status === "ready" || status === "preparing") return "preparing";
   if (String(status).toLowerCase().includes("cancel")) return "cancelled";
   if (status === "dead") return "dead";
+  if (status === "created" || status === "pending") return "placed"; // the restaurant has not answered yet
   return status || "confirmed";
+}
+
+/** Cash on delivery that never reached the door: nothing was paid, so there is no refund to announce. */
+export function isUnpaidCash(order) {
+  const method = String(order?.payment?.method || order?.paymentMethod || "").toLowerCase();
+  const status = String(order?.payment?.status || "").toLowerCase();
+  return ["cash", "cod"].includes(method) && !["paid", "completed", "refunded"].includes(status);
 }
 
 const RESTAURANT_CANCEL_RE =
@@ -59,8 +67,13 @@ export function transformListOrder(order) {
     backendStatus === "dead";
   const cancellationReason = order.cancellationReason || "";
   const isRestaurantCancelled =
-    isCancelled && (order.cancelledBy === "restaurant" || RESTAURANT_CANCEL_RE.test(cancellationReason));
-  const isUserCancelled = isCancelled && order.cancelledBy === "user";
+    isCancelled &&
+    backendStatus !== "cancelled_by_user" &&
+    (backendStatus === "cancelled_by_restaurant" ||
+      order.cancelledBy === "restaurant" ||
+      RESTAURANT_CANCEL_RE.test(cancellationReason));
+  // The server also books an online order that was never paid as "by the customer", with an "Auto-cancelled" note.
+  const isUserCancelled = backendStatus === "cancelled_by_user" && !/^auto-cancelled/i.test(cancellationReason);
   const restaurantRating = order.ratings?.restaurant?.rating || null;
   const deliveryPartnerRating = order.ratings?.deliveryPartner?.rating || null;
 
@@ -171,6 +184,21 @@ function getCustomerCoordsFromApiOrder(apiOrder, previousOrder) {
   return null;
 }
 
+// A live update carries only the rider's id. What was loaded for this rider stays; a rider who is not loaded yet
+// stays unknown, and the tracking screen loads the order.
+function riderOf(apiOrder, previousOrder) {
+  const rider = apiOrder?.deliveryPartnerId;
+  if (rider && typeof rider === "object") {
+    return {
+      name: rider.name || rider.fullName || "Delivery Partner",
+      phone: rider.phone || rider.phoneNumber || "",
+      avatar: rider.avatar || rider.profilePicture || null,
+    };
+  }
+  const isSameRider = !rider || String(rider) === String(previousOrder?.deliveryPartnerId || "");
+  return (isSameRider && previousOrder?.deliveryPartner) || null;
+}
+
 export function transformOrderForTracking(apiOrder, previousOrder = null, explicitRestaurantCoords = null, explicitRestaurantAddress = null) {
   const restaurantCoords =
     explicitRestaurantCoords || getRestaurantCoordsFromOrder(apiOrder, previousOrder?.restaurantLocation?.coordinates);
@@ -246,13 +274,7 @@ export function transformOrderForTracking(apiOrder, previousOrder = null, explic
       [],
     total: apiOrder?.pricing?.total || previousOrder?.total || 0,
     status: apiOrder?.orderStatus || apiOrder?.status || previousOrder?.status || "pending",
-    deliveryPartner: apiOrder?.deliveryPartnerId
-      ? {
-          name: apiOrder.deliveryPartnerId.name || apiOrder.deliveryPartnerId.fullName || "Delivery Partner",
-          phone: apiOrder.deliveryPartnerId.phone || apiOrder.deliveryPartnerId.phoneNumber || "",
-          avatar: apiOrder.deliveryPartnerId.avatar || apiOrder.deliveryPartnerId.profilePicture || null,
-        }
-      : previousOrder?.deliveryPartner || null,
+    deliveryPartner: riderOf(apiOrder, previousOrder),
     deliveryPartnerId:
       apiOrder?.deliveryPartnerId?._id ||
       apiOrder?.deliveryPartnerId ||
@@ -328,7 +350,11 @@ export function normalizeLookupId(value) {
 }
 
 // utils/orderSocketPatch.js lives with the shell components.
-export { patchOrderFromSocketPayload, socketPayloadNeedsRefetch } from "../shell/orderSocketPatch";
+export {
+  patchOrderFromSocketPayload,
+  socketPayloadHasNewRider,
+  socketPayloadNeedsRefetch,
+} from "../shell/orderSocketPatch";
 
 export function isRazorpayPaid(order) {
   const method = String(order?.payment?.method || order?.paymentMethod || "").toLowerCase();

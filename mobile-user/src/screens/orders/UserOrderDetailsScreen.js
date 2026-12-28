@@ -22,7 +22,7 @@ import Svg, { Path } from "react-native-svg";
 import { getOrderDetails, getRestaurantById } from "../../api";
 import DashedLine from "../../components/orders/DashedLine";
 import { buildSummaryInvoiceHtml, sharePdf } from "../../components/orders/invoicePdf";
-import { extractOrder } from "../../components/orders/orderUtils";
+import { extractOrder, isUnpaidCash } from "../../components/orders/orderUtils";
 import { AppImage, ScalePressable, Screen, Text, toast } from "../../components/ui";
 import { loadBusinessSettings } from "../../context/AppSettingsContext";
 import { useCart } from "../../context/CartContext";
@@ -151,8 +151,8 @@ function UserOrderDetailsScreen() {
   const items = Array.isArray(order.items) ? order.items : [];
   const pricing = order.pricing || {};
   const sendsCutlery = order.sendCutlery !== false;
-  const userName = order.userName || "";
-  const userPhone = order.userPhone || "";
+  const userName = order.customerName || order.userName || "";
+  const userPhone = order.customerPhone || order.userPhone || "";
   const paymentMethod = order.payment?.method || "Online";
   const paymentDate = order.createdAt ? dayjs(order.createdAt).format("D MMMM YYYY [at] h:mm a") : "";
   const addr = order.deliveryAddress || order.address || {};
@@ -162,7 +162,9 @@ function UserOrderDetailsScreen() {
     [addr.addressLine1, addr.addressLine2, addr.street, addr.area, addr.city, addr.state, addr.zipCode || addr.pincode || addr.postalCode]
       .filter(Boolean)
       .join(", ");
-  const savings = (pricing.discount || 0) + (pricing.originalItemTotal || 0) - (pricing.subtotal || 0);
+  const packagingFee = Number(pricing.packagingFee) || 0;
+  const discount = Number(pricing.discount) || 0;
+  const savings = discount + Math.max(0, (pricing.originalItemTotal || 0) - (pricing.subtotal || 0));
   const restaurantPhone = restaurantObj.primaryContactNumber || restaurantObj.phone || restaurantObj.contactNumber || order.restaurantPhone || "";
   const cancelled = isCancelledStatus(order.status);
 
@@ -192,13 +194,17 @@ function UserOrderDetailsScreen() {
       } catch {
         // generate without business settings
       }
+      // The order has only the restaurant's name and address; its licence numbers are in its own record.
+      const licence = await getRestaurantById(restaurantObj._id || order.restaurantId)
+        .then((res) => res.data.restaurant)
+        .catch(() => ({}));
       const html = buildSummaryInvoiceHtml({
         settings,
         companyName: settings.companyName || "SwaadExpress",
         restaurantName,
         restaurantLocation,
-        restaurantFssai: restaurantObj.fssaiNumber || restaurantObj.fssai || order.restaurantFssai,
-        restaurantGstin: restaurantObj.gstNumber || restaurantObj.gstin || order.restaurantGstin,
+        restaurantFssai: licence.fssaiNumber || restaurantObj.fssaiNumber,
+        restaurantGstin: licence.gstNumber || restaurantObj.gstNumber,
         orderIdDisplay,
         paymentDate,
         paymentMethod,
@@ -298,9 +304,11 @@ function UserOrderDetailsScreen() {
                   <Text style={{ fontSize: 14, fontWeight: "500", color: isDark ? "#ffa2a2" : "#dc2626" }}>
                     {order.cancellationReason || "The restaurant was unable to fulfill this order."}
                   </Text>
-                  <Text style={{ fontSize: 10, marginTop: 8, color: isDark ? "#99a1af" : "#6a7282" }}>
-                    Refund will be initiated to your source payment method.
-                  </Text>
+                  {isUnpaidCash(order) ? null : (
+                    <Text style={{ fontSize: 10, marginTop: 8, color: isDark ? "#99a1af" : "#6a7282" }}>
+                      Refund will be initiated to your source payment method.
+                    </Text>
+                  )}
                 </View>
               ) : null}
             </View>
@@ -353,7 +361,7 @@ function UserOrderDetailsScreen() {
               ) : null}
             </View>
 
-            <DashedLine color={isDark ? "#1e2939" : "#e5e7eb"} style={{ marginVertical: 12 }} />
+            <DashedLine color={isDark ? "#1e2939" : "#e5e7eb"} style={{ marginBottom: 16 }} />
 
             {items.map((item, idx) => {
               const discounted = Number(item.price) || 0;
@@ -430,6 +438,18 @@ function UserOrderDetailsScreen() {
                 <Text style={{ fontSize: 14, color: t.sub }}>Platform fee</Text>
                 <Text style={{ fontSize: 14, color: t.value }}>₹{Number(pricing.platformFee || 0).toFixed(2)}</Text>
               </View>
+              {packagingFee > 0 ? (
+                <View style={styles.between}>
+                  <Text style={{ fontSize: 14, color: t.sub }}>Packaging charges</Text>
+                  <Text style={{ fontSize: 14, color: t.value }}>₹{packagingFee.toFixed(2)}</Text>
+                </View>
+              ) : null}
+              {discount > 0 ? (
+                <View style={styles.between}>
+                  <Text style={{ fontSize: 14, color: t.sub }}>Discount</Text>
+                  <Text style={{ fontSize: 14, color: t.value }}>-₹{discount.toFixed(2)}</Text>
+                </View>
+              ) : null}
               <View style={[styles.between, styles.paidRow, { borderTopColor: isDark ? "#1e2939" : "#f3f4f6" }]}>
                 <Text style={{ fontSize: 14, fontWeight: "700", color: t.title }}>Paid</Text>
                 <Text style={{ fontSize: 14, fontWeight: "700", color: t.title }}>₹{Number(pricing.total || 0).toFixed(2)}</Text>
@@ -473,7 +493,7 @@ function UserOrderDetailsScreen() {
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontSize: 14, fontWeight: "600", color: t.value }}>{label}</Text>
-                  <Text style={{ fontSize: 12, marginTop: 2, lineHeight: 19, color: t.sub }}>{value}</Text>
+                  <Text style={{ fontSize: 12, marginTop: 2, lineHeight: Icon === MapPin ? 19.5 : 16, color: t.sub }}>{value}</Text>
                 </View>
               </View>
             ))}
@@ -532,7 +552,7 @@ const styles = StyleSheet.create({
   vegBox: { width: 12, height: 12, borderWidth: 1, padding: 1, alignItems: "center", justifyContent: "center" },
   dlBtn: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center" },
   freeTag: { borderWidth: 1, paddingHorizontal: 4, borderRadius: 4, marginLeft: 4 },
-  paidRow: { borderTopWidth: 1, marginTop: 8, paddingTop: 8 },
+  paidRow: { borderTopWidth: 1, marginBottom: 8, paddingTop: 8 },
   wave: { position: "absolute", top: -6, left: 0, right: 0, height: 8, overflow: "hidden" },
   avatar: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
   complaint: {

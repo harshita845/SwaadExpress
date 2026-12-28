@@ -5,7 +5,7 @@ import { ChevronDown, Heart, Minus, Plus, ShoppingBasket, Star, X } from "lucide
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, AppState, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import Animated, { ZoomIn, useReducedMotion } from "react-native-reanimated";
-import { resolveMediaUrl } from "../ui/AppImage";
+import { optimizedUrl, resolveMediaUrl } from "../ui/AppImage";
 import { BottomSheet } from "../ui/Sheet";
 import Text from "../ui/Text";
 import { Skeleton as BaseSkeleton } from "../ui/primitives";
@@ -102,12 +102,19 @@ export function GoldFill({ style, radius = 0 }) {
   );
 }
 
-/** A product or shop picture; a basket when there is none or it does not load. */
-export function Picture({ src, style, fit = "contain", label }) {
+/**
+ * A product or shop picture; a basket when there is none or it does not load. `padding` in the style keeps room around it.
+ * `width`: how wide it is shown. That size is loaded, the original only if the small version fails; a big picture
+ * starts with the small one from the list, which is already on the phone.
+ */
+export function Picture({ src, style, fit = "contain", label, width = 150 }) {
   const p = usePalette();
-  const [broken, setBroken] = useState("");
-  const uri = src ? resolveMediaUrl(src) : "";
-  if (!uri || broken === uri) {
+  const room = StyleSheet.flatten(style)?.padding || 0;
+  const [broken, setBroken] = useState([]);
+  const original = src ? resolveMediaUrl(src) : "";
+  const uri = [optimizedUrl(original, width), original].find((u) => u && !broken.includes(u));
+  const small = width > 150 ? optimizedUrl(original, 150) : "";
+  if (!uri) {
     return (
       <View style={[{ backgroundColor: p.picture, alignItems: "center", justifyContent: "center", overflow: "hidden" }, style]} accessibilityLabel={label}>
         <ShoppingBasket size={28} color="rgba(184,144,42,0.6)" />
@@ -118,13 +125,15 @@ export function Picture({ src, style, fit = "contain", label }) {
     <View style={[{ overflow: "hidden" }, style]}>
       <Image
         source={{ uri }}
-        style={StyleSheet.absoluteFill}
+        placeholder={small && small !== uri ? { uri: small } : null}
+        style={{ position: "absolute", top: room, right: room, bottom: room, left: room }}
         contentFit={fit}
+        placeholderContentFit={fit}
         transition={150}
         cachePolicy="memory-disk"
         recyclingKey={uri}
         accessibilityLabel={label}
-        onError={() => setBroken(uri)}
+        onError={() => setBroken((was) => [...was, uri])}
       />
     </View>
   );
@@ -260,7 +269,7 @@ export function Stepper({ quantity, max = 999, onChange, onMore, label = "", big
           { height, minWidth, borderRadius: radius, paddingHorizontal: compact ? 10 : 16, backgroundColor: p.isDark ? "rgba(140,105,20,0.15)" : "#FBF7EB", transform: [{ scale: pressed ? 0.95 : 1 }] },
         ]}
       >
-        <Text style={{ fontSize: compact ? 11 : 13, fontWeight: "800", color: p.isDark ? "#F3D27A" : "#8C6914", letterSpacing: 0.5 }}>ADD</Text>
+        <Text style={{ fontSize: compact ? 11 : 13, fontWeight: "800", color: p.isDark ? "#F3D27A" : "#8C6914", letterSpacing: compact ? 0.275 : 0.325 }}>ADD</Text>
       </Pressable>
     );
   }
@@ -272,7 +281,7 @@ export function Stepper({ quantity, max = 999, onChange, onMore, label = "", big
         <Minus size={iconSize} color={INK} strokeWidth={3} />
       </Pressable>
       <Pop key={quantity}>
-        <Text style={{ fontSize: compact ? 12 : 14, fontWeight: "800", color: INK, minWidth: compact ? 14 : 16, textAlign: "center" }} accessibilityLiveRegion="polite">
+        <Text style={{ fontSize: compact ? 12 : 14, lineHeight: compact ? 18 : 20, fontWeight: "800", color: INK, minWidth: compact ? 14 : 16, textAlign: "center" }} accessibilityLiveRegion="polite">
           {quantity}
         </Text>
       </Pop>
@@ -328,7 +337,7 @@ function VariantSheet({ product, onClose }) {
               <Price price={v.price} mrp={v.mrp} />
             </View>
             {v.inStock || quantities[v._id] ? (
-              <Stepper label={`${product.name} ${v.name}`} quantity={quantities[v._id]} max={v.maxQuantity} onChange={(n) => setQuantity(product._id, v._id, n)} />
+              <Stepper label={`${product.name} ${v.name}`} quantity={quantities[v._id]} max={v.maxQuantity} onChange={(n) => setQuantity(product._id, v._id, n, product.seller)} />
             ) : (
               <Text style={{ fontSize: 12, fontWeight: "600", color: p.soft }}>Out of stock</Text>
             )}
@@ -357,7 +366,7 @@ export function ProductCard({ product, width }) {
       {main.discountPercent > 0 ? (
         <View style={styles.offBadge}>
           <GoldFill style={{ borderTopRightRadius: 6, borderBottomRightRadius: 6 }} />
-          <Text style={{ fontSize: 9, fontWeight: "800", color: INK }}>{main.discountPercent}% OFF</Text>
+          <Text style={{ fontSize: 9, lineHeight: 11, fontWeight: "800", color: INK }}>{main.discountPercent}% OFF</Text>
         </View>
       ) : null}
       <Pressable
@@ -379,7 +388,7 @@ export function ProductCard({ product, width }) {
           </Text>
         </Pressable>
         <Pressable disabled={!many} onPress={() => setChoosingAt(conflictSeq)} style={styles.sizeRow} accessibilityLabel={many ? "See all sizes" : undefined}>
-          <Text numberOfLines={1} style={{ fontSize: 11, color: p.soft, flexShrink: 1 }}>
+          <Text numberOfLines={1} style={{ fontSize: 11, lineHeight: 14, color: p.soft, flexShrink: 1 }}>
             {main.name || product.brand}
           </Text>
           {many ? <ChevronDown size={12} color={p.soft} /> : null}
@@ -398,7 +407,7 @@ export function ProductCard({ product, width }) {
               quantity={quantity}
               max={main.maxQuantity}
               onMore={many ? () => setChoosingAt(conflictSeq) : undefined}
-              onChange={(n) => setQuantity(product._id, main._id, n)}
+              onChange={(n) => setQuantity(product._id, main._id, n, product.seller)}
             />
           ) : (
             <Text style={{ fontSize: 10, fontWeight: "600", color: p.soft }}>Out of stock</Text>
@@ -460,7 +469,7 @@ export function ProductRow({ products, autoPlay = false }) {
         offsetRef.current = Math.max(0, e.nativeEvent.contentOffset.x);
       }}
       style={{ marginHorizontal: -16 }}
-      contentContainerStyle={{ paddingHorizontal: 16, gap: 10 }}
+      contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 4, gap: 10 }}
     >
       {products.map((p) => (
         <ProductCard key={p._id} product={p} width={136} />
@@ -486,8 +495,8 @@ export function SectionTitle({ title, subtitle, onSeeAll, on }) {
   return (
     <View style={styles.sectionTitle}>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={{ fontFamily: "Inter_700Bold", fontSize: 20, lineHeight: 26, letterSpacing: -0.3, color: on ? inkOn(on) : p.text }}>{title}</Text>
-        {subtitle ? <Text style={{ marginTop: 2, fontSize: 13, color: on ? inkOn(on) : p.soft }}>{subtitle}</Text> : null}
+        <Text style={{ fontSize: 20, fontWeight: "700", lineHeight: 25, letterSpacing: -0.5, color: on ? inkOn(on) : p.text }}>{title}</Text>
+        {subtitle ? <Text style={{ marginTop: 2, fontSize: 14, color: on ? inkOn(on) : p.soft }}>{subtitle}</Text> : null}
       </View>
       {onSeeAll ? (
         <Pressable onPress={onSeeAll} hitSlop={8} accessibilityRole="button">
@@ -560,10 +569,10 @@ export function Choice({ icon: Icon, title, note, on, disabled, onPress }) {
       onPress={onPress}
       style={[styles.choice, { borderColor: on ? "#B8902A" : p.border, backgroundColor: on ? p.tint : "transparent", opacity: disabled ? 0.45 : 1 }]}
     >
-      {Icon ? <Icon size={20} color={p.gold} /> : null}
+      {Icon ? <Icon size={16} color={p.gold} /> : null}
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={{ fontSize: 16, fontWeight: "700", color: p.text }}>{title}</Text>
-        {note ? <Text style={{ fontSize: 14, color: p.soft }}>{note}</Text> : null}
+        <Text style={{ fontSize: 13, fontWeight: "700", color: p.text }}>{title}</Text>
+        {note ? <Text style={{ fontSize: 12, color: p.soft }}>{note}</Text> : null}
       </View>
       <View style={[styles.radio, on ? { borderWidth: 5, borderColor: "#B8902A" } : { borderColor: p.isDark ? "#4a5565" : "#d1d5dc" }]} />
     </Pressable>
@@ -576,7 +585,7 @@ const styles = StyleSheet.create({
   emptyIcon: { width: 80, height: 80, borderRadius: 40, alignItems: "center", justifyContent: "center", marginBottom: 16 },
   emptyActions: { marginTop: 20, flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 12 },
   rating: { flexDirection: "row", alignItems: "center", gap: 4, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2, alignSelf: "flex-start" },
-  price: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", columnGap: 6 },
+  price: { flexDirection: "row", alignItems: "baseline", columnGap: 6 },
   priceCompact: { flexShrink: 1, minWidth: 0 },
   add: { borderRadius: 12, borderWidth: 1, borderColor: "#B8902A", paddingHorizontal: 16, alignItems: "center", justifyContent: "center" },
   stepper: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderRadius: 12, overflow: "hidden" },
@@ -596,6 +605,6 @@ const styles = StyleSheet.create({
   tiles: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
   sectionTitle: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: 16, marginBottom: 12 },
   chip: { borderRadius: 999, borderWidth: 1, overflow: "hidden" },
-  choice: { flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 12, borderWidth: 1, padding: 12 },
+  choice: { flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 12, borderWidth: 1, padding: 10 },
   radio: { width: 16, height: 16, borderRadius: 8, borderWidth: 2 },
 });

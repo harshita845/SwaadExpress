@@ -295,16 +295,20 @@ export const isDefaultFilterState = (filters) =>
   Object.keys(filters).length === 0 ||
   (!filters.sortBy && !filters.selectedCuisine && (!filters.activeFilters || filters.activeFilters.size === 0));
 
-// The three Explore More tiles. Server icons replace the local ones by label; the local
-// fallback images are unrecoverable, so image is null there (rendered as an empty tile).
+// The three Explore More tiles. Server icons replace the local ones (the web's pictures) by label.
 const EXPLORE_FALLBACK = [
-  { id: "offers", label: "Offers", href: "/food/user/offers" },
-  { id: "gourmet", label: "Gourmet", href: "/food/user/gourmet" },
-  { id: "collection", label: "Collections", href: "/food/user/profile/favorites" },
+  { id: "offers", label: "Offers", href: "/food/user/offers", image: require("../../../assets/images/explore/offers.png") },
+  { id: "gourmet", label: "Gourmet", href: "/food/user/gourmet", image: require("../../../assets/images/explore/gourmet.png") },
+  {
+    id: "collection",
+    label: "Collections",
+    href: "/food/user/profile/favorites",
+    image: require("../../../assets/images/explore/collection.png"),
+  },
 ];
 
 export function buildExploreItems(landingExploreMore) {
-  const fallback = EXPLORE_FALLBACK.map((item) => ({ ...item, image: null, fallbackImage: null }));
+  const fallback = EXPLORE_FALLBACK.map((item) => ({ ...item, fallbackImage: item.image }));
   if (!landingExploreMore || landingExploreMore.length === 0) return fallback;
   return fallback.map((item) => {
     const apiItem = landingExploreMore.find((ai) => ai.label?.toLowerCase() === item.label?.toLowerCase());
@@ -312,7 +316,7 @@ export function buildExploreItems(landingExploreMore) {
     const href = apiItem.link ? (apiItem.link.startsWith("/") ? apiItem.link : `/${apiItem.link}`) : item.href;
     const rawImg = apiItem.imageUrl || apiItem.image || "";
     const isBrokenCloudinary = typeof rawImg === "string" && /xv4gkshv/i.test(rawImg);
-    return { ...item, image: isBrokenCloudinary ? null : normalizeImageUrl(rawImg) || null, href };
+    return { ...item, image: isBrokenCloudinary ? item.image : normalizeImageUrl(rawImg) || item.image, href };
   });
 }
 

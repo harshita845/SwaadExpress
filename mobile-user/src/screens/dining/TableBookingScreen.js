@@ -392,7 +392,7 @@ const styles = StyleSheet.create({
     boxShadow: "0px 1px 2px rgba(0,0,0,0.05)",
   },
   titleWrap: { marginTop: 24, alignItems: "center" },
-  title: { fontSize: 30, lineHeight: 36, fontWeight: "900", letterSpacing: -0.75, color: "#25314a" },
+  title: { fontSize: 30, lineHeight: 45, fontWeight: "900", letterSpacing: -0.75, color: "#25314a" },
   subtitle: { marginTop: 4, fontSize: 14, fontWeight: "500", color: "#636363" },
   body: { marginTop: -16, paddingHorizontal: 16, gap: 16, width: "100%", maxWidth: 448, alignSelf: "center" },
   pausedCard: {

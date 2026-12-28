@@ -88,7 +88,7 @@ const FoodCard = memo(function FoodCard({ food, quantity, onAdd, onChange }) {
   );
 });
 
-function MealsUnderSection({ config, zoneId }) {
+function MealsUnderSection({ config, zoneId, zoneLoading }) {
   const { isDark } = useTheme();
   const { isAuthenticated } = useAuth();
   const { addToCart, updateQuantity, getCartItem } = useCart();
@@ -98,7 +98,7 @@ function MealsUnderSection({ config, zoneId }) {
   const maxItems = Number(config?.maxItems) || 20;
 
   useEffect(() => {
-    if (!enabled) return undefined;
+    if (!enabled || zoneLoading) return undefined;
     let cancelled = false;
     getPublicFoods({ maxPrice: priceLimit, limit: maxItems, ...(zoneId ? { zoneId } : {}) })
       .then((data) => {
@@ -110,7 +110,7 @@ function MealsUnderSection({ config, zoneId }) {
     return () => {
       cancelled = true;
     };
-  }, [enabled, priceLimit, maxItems, zoneId]);
+  }, [enabled, priceLimit, maxItems, zoneId, zoneLoading]);
 
   const handleAdd = useCallback(
     (food) => {

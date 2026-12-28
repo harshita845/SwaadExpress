@@ -21,6 +21,7 @@ import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, View, useWi
 import ServiceSwitch from "../grocery/ServiceSwitch";
 import { useGrocerySettings } from "../grocery/settings";
 import { useUserNotifications } from "../../context/UserNotificationContext";
+import useOnScreenLoop from "../../hooks/useOnScreenLoop";
 import { useTheme } from "../../theme/ThemeContext";
 import { ScalePressable } from "../ui/primitives";
 import SxPulse from "../ui/SxPulse";
@@ -90,18 +91,16 @@ function formatInboxTime(createdAt) {
 }
 
 function PulseDot() {
-  const [opacity] = useState(() => new Animated.Value(1));
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(opacity, { toValue: 0.5, duration: 1000, useNativeDriver: true }),
-        Animated.timing(opacity, { toValue: 1, duration: 1000, useNativeDriver: true }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [opacity]);
-  return <Animated.View style={[styles.unreadDot, { opacity }]} pointerEvents="none" />;
+  const [v] = useState(() => new Animated.Value(0));
+  const dotRef = useRef(null);
+  useOnScreenLoop(dotRef, v, () =>
+    Animated.sequence([
+      Animated.timing(v, { toValue: 1, duration: 1000, useNativeDriver: true }),
+      Animated.timing(v, { toValue: 0, duration: 1000, useNativeDriver: true }),
+    ]),
+  );
+  const opacity = v.interpolate({ inputRange: [0, 1], outputRange: [1, 0.5] });
+  return <Animated.View ref={dotRef} style={[styles.unreadDot, { opacity }]} pointerEvents="none" />;
 }
 
 // The web's gold location pin with its `sx-pulse` ring.

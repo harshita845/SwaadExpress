@@ -1,6 +1,5 @@
 // Port of components/user/home/ExploreMoreSection.jsx: the Offers / Gourmet / Collections
-// tiles with the admin heading. Icons come from /explore-icons; where the web would fall
-// back to its local images (unrecoverable), the tile stays empty at the same size.
+// tiles with the admin heading. Icons come from /explore-icons, else the web's local pictures.
 import { memo } from "react";
 import { StyleSheet, View } from "react-native";
 import { openLink } from "../../navigation/links";
@@ -46,9 +45,13 @@ function ExploreMoreSection({ heading = "Explore More", items = [], showSkeleton
                         { backgroundColor: isDark ? "#1a1a1a" : "#ffffff", borderColor: isDark ? tw.gray800 : tw.gray100 },
                       ]}
                     >
-                      {item.image ? (
-                        <AppImage src={item.image} width={TILE} style={StyleSheet.absoluteFill} placeholderType="none" />
-                      ) : null}
+                      <AppImage
+                        src={item.image}
+                        fallbackSrc={item.fallbackImage}
+                        width={TILE}
+                        style={StyleSheet.absoluteFill}
+                        placeholderType="none"
+                      />
                       <View style={styles.shine} pointerEvents="none">
                         <Shine width={TILE} duration={3000} mode="keyframe" delay={5000 + index * 500} alpha={0.5} skew={-25} />
                       </View>

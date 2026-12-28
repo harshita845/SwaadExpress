@@ -2,7 +2,7 @@
 // Sort / Under 30 mins row, restaurant sections with the horizontal dish scroller, skeletons.
 import { LinearGradient } from "expo-linear-gradient";
 import { ArrowDownUp, ArrowLeft, ArrowRight, ChevronDown, Search, Star, Timer, UtensilsCrossed, X } from "lucide-react-native";
-import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Animated,
@@ -15,7 +15,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { AppImage, GrayscaleLayer, ScalePressable, Text, grayscaleFilter, inputFont } from "../ui";
+import { AppImage, GrayscaleLayer, ScalePressable, SlideStrip, Text, grayscaleFilter, inputFont } from "../ui";
 import { useTheme } from "../../theme/ThemeContext";
 import { shadow, tw } from "../../theme/tokens";
 import { RUPEE, getUnder250DiscountPercent } from "../../screens/browse/lib";
@@ -70,32 +70,7 @@ export function Under250Banner({ images, loading, onBack, showSearch, onOpenSear
   const { colors, isDark } = useTheme();
   const { width } = useWindowDimensions();
   const height = Math.min(width / 2, 240);
-  const scrollRef = useRef(null);
-  const [index, setIndex] = useState(0);
-  const swipingRef = useRef(false);
-  const timerRef = useRef(null);
   const count = images.length;
-
-  const safeIndex = count === 0 ? 0 : Math.min(index, count - 1);
-
-  const startAuto = useCallback(() => {
-    if (timerRef.current) clearInterval(timerRef.current);
-    if (count <= 1) return;
-    timerRef.current = setInterval(() => {
-      if (!swipingRef.current) setIndex((prev) => (prev + 1) % count);
-    }, 3500);
-  }, [count]);
-
-  useEffect(() => {
-    startAuto();
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-    };
-  }, [startAuto]);
-
-  useEffect(() => {
-    scrollRef.current?.scrollTo({ x: safeIndex * width, animated: true });
-  }, [safeIndex, width]);
 
   const [searchAnim] = useState(() => new Animated.Value(0));
   const [searchMounted, setSearchMounted] = useState(showSearch);
@@ -163,35 +138,18 @@ export function Under250Banner({ images, loading, onBack, showSearch, onOpenSear
 
       {count > 0 ? (
         <View style={[styles.bannerClip, { height }]}>
-          <ScrollView
-            ref={scrollRef}
-            horizontal
-            pagingEnabled
-            showsHorizontalScrollIndicator={false}
-            scrollEnabled={count > 1}
-            onScrollBeginDrag={() => {
-              swipingRef.current = true;
-            }}
-            onMomentumScrollEnd={(e) => {
-              swipingRef.current = false;
-              const next = Math.round(e.nativeEvent.contentOffset.x / width);
-              if (next !== safeIndex) {
-                setIndex(next);
-                startAuto();
-              }
-            }}
-          >
-            {images.map((src, i) => (
-              <View key={`${src}-${i}`} style={{ width, height }}>
-                <AppImage src={src} width={width} priority={i === 0} style={StyleSheet.absoluteFill} />
+          <SlideStrip count={count} every={3500}>
+            {(i, near) => (
+              <View style={{ width: "100%", height: "100%" }}>
+                {near ? <AppImage src={images[i]} width={width} priority={i === 0} style={StyleSheet.absoluteFill} /> : null}
                 <LinearGradient
                   pointerEvents="none"
                   colors={["transparent", "rgba(0,0,0,0.2)"]}
                   style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: height / 2 }}
                 />
               </View>
-            ))}
-          </ScrollView>
+            )}
+          </SlideStrip>
           <Glint width={width} height={height} />
         </View>
       ) : null}
@@ -218,7 +176,7 @@ function ChipItem({ label, active, onPress, children }) {
         numberOfLines={1}
         style={[
           styles.chipLabel,
-          { color: active ? colors.primary : isDark ? tw.gray300 : tw.gray700, fontWeight: active ? "700" : "600" },
+          { color: active ? colors.primary : isDark ? tw.gray300 : tw.gray700, fontWeight: "600" },
         ]}
       >
         {label}
@@ -390,7 +348,7 @@ const DishCard = memo(function DishCard({ item, restaurant, quantity, isClosed, 
             onPress={() => onItemPress(item, restaurant)}
             style={[styles.addBtn, shadow.sm, { borderColor: colors.primary, backgroundColor: isDark ? "#000000" : "#ffffff", paddingHorizontal: 24 }]}
           >
-            <Text style={{ fontSize: 14, fontWeight: "700", color: colors.primary }}>ADD</Text>
+            <Text style={{ fontSize: 14, lineHeight: 21, fontWeight: "700", color: colors.primary }}>ADD</Text>
           </ScalePressable>
         )}
       </View>
@@ -591,7 +549,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     ...shadow.md,
   },
-  searchInput: { height: 40, borderRadius: 12, paddingLeft: 36, paddingRight: 40, fontSize: 14 },
+  searchInput: { height: 40, paddingVertical: 0, borderRadius: 12, paddingLeft: 36, paddingRight: 40, fontSize: 14 },
   clearBtn: { position: "absolute", right: 12, padding: 4, borderRadius: 999, ...shadow.sm },
   bannerClip: { width: "100%", overflow: "hidden", borderBottomLeftRadius: 32, borderBottomRightRadius: 32 },
   stickyWrap: { paddingTop: 8, paddingHorizontal: 12, borderBottomWidth: 1, ...shadow.sm },

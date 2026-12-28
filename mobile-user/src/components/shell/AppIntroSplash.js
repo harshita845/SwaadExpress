@@ -1,14 +1,15 @@
 // Port of components/user/AppIntroSplash.jsx: admin intro ads (image or video slides) shown
 // over the user screens once per app process (web: once per tab via sessionStorage "appIntroSeen").
 import { router } from "expo-router";
-import { useVideoPlayer, VideoView } from "expo-video";
+import { VideoView } from "expo-video";
 import { Image } from "expo-image";
-import { ChevronRight, Loader2 } from "lucide-react-native";
+import { ChevronRight } from "lucide-react-native";
 import { useCallback, useEffect, useState } from "react";
-import { Animated, Easing, Pressable, StyleSheet, View } from "react-native";
+import { Animated, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import { getAppIntroAds } from "../../api/content";
+import { useShownVideo } from "../../hooks/useShownVideo";
 import { resolveMediaUrl } from "../ui/AppImage";
 import Text from "../ui/Text";
 
@@ -20,7 +21,7 @@ const markIntroSeen = () => {
 };
 
 function IntroVideo({ uri }) {
-  const player = useVideoPlayer(uri, (p) => {
+  const { player, onLayout } = useShownVideo(uri, (p) => {
     p.loop = true;
     p.muted = true;
     p.play();
@@ -33,32 +34,18 @@ function IntroVideo({ uri }) {
       contentFit="contain"
       nativeControls={false}
       surfaceType="textureView"
+      onLayout={onLayout}
     />
   );
 }
 
-function Spinner() {
-  const [spin] = useState(() => new Animated.Value(0));
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.timing(spin, { toValue: 1, duration: 1000, easing: Easing.linear, useNativeDriver: true }),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [spin]);
-  const rotate = spin.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] });
-  return (
-    <Animated.View style={{ transform: [{ rotate }] }}>
-      <Loader2 size={32} color="#8C6914" />
-    </Animated.View>
-  );
-}
+// Later than this the visitor is already using the app: the intro waits for the next start.
+const ANSWER_WITHIN_MS = 4000;
 
 export default function AppIntroSplash({ onComplete }) {
   const insets = useSafeAreaInsets();
   const [screens, setScreens] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [loading, setLoading] = useState(!introSeen);
   const [fade] = useState(() => new Animated.Value(0));
 
   const finish = useCallback(() => {
@@ -66,12 +53,17 @@ export default function AppIntroSplash({ onComplete }) {
     onComplete?.();
   }, [onComplete]);
 
+  // The app stays visible while the server is asked; an intro then comes on top of it.
   useEffect(() => {
     if (introSeen) {
       onComplete?.();
       return undefined;
     }
     let cancelled = false;
+    const tooLate = setTimeout(() => {
+      cancelled = true;
+      finish();
+    }, ANSWER_WITHIN_MS);
     getAppIntroAds()
       .then((res) => {
         if (cancelled) return;
@@ -85,11 +77,10 @@ export default function AppIntroSplash({ onComplete }) {
         console.warn("Failed to fetch intro screens", err);
         if (!cancelled) finish();
       })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+      .finally(() => clearTimeout(tooLate));
     return () => {
       cancelled = true;
+      clearTimeout(tooLate);
     };
     // Runs once per mount, like the web effect.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -110,14 +101,6 @@ export default function AppIntroSplash({ onComplete }) {
     Animated.timing(fade, { toValue: 1, duration: 300, useNativeDriver: true }).start();
   }, [screens.length, fade]);
 
-  if (introSeen && !loading && screens.length === 0) return null;
-  if (loading) {
-    return (
-      <View style={[StyleSheet.absoluteFill, styles.loading]}>
-        <Spinner />
-      </View>
-    );
-  }
   if (screens.length === 0) return null;
 
   const currentScreen = screens[currentIndex];
@@ -202,7 +185,6 @@ export function AppIntroSplashHost({ enabled = true }) {
 }
 
 const styles = StyleSheet.create({
-  loading: { backgroundColor: "#ffffff", alignItems: "center", justifyContent: "center", zIndex: 100 },
   root: { backgroundColor: "#000000", alignItems: "center", justifyContent: "center", overflow: "hidden", zIndex: 100 },
   visitWrap: { position: "absolute", alignSelf: "center", zIndex: 50 },
   visit: {

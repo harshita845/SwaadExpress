@@ -2,7 +2,7 @@
 // rider markers, the route split into traveled (dashed grey) and remaining (solid) parts,
 // live rider location over the shared socket, and fit-to-bounds camera.
 import { Navigation } from "lucide-react-native";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, Image, Platform, StyleSheet, View } from "react-native";
 import MapView, { Marker, Polyline } from "react-native-maps";
 import { MAP_PROVIDER } from "../../lib/maps";
@@ -15,17 +15,26 @@ import { resolveMediaUrl, Text } from "../ui";
 import { CustomerPinIcon, RestaurantPinIcon } from "./MapIcons";
 import {
   decodePolyline,
-  distanceToPathMeters,
   fetchDrivingRoute,
-  findClosestPointIndex,
   getHeadingFromRoutePath,
+  metresBetween,
+  metresLeft,
+  nearestOnPath,
   normEncodedPolyline,
   resolveRiderHeading,
+  toMinutes,
 } from "./mapGeo";
 
 const RIDER_IMAGE = require("../../../assets/images/MapRider.png");
 const OFF_ROUTE_THRESHOLD_M = 120;
 const LIVE_ROUTE_RECALC_MS = 15000;
+// The rider is at a stop within the first distance, and has left it beyond the second.
+const AT_STOP_M = 80;
+const LEFT_STOP_M = 200;
+// Room around the route: the pins stand above their point, the zoom buttons are on the right.
+const MAP_PADDING = { top: 72, bottom: 28, left: 36, right: 60 };
+const MIN_MAP_HEIGHT = MAP_PADDING.top + MAP_PADDING.bottom + 20; // the native map refuses to fit into less
+const MIN_VIEW_DEGREES = 0.0012; // about 130 m around the next stop, so a close rider is not zoomed in on
 const MAP_STYLE = [
   { featureType: "poi", stylers: [{ visibility: "off" }] },
   { featureType: "transit", stylers: [{ visibility: "off" }] },
@@ -92,6 +101,7 @@ function PinMarker({ coordinate, borderColor, pulseColor, pulse, uri, Fallback }
                 source={{ uri }}
                 style={styles.fill}
                 resizeMode="contain"
+                fadeDuration={0}
                 onLoad={() => setSettled(true)}
                 onError={() => {
                   setFailed(true);
@@ -124,7 +134,7 @@ function RiderMarker({ location }) {
   );
 }
 
-function EtaBadge({ eta, color }) {
+function EtaBadge({ label, minutes, color }) {
   const [blink] = useState(() => new Animated.Value(1));
   useEffect(() => {
     const loop = Animated.loop(
@@ -139,9 +149,9 @@ function EtaBadge({ eta, color }) {
   return (
     <View pointerEvents="none" style={styles.etaWrap}>
       <View style={[styles.eta, { backgroundColor: color + "F2" }]}>
-        <Text style={styles.etaLabel}>ARRIVAL</Text>
+        <Text style={styles.etaLabel}>{label}</Text>
         <View style={styles.etaRow}>
-          <Text style={styles.etaValue}>{String(eta)}</Text>
+          <Text style={styles.etaValue}>{minutes} min</Text>
           <View style={styles.etaIcons}>
             <Animated.View style={[styles.etaDot, { opacity: blink }]} />
             <Navigation size={12} color="#ffffff" style={{ transform: [{ rotate: "45deg" }] }} />
@@ -159,26 +169,20 @@ export default function DeliveryTrackingMap({
   customerCoords,
   order = null,
   onEtaUpdate = null,
+  onRiderSeen = null,
 }) {
   // Loaded from the backend's public config, as on the web.
   const mapsKey = useGoogleMapsApiKey();
   const { colors } = useTheme();
   const mapRef = useRef(null);
   const [mapReady, setMapReady] = useState(false);
+  const [mapHeight, setMapHeight] = useState(0);
   const [riderLocation, setRiderLocation] = useState(null);
   const [smoothLocation, setSmoothLocation] = useState(null);
-  const [currentEta, setCurrentEta] = useState(null);
-  const [fullRoutePath, setFullRoutePath] = useState(null);
-  const fullRoutePathRef = useLatest(fullRoutePath);
   const interpRef = useRef({ lastPos: null, nextPos: null, startTime: 0, durationMs: 1500 });
   const frameRef = useRef(null);
   const lastUpdateAtRef = useRef(0);
   const lastSmoothSetRef = useRef(0);
-  const baselineRequestedRef = useRef(false);
-  const lastEncodedPolylineRef = useRef("");
-  const lastLiveRouteAtRef = useRef(0);
-  const currentEtaRef = useLatest(currentEta);
-  const onEtaUpdateRef = useLatest(onEtaUpdate);
 
   const trackingKey = useMemo(() => {
     const ids = [orderId, ...(Array.isArray(orderTrackingIds) ? orderTrackingIds : [])]
@@ -187,19 +191,52 @@ export default function DeliveryTrackingMap({
     return [...new Set(ids)].join("|");
   }, [orderId, orderTrackingIds]);
 
-  const tripStatus = order?.status || order?.orderStatus || "pending";
-  const isOrderPickedUp = ["picked_up", "out_for_delivery", "delivered"].includes(String(tripStatus).toLowerCase());
-
-  // 1. Initial rider position from the order payload.
-  const initialLoc = order?.deliveryState?.currentLocation;
-  if (initialLoc && !riderLocation) {
-    const lat = typeof initialLoc.lat === "number" ? initialLoc.lat : Array.isArray(initialLoc.coordinates) ? Number(initialLoc.coordinates[1]) : null;
-    const lng = typeof initialLoc.lng === "number" ? initialLoc.lng : Array.isArray(initialLoc.coordinates) ? Number(initialLoc.coordinates[0]) : null;
+  // The last known position from the order itself, until the first live one arrives.
+  const savedLocation = order?.deliveryState?.currentLocation;
+  if (savedLocation && !riderLocation) {
+    const { coordinates } = savedLocation;
+    const lat = typeof savedLocation.lat === "number" ? savedLocation.lat : Array.isArray(coordinates) ? Number(coordinates[1]) : null;
+    const lng = typeof savedLocation.lng === "number" ? savedLocation.lng : Array.isArray(coordinates) ? Number(coordinates[0]) : null;
     if (Number.isFinite(lat) && Number.isFinite(lng)) {
-      const heading = resolveRiderHeading(initialLoc.bearing || initialLoc.heading, null, lat, lng, fullRoutePath);
+      const heading = resolveRiderHeading(savedLocation.bearing || savedLocation.heading, null, lat, lng, null);
       setRiderLocation({ lat, lng, heading });
     }
   }
+
+  // Same points, same objects: the screen builds new ones on every render.
+  const shopLat = Number(restaurantCoords?.lat);
+  const shopLng = Number(restaurantCoords?.lng);
+  const homeLat = Number(customerCoords?.lat);
+  const homeLng = Number(customerCoords?.lng);
+  const shop = useMemo(() => ({ lat: shopLat, lng: shopLng }), [shopLat, shopLng]);
+  const home = useMemo(() => ({ lat: homeLat, lng: homeLng }), [homeLat, homeLng]);
+  const hasStops = [shopLat, shopLng, homeLat, homeLng].every(Number.isFinite);
+
+  const tripStatus = order?.status || order?.orderStatus || "pending";
+  const isOrderPickedUp = ["picked_up", "out_for_delivery", "delivered"].includes(String(tripStatus).toLowerCase());
+
+  // A rider waiting at the shop has no road left to it: the one that matters next is the road home.
+  const [isRiderAtShop, setIsRiderAtShop] = useState(false);
+  const metresToShop = riderLocation && hasStops ? metresBetween(riderLocation, shop) : Infinity;
+  if (!isRiderAtShop && metresToShop <= AT_STOP_M) setIsRiderAtShop(true);
+  if (isRiderAtShop && metresToShop > LEFT_STOP_M) setIsRiderAtShop(false);
+  const goesHome = isOrderPickedUp || isRiderAtShop;
+  const nextStop = goesHome ? home : shop;
+  const otherStop = goesHome ? shop : home;
+
+  // The road to draw and the minutes to the next stop. Both belong to one leg of the trip (rider to shop,
+  // then rider to customer; shop to customer until a rider is known) and end with it.
+  const leg = `${orderId}|${goesHome}|${Boolean(riderLocation)}`;
+  const [route, setRoute] = useState({ leg: "", path: null });
+  const [arrival, setArrival] = useState({ leg: "", minutes: null, metres: 0 }); // the minutes for that much road
+  const fullRoutePath = route.leg === leg ? route.path : null;
+
+  // The live-position listener and Google's answers outlive a change of the trip: they read it here.
+  const tripRef = useLatest({ leg, goesHome, nextStop, otherStop, fullRoutePath, riderLocation, onEtaUpdate, onRiderSeen });
+  const applyMinutes = useCallback((eta, forLeg, metres) => {
+    const minutes = toMinutes(eta);
+    if (minutes !== null) setArrival({ leg: forLeg, minutes, metres });
+  }, []);
 
   // Align the rider heading with the route once the route is known.
   useEffect(() => {
@@ -254,8 +291,7 @@ export default function DeliveryTrackingMap({
     [],
   );
 
-  // 2. Live rider location over the shared socket (joins tracking rooms for every id).
-  const riderLocationRef = useLatest(riderLocation);
+  // Live rider location over the shared socket (joins tracking rooms for every id).
   useEffect(() => {
     const ids = trackingKey.split("|").filter(Boolean);
     if (!ids.length) return undefined;
@@ -270,10 +306,11 @@ export default function DeliveryTrackingMap({
       const lng = Number(data?.lng ?? data?.boy_lng ?? data?.location?.lng ?? data?.location?.coordinates?.[0]);
       if (!data || !matchedId || !Number.isFinite(lat) || !Number.isFinite(lng)) return;
 
-      const prevPos = interpRef.current?.nextPos || riderLocationRef.current;
+      const trip = tripRef.current;
+      trip.onRiderSeen?.();
+      const prevPos = interpRef.current?.nextPos || trip.riderLocation;
       const rawHeading = data?.heading ?? data?.bearing ?? data?.location?.heading;
-      const heading = resolveRiderHeading(rawHeading, prevPos, lat, lng, fullRoutePathRef.current);
-      const nextPos = { lat, lng, heading };
+      const nextPos = { lat, lng, heading: resolveRiderHeading(rawHeading, prevPos, lat, lng, trip.fullRoutePath) };
       const now = Date.now();
       const delta = Math.max(300, Math.min(now - (lastUpdateAtRef.current || now), 4000));
       lastUpdateAtRef.current = now;
@@ -281,120 +318,101 @@ export default function DeliveryTrackingMap({
       setRiderLocation(nextPos);
       startGlideRef.current();
 
-      if (data?.polyline) {
-        const encoded = normEncodedPolyline(data.polyline);
-        if (encoded && encoded !== lastEncodedPolylineRef.current) {
-          lastEncodedPolylineRef.current = encoded;
-          const plain = decodePolyline(encoded);
-          if (plain.length > 1) setFullRoutePath(plain);
-        }
-      }
-      if (data?.eta) {
-        setCurrentEta(data.eta);
-        onEtaUpdateRef.current?.(data.eta);
+      // The rider's own route. Around the pickup it can still be the one to the shop: then it ends nearer
+      // to the other stop, and neither the route nor its minutes are used.
+      const legNow = `${orderId}|${trip.goesHome}|true`;
+      const encoded = normEncodedPolyline(data?.polyline);
+      if (encoded) {
+        const path = decodePolyline(encoded);
+        const end = path[path.length - 1];
+        if (path.length < 2 || metresBetween(end, trip.nextStop) > metresBetween(end, trip.otherStop)) return;
+        setRoute({ leg: legNow, path });
+        applyMinutes(data?.eta, legNow, metresLeft(path, nextPos));
+      } else if (!trip.fullRoutePath) {
+        // Minutes without a route are a straight-line guess: only while no road is known.
+        applyMinutes(data?.eta, legNow, 0);
       }
     };
     return subscribeToOrder(ids, { onLocation: apply });
-  }, [trackingKey, fullRoutePathRef, onEtaUpdateRef, riderLocationRef, startGlideRef]);
+  }, [trackingKey, orderId, applyMinutes, tripRef, startGlideRef]);
 
   const displayRiderLocation = smoothLocation || riderLocation;
+  const onRoad = useMemo(
+    () => (fullRoutePath && displayRiderLocation ? nearestOnPath(fullRoutePath, displayRiderLocation) : null),
+    [fullRoutePath, displayRiderLocation],
+  );
+  const needsRoute = !fullRoutePath || onRoad?.metres > OFF_ROUTE_THRESHOLD_M;
 
-  const routeDestination = isOrderPickedUp ? customerCoords || null : restaurantCoords || null;
-
-  // Reset the route when the order or the leg (pickup / delivery) changes.
-  const legKey = `${orderId}|${isOrderPickedUp}`;
-  const firstLegRef = useRef(true);
+  // The minutes count down with the road that is left, between two messages from the rider too.
+  const minutesLeft = useMemo(() => {
+    if (arrival.leg !== leg) return null;
+    if (!onRoad || !arrival.metres || !arrival.minutes) return arrival.minutes;
+    return Math.max(1, Math.round((arrival.minutes * metresLeft(fullRoutePath, displayRiderLocation)) / arrival.metres));
+  }, [arrival, leg, onRoad, fullRoutePath, displayRiderLocation]);
+  // Before the pickup these are the minutes to the shop, not the customer's arrival time.
   useEffect(() => {
-    if (firstLegRef.current) {
-      firstLegRef.current = false;
-      return;
-    }
-    baselineRequestedRef.current = false;
-    lastEncodedPolylineRef.current = "";
-    lastLiveRouteAtRef.current = 0;
-    setFullRoutePath(null);
-  }, [legKey]);
+    if (isOrderPickedUp && minutesLeft !== null) tripRef.current.onEtaUpdate?.(minutesLeft);
+  }, [isOrderPickedUp, arrival, minutesLeft, tripRef]);
 
-  // Baseline restaurant -> customer route until the rider sends a polyline.
-  const rLat = restaurantCoords?.lat;
-  const rLng = restaurantCoords?.lng;
-  const cLat = customerCoords?.lat;
-  const cLng = customerCoords?.lng;
-  const hasRoute = Boolean(fullRoutePath?.length);
+  // The road from Google, until the rider's own route arrives and again when the rider leaves it. One
+  // request at a time, not one for every render.
+  const requestRef = useRef({ leg: "", at: 0 });
   useEffect(() => {
-    if (hasRoute || baselineRequestedRef.current) return undefined;
-    if (![rLat, rLng, cLat, cLng].every(Number.isFinite)) return undefined;
-    baselineRequestedRef.current = true;
-    let active = true;
-    fetchDrivingRoute({ lat: rLat, lng: rLng }, { lat: cLat, lng: cLng }).then((result) => {
-      if (!active || !result) return;
-      if (result.path.length > 1) setFullRoutePath(result.path);
-      if (result.durationText && !currentEtaRef.current) {
-        setCurrentEta(result.durationText);
-        onEtaUpdateRef.current?.(result.durationText);
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, [hasRoute, rLat, rLng, cLat, cLng, legKey, currentEtaRef, onEtaUpdateRef]);
-
-  // Recalculate rider -> destination when the rider leaves the current route.
-  const isRiderOffRoute =
-    Boolean(fullRoutePath?.length && displayRiderLocation) &&
-    distanceToPathMeters(fullRoutePath, displayRiderLocation) > OFF_ROUTE_THRESHOLD_M;
-  const displayRiderRef = useLatest(displayRiderLocation);
-  const destRef = useLatest(routeDestination);
-  useEffect(() => {
-    if (!isRiderOffRoute) return;
-    const origin = displayRiderRef.current;
-    const destination = destRef.current;
-    if (!origin || !destination) return;
+    if (!mapsKey || !hasStops || !needsRoute) return;
     const now = Date.now();
-    if (now - lastLiveRouteAtRef.current < LIVE_ROUTE_RECALC_MS) return;
-    lastLiveRouteAtRef.current = now;
-    fetchDrivingRoute({ lat: origin.lat, lng: origin.lng }, destination).then((result) => {
-      if (!result) return;
-      if (result.path.length > 1) setFullRoutePath(result.path);
-      if (result.durationText) {
-        setCurrentEta(result.durationText);
-        onEtaUpdateRef.current?.(result.durationText);
-      }
+    if (requestRef.current.leg === leg && now - requestRef.current.at < LIVE_ROUTE_RECALC_MS) return;
+    requestRef.current = { leg, at: now };
+    const origin = displayRiderLocation || shop;
+    const destination = displayRiderLocation ? nextStop : home;
+    fetchDrivingRoute(origin, destination).then((result) => {
+      if (tripRef.current.leg !== leg || !result) return; // moved on, or no road found
+      // Two places at the same spot of the road: Google's way between them has no line, so it is drawn straight.
+      const path = result.path?.length > 1 ? result.path : [{ lat: origin.lat, lng: origin.lng }, destination];
+      setRoute({ leg, path });
+      applyMinutes(result.durationText, leg, metresLeft(path, origin));
     });
-  }, [isRiderOffRoute, displayRiderLocation, displayRiderRef, destRef, onEtaUpdateRef]);
+  }, [mapsKey, hasStops, needsRoute, displayRiderLocation, shop, home, nextStop, leg, applyMinutes, tripRef]);
 
-  // Camera: fit restaurant, customer and rider; at most every 15 s unless the leg changed.
-  const lastCameraRef = useRef({ time: 0, status: null });
+  // Camera: everything that still matters, at most every 15 s and at once when the trip or its route changes.
+  const cameraRef = useRef({ at: 0, view: "" });
   useEffect(() => {
-    if (!mapReady || !restaurantCoords || !customerCoords) return;
+    if (!mapReady || !hasStops || mapHeight < MIN_MAP_HEIGHT) return;
     const now = Date.now();
-    const statusChanged = lastCameraRef.current.status !== isOrderPickedUp;
-    if (!statusChanged && now - lastCameraRef.current.time < 15000) return;
-    lastCameraRef.current = { time: now, status: isOrderPickedUp };
-    const points = [restaurantCoords, customerCoords, riderLocation].filter(Boolean).map(toLatLng);
-    mapRef.current?.fitToCoordinates(points, {
-      edgePadding: { top: 100, bottom: 120, left: 60, right: 60 },
-      animated: true,
-    });
-  }, [mapReady, riderLocation, restaurantCoords, customerCoords, isOrderPickedUp]);
+    const view = `${leg}|${Boolean(fullRoutePath)}`;
+    if (cameraRef.current.view === view && now - cameraRef.current.at < 15000) return;
+    cameraRef.current = { at: now, view };
+
+    const path = fullRoutePath || [];
+    const points = [-MIN_VIEW_DEGREES, MIN_VIEW_DEGREES].map((d) => ({ lat: nextStop.lat + d, lng: nextStop.lng + d }));
+    if (isOrderPickedUp && riderLocation) points.push(...path.slice(nearestOnPath(path, riderLocation).index + 1));
+    else points.push(shop, home, ...path);
+    if (riderLocation) points.push(riderLocation);
+    mapRef.current?.fitToCoordinates(points.map(toLatLng), { edgePadding: MAP_PADDING, animated: true });
+  }, [mapReady, mapHeight, hasStops, leg, fullRoutePath, riderLocation, shop, home, nextStop, isOrderPickedUp]);
 
   const { traveledPath, remainingPath } = useMemo(() => {
     if (!fullRoutePath || fullRoutePath.length < 2) return { traveledPath: [], remainingPath: [] };
-    if (!displayRiderLocation) return { traveledPath: [], remainingPath: fullRoutePath };
-    const splitIdx = findClosestPointIndex(fullRoutePath, displayRiderLocation);
+    if (!onRoad) return { traveledPath: [], remainingPath: fullRoutePath };
     const here = { lat: displayRiderLocation.lat, lng: displayRiderLocation.lng };
     return {
-      traveledPath: [...fullRoutePath.slice(0, splitIdx + 1), here],
-      remainingPath: [here, ...fullRoutePath.slice(splitIdx + 1)],
+      traveledPath: [...fullRoutePath.slice(0, onRoad.index + 1), here],
+      remainingPath: [here, ...fullRoutePath.slice(onRoad.index + 1)],
     };
-  }, [fullRoutePath, displayRiderLocation]);
+  }, [fullRoutePath, displayRiderLocation, onRoad]);
   // Map coordinates, rebuilt only when the route changes (not on every re-render).
   const traveledCoords = useMemo(() => traveledPath.map(toLatLng), [traveledPath]);
   const remainingCoords = useMemo(() => remainingPath.map(toLatLng), [remainingPath]);
 
   const remainingColor = isOrderPickedUp ? "#A67C1A" : "#22c55e";
-  const center = isOrderPickedUp ? customerCoords || { lat: 0, lng: 0 } : restaurantCoords || { lat: 0, lng: 0 };
-  const [initialCamera] = useState(() => ({ center: toLatLng(center), zoom: 15, heading: 0, pitch: 0 }));
+  const [initialCamera] = useState(() => ({
+    center: toLatLng(hasStops ? nextStop : { lat: 0, lng: 0 }),
+    zoom: 15,
+    heading: 0,
+    pitch: 0,
+  }));
+  // Before the pickup the badge says when the rider reaches the shop. It leaves once they are at the stop.
+  const isRiderThere = isOrderPickedUp ? riderLocation && metresBetween(riderLocation, home) <= AT_STOP_M : isRiderAtShop;
+  const showMinutes = riderLocation && minutesLeft > 0 && !isRiderThere;
 
   if (!mapsKey) {
     return (
@@ -408,7 +426,7 @@ export default function DeliveryTrackingMap({
   const customerUri = imageSource(order?.customerImage || order?.userId?.profileImage || order?.userId?.avatar);
 
   return (
-    <View style={styles.container}>
+    <View style={styles.container} onLayout={(e) => setMapHeight(e.nativeEvent.layout.height)}>
       <MapView
         ref={mapRef}
         provider={MAP_PROVIDER}
@@ -434,10 +452,10 @@ export default function DeliveryTrackingMap({
         {remainingPath.length > 1 ? (
           <Polyline coordinates={remainingCoords} strokeColor={remainingColor} strokeWidth={6} zIndex={8} />
         ) : null}
-        {restaurantCoords ? (
+        {hasStops ? (
           <PinMarker
             key={`r|${restaurantUri}|${!isOrderPickedUp}`}
-            coordinate={toLatLng(restaurantCoords)}
+            coordinate={toLatLng(shop)}
             borderColor={colors.primary}
             pulseColor={colors.primary + "80"}
             pulse={!isOrderPickedUp}
@@ -445,10 +463,10 @@ export default function DeliveryTrackingMap({
             Fallback={RestaurantPinIcon}
           />
         ) : null}
-        {customerCoords ? (
+        {hasStops ? (
           <PinMarker
             key={`c|${customerUri}|${isOrderPickedUp}`}
-            coordinate={toLatLng(customerCoords)}
+            coordinate={toLatLng(home)}
             borderColor="#00c950"
             pulseColor="rgba(34,197,94,0.5)"
             pulse={isOrderPickedUp}
@@ -458,7 +476,9 @@ export default function DeliveryTrackingMap({
         ) : null}
         {displayRiderLocation ? <RiderMarker location={displayRiderLocation} /> : null}
       </MapView>
-      {riderLocation && currentEta ? <EtaBadge eta={currentEta} color={colors.primary} /> : null}
+      {showMinutes ? (
+        <EtaBadge label={isOrderPickedUp ? "ARRIVAL" : "PICKUP IN"} minutes={minutesLeft} color={colors.primary} />
+      ) : null}
     </View>
   );
 }
@@ -532,7 +552,7 @@ const styles = StyleSheet.create({
   },
   etaLabel: { fontSize: 9, color: "rgba(255,255,255,0.8)", fontWeight: "900", letterSpacing: 1.8, marginBottom: 2 },
   etaRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  etaValue: { fontSize: 20, fontWeight: "900", color: "#ffffff", lineHeight: 24, letterSpacing: -0.5 },
+  etaValue: { fontSize: 20, fontWeight: "900", color: "#ffffff", lineHeight: 20, letterSpacing: -1 },
   etaIcons: { flexDirection: "row", alignItems: "center", gap: 6, opacity: 0.8 },
   etaDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "#ffffff" },
 });

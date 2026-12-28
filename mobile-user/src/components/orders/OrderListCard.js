@@ -7,7 +7,7 @@ import { useTheme } from "../../theme/ThemeContext";
 import { shadow } from "../../theme/tokens";
 import { AppImage, Text } from "../ui";
 import DashedLine from "./DashedLine";
-import { formatListDate } from "./orderUtils";
+import { formatListDate, isUnpaidCash } from "./orderUtils";
 
 const FALLBACK_IMAGE = "https://images.unsplash.com/photo-1604908176997-125188eb3c52?auto=format&fit=crop&w=200&q=80";
 const ERROR_IMAGE = "https://images.unsplash.com/photo-1555949258-eb67b1ef0ceb?auto=format&fit=crop&w=100&q=80";
@@ -20,6 +20,19 @@ function VegBox({ isVeg }) {
     </View>
   );
 }
+
+// The server's payment states, as the customer reads them.
+const PAY_STATE = {
+  cod_pending: "Pending",
+  pending: "Pending",
+  pending_qr: "Pending",
+  created: "Pending",
+  authorized: "Paid",
+  paid: "Paid",
+  completed: "Paid",
+  failed: "Failed",
+  refunded: "Refunded",
+};
 
 function paymentLabel(method) {
   if (method === "cash" || method === "cod") return "Cash on Delivery";
@@ -52,13 +65,14 @@ function OrderListCard({ order, countdown, menuOpen, onToggleMenu, onShare, onVi
   const location =
     order.restaurantLocation || `${order.address?.city || ""}, ${order.address?.state || ""}`.trim() || "Location not available";
 
-  const payStatus = order.payment?.status;
-  const paidLike = payStatus === "completed" || (isDelivered && isCodOrWallet);
-  const badge = paidLike
+  const payState = isDelivered && isCodOrWallet ? "Paid" : PAY_STATE[order.payment?.status] || "";
+  // Nothing is owed any more for a cancelled order that was never paid.
+  const payBadge = isCancelled && payState === "Pending" ? "" : payState;
+  const badge = payBadge === "Paid"
     ? { bg: isDark ? "rgba(20,83,45,0.3)" : "#dcfce7", fg: isDark ? "#05df72" : "#008236" }
-    : payStatus === "failed"
+    : payBadge === "Failed"
       ? { bg: isDark ? "rgba(127,29,29,0.3)" : "#ffe2e2", fg: isDark ? "#ff6467" : "#c10007" }
-      : payStatus === "pending" || payStatus === "cod_pending"
+      : payBadge === "Pending"
         ? { bg: isDark ? "rgba(113,63,18,0.3)" : "#fef9c2", fg: isDark ? "#fdc700" : "#a65f00" }
         : { bg: isDark ? "#1e2939" : "#f3f4f6", fg: isDark ? "#d1d5dc" : "#364153" };
 
@@ -82,7 +96,9 @@ function OrderListCard({ order, countdown, menuOpen, onToggleMenu, onShare, onVi
             Reason: {order.cancellationReason}
           </Text>
         ) : null}
-        <Text style={[styles.xs, { color: isDark ? "#99a1af" : "#4a5565", marginLeft: 28 }]}>Refund will be processed in 24-48 hours</Text>
+        {isUnpaidCash(order) ? null : (
+          <Text style={[styles.xs, { color: isDark ? "#99a1af" : "#4a5565", marginLeft: 28 }]}>Refund will be processed in 24-48 hours</Text>
+        )}
       </View>
     );
   } else if (isDead) {
@@ -146,7 +162,9 @@ function OrderListCard({ order, countdown, menuOpen, onToggleMenu, onShare, onVi
     );
   } else {
     const label =
-      order.status === "preparing"
+      order.status === "placed"
+        ? "Waiting for the restaurant to accept"
+        : order.status === "preparing"
         ? "Preparing"
         : order.status === "outForDelivery"
           ? "Out for delivery"
@@ -278,9 +296,9 @@ function OrderListCard({ order, countdown, menuOpen, onToggleMenu, onShare, onVi
               <Text style={[styles.xs, { fontWeight: "500", color: isDark ? "#e5e7eb" : "#1e2939", textTransform: "capitalize" }]}>
                 {paymentLabel(order.payment.method)}
               </Text>
-              {payStatus ? (
+              {payBadge ? (
                 <View style={[styles.payBadge, { backgroundColor: badge.bg }]}>
-                  <Text style={{ fontSize: 10, fontWeight: "500", color: badge.fg }}>{isDelivered && isCodOrWallet ? "Paid" : payStatus}</Text>
+                  <Text style={{ fontSize: 10, lineHeight: 13.33, fontWeight: "500", color: badge.fg }}>{payBadge}</Text>
                 </View>
               ) : null}
             </View>

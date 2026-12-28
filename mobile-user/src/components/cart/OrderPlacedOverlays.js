@@ -153,7 +153,7 @@ export function SavingsCongrats({ visible, amount, percentage, items }) {
   );
 }
 
-function SuccessBody({ addressCity, addressText, savingsAmount, platformSavings, onTrack, p }) {
+function SuccessBody({ isAccepted, addressCity, addressText, savingsAmount, platformSavings, onTrack, p }) {
   const circle = useEntrance(200, 500);
   const check = useEntrance(500, 500, false);
   const sparkles = useEntrance(300, 600);
@@ -235,7 +235,9 @@ function SuccessBody({ addressCity, addressText, savingsAmount, platformSavings,
 
       <Animated.View style={[{ marginTop: 48, alignItems: "center" }, slideUp(message)]}>
         <Text style={[styles.placed, { color: p.isDark ? "#a65d8a" : p.primary }]}>Order Placed!</Text>
-        <Text style={{ color: p.isDark ? tw.gray300 : tw.gray600, fontSize: 16 }}>Your delicious food is on its way</Text>
+        <Text style={{ color: p.isDark ? tw.gray300 : tw.gray600, fontSize: 16 }}>
+          {isAccepted ? "The restaurant accepted your order" : "Waiting for the restaurant to accept"}
+        </Text>
         {savingsAmount > 0 ? (
           <Text style={{ marginTop: 8, fontSize: 14, color: p.isDark ? "#a65d8a" : p.primary }}>
             You save approx {RUPEE}
@@ -258,7 +260,7 @@ function SuccessBody({ addressCity, addressText, savingsAmount, platformSavings,
         >
           <View style={styles.saveCardHeader}>
             <Sparkles size={20} color={p.primary} />
-            <Text style={{ fontWeight: "700", color: p.primary }}>You Saved on this Order</Text>
+            <Text style={{ fontSize: 16, fontWeight: "700", color: p.primary }}>You Saved on this Order</Text>
           </View>
           <View style={{ alignItems: "center", gap: 4 }}>
             <Text style={{ fontSize: 36, fontWeight: "900", color: p.primary, lineHeight: 44 }}>

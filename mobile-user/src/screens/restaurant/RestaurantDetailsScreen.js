@@ -23,7 +23,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CategoryThumb, FilterSheet, ItemDetailSheet, MenuCategoriesSheet, MenuOptionsSheet, OffersSheet, ShareModal } from "../../components/restaurant/RestaurantSheets";
 import DishCard from "../../components/restaurant/DishCard";
 import { MenuFab } from "../../components/restaurant/MenuFab";
-import { MenuScanAnimation, RestaurantDetailSkeleton } from "../../components/restaurant/Skeletons";
+import { RestaurantDetailSkeleton } from "../../components/restaurant/Skeletons";
 import AddToCartAnimation from "../../components/shell/AddToCartAnimation";
 import { Button, Grayscale, Screen, Text, inputFont, toast } from "../../components/ui";
 import { API_BASE_URL } from "../../config";
@@ -110,7 +110,6 @@ function RestaurantDetailsContent() {
   const { restaurant: loadedRestaurant, loadingRestaurant, restaurantError, loadingMenuItems, menuUnavailable, menuVersion } =
     useRestaurantDetails({ slug, zoneId, userLocation, targetDishId });
 
-  const [showScanAnimation, setShowScanAnimation] = useState(true);
   const [showSearch, setShowSearch] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
@@ -696,7 +695,6 @@ function RestaurantDetailsContent() {
     return (
       <Screen background={pageBg}>
         <RestaurantDetailSkeleton />
-        {showScanAnimation ? <MenuScanAnimation duration={2200} onComplete={() => setShowScanAnimation(false)} /> : null}
       </Screen>
     );
   }
@@ -1209,9 +1207,8 @@ function RestaurantDetailsContent() {
         onCopy={copyShareLink}
       />
 
-      {!showScanAnimation ? <MenuFab itemCount={itemCount} onPress={() => setShowMenuSheet(true)} /> : null}
-      {!showScanAnimation ? <AddToCartAnimation bottomOffset={80} linkTo="/cart" /> : null}
-      {showScanAnimation ? <MenuScanAnimation duration={2200} onComplete={() => setShowScanAnimation(false)} /> : null}
+      {!loadingMenuItems ? <MenuFab itemCount={itemCount} onPress={() => setShowMenuSheet(true)} /> : null}
+      <AddToCartAnimation bottomOffset={80} linkTo="/cart" />
     </Screen>
   );
 }
@@ -1272,7 +1269,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     boxShadow: "0px 1px 2px rgba(0,0,0,0.05)",
   },
-  searchPill: { width: "auto", flexDirection: "row", gap: 8, paddingHorizontal: 16 },
+  searchPill: { width: "auto", flexDirection: "row", gap: 8, paddingHorizontal: 12 },
   searchIcon: { position: "absolute", left: 12, zIndex: 1 },
   searchInput: { height: 36, borderRadius: 999, borderWidth: 1, paddingLeft: 40, paddingRight: 40, fontSize: 12, paddingVertical: 0 },
   searchClear: { position: "absolute", right: 12 },

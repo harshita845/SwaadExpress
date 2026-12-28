@@ -19,7 +19,7 @@ function Gallery({ product }) {
   const images = product.images.length ? product.images : [""];
   return (
     <View>
-      <Picture src={images[index]} label={product.name} style={[styles.main, { borderColor: p.border }]} />
+      <Picture src={images[index]} label={product.name} width={380} style={[styles.main, { borderColor: p.border }]} />
       {images.length > 1 ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, marginTop: 12 }}>
           {images.map((src, i) => (
@@ -104,11 +104,13 @@ function Details({ data: { product, seller, similar, reviews } }) {
       <View>
         <Gallery product={product} />
         <View style={{ marginTop: 24 }}>
-          {product.brand ? <Text style={{ fontSize: 12, fontWeight: "700", letterSpacing: 0.5, color: p.gold }}>{product.brand.toUpperCase()}</Text> : null}
+          {product.brand ? <Text style={{ fontSize: 12, fontWeight: "700", letterSpacing: 0.3, color: p.gold }}>{product.brand.toUpperCase()}</Text> : null}
           <Text style={{ marginTop: 4, fontSize: 20, fontWeight: "800", lineHeight: 27, color: p.text }}>{product.name}</Text>
-          <View style={{ marginTop: 8 }}>
-            <Rating value={product.ratingAverage} count={product.ratingCount} />
-          </View>
+          {product.ratingAverage > 0 ? (
+            <View style={{ marginTop: 8 }}>
+              <Rating value={product.ratingAverage} count={product.ratingCount} />
+            </View>
+          ) : null}
           {product.variants.length > 1 ? (
             <View style={styles.sizes} accessibilityRole="radiogroup" accessibilityLabel="Size">
               {product.variants.map((v) => (
@@ -139,7 +141,7 @@ function Details({ data: { product, seller, similar, reviews } }) {
             {problem ? (
               <Text style={{ flexShrink: 1, maxWidth: "50%", fontSize: 14, fontWeight: "600", color: p.red }}>{problem}</Text>
             ) : (
-              <Stepper big label={product.name} quantity={quantity} max={variant.maxQuantity} onChange={(n) => setQuantity(product._id, variantId, n)} />
+              <Stepper big label={product.name} quantity={quantity} max={variant.maxQuantity} onChange={(n) => setQuantity(product._id, variantId, n, seller)} />
             )}
           </Card>
           <Pressable onPress={() => openShop(seller)} accessibilityRole="button" accessibilityLabel={`More from ${seller.shopName}`}>
@@ -149,7 +151,7 @@ function Details({ data: { product, seller, similar, reviews } }) {
                 <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: "700", color: p.text }}>
                   {seller.shopName}
                 </Text>
-                <Text style={{ fontSize: 12, color: p.soft }}>
+                <Text style={{ fontSize: 12, lineHeight: 24, color: p.soft }}>
                   {[seller.locality || seller.city, seller.distanceKm !== null && seller.distanceKm !== undefined && `${seller.distanceKm} km away`].filter(Boolean).join(" · ")}
                 </Text>
               </View>
@@ -163,7 +165,7 @@ function Details({ data: { product, seller, similar, reviews } }) {
           {product.description ? (
             <View style={{ marginTop: 20 }}>
               <Text style={{ fontSize: 14, fontWeight: "700", color: p.text }}>About this product</Text>
-              <Text style={{ marginTop: 6, fontSize: 14, lineHeight: 22, color: p.isDark ? "#d1d5dc" : "#4a5565" }}>{product.description}</Text>
+              <Text style={{ marginTop: 6, fontSize: 14, lineHeight: 23, color: p.isDark ? "#d1d5dc" : "#4a5565" }}>{product.description}</Text>
             </View>
           ) : null}
           {product.manufacturedAt || product.expiresAt ? (
@@ -215,8 +217,8 @@ export default function GroceryProductScreen() {
       action={
         current ? (
           <View style={{ flexDirection: "row", gap: 8 }}>
-            <RoundButton icon={Share2} label="Share" onPress={share} />
-            <RoundButton icon={Heart} label={wished ? "Remove from wishlist" : "Save to wishlist"} filled={wished ? "#ef4444" : undefined} onPress={() => toggleWish(product._id)} />
+            <RoundButton icon={Share2} size={16} label="Share" onPress={share} />
+            <RoundButton icon={Heart} size={16} label={wished ? "Remove from wishlist" : "Save to wishlist"} filled={wished ? "#ef4444" : undefined} onPress={() => toggleWish(product._id)} />
           </View>
         ) : null
       }

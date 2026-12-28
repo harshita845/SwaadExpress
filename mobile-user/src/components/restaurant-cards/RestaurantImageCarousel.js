@@ -5,9 +5,10 @@
 // resolveItemOffer.
 import { Image } from "expo-image";
 import { Sparkles } from "lucide-react-native";
-import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { createContext, memo, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { Animated, Pressable, StyleSheet, View } from "react-native";
 import { resolveMediaUrl } from "../ui/AppImage";
+import SlideStrip from "../ui/SlideStrip";
 import Text from "../ui/Text";
 
 // constants/images.js foodImages (stock fallbacks used by the web).
@@ -189,10 +190,32 @@ function Shimmer() {
   return <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.shimmer, { opacity }]} />;
 }
 
+/** One picture, with a shimmer until it is there. */
+function Slide({ slide, label, load, priority, onFail }) {
+  const [loaded, setLoaded] = useState(false);
+  if (!load) return null;
+  return (
+    <>
+      <Image
+        source={{ uri: slide.url }}
+        style={StyleSheet.absoluteFill}
+        contentFit="cover"
+        priority={priority}
+        cachePolicy="memory-disk"
+        accessibilityLabel={label}
+        onLoad={() => setLoaded(true)}
+        onError={onFail}
+      />
+      {loaded ? null : <Shimmer />}
+    </>
+  );
+}
+
 /**
  * restaurant: restaurant object from the list API. height: dp (web className h-*, default 208).
  * radiusStyle: corner radii (web roundedClass, e.g. {borderTopLeftRadius: 20, borderTopRightRadius: 20}).
  * autoPlay: advance every 2.5 s. priority: load the first image at high priority.
+ * swipe: false inside a row that is swiped as a whole; the pictures then only change by themselves.
  * showRecommended: false shows only the restaurant's own photos (web Home's Top Restaurants and
  * Gourmet rows); by default recommended dish photos come first.
  * onSlideClick(slide): tap on the strip; slide = {url, id?, name?, price?, foodType?, isRecommended}.
@@ -201,6 +224,7 @@ function RestaurantImageCarousel({
   restaurant,
   priority = false,
   autoPlay = false,
+  swipe = true,
   height = 208,
   radiusStyle,
   onSlideClick,
@@ -214,104 +238,43 @@ function RestaurantImageCarousel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [showRecommended, restaurant?.recommendedItems, restaurant?.images, restaurant?.coverImages, restaurant?.image, restaurant?.profileImage, restaurant?.id, restaurant?.mongoId, restaurant?.name],
   );
-  const scrollRef = useRef(null);
-  const [width, setWidth] = useState(0);
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [failed, setFailed] = useState({});
-  const [loaded, setLoaded] = useState({});
-  const [shimmerTimedOut, setShimmerTimedOut] = useState(false);
-
-  const count = slides.length;
-  const safeIndex = count > 0 ? ((currentIndex % count) + count) % count : 0;
-  const currentSlide = slides[safeIndex] || null;
-  const isImageUnavailable = count === 0 || Object.keys(failed).length >= count;
+  const [failed, setFailed] = useState([]);
+  const pictures = useMemo(() => slides.filter((slide) => !failed.includes(slide.url)), [slides, failed]);
+  const [index, setIndex] = useState(0);
+  const strip = useRef(null);
+  const currentSlide = pictures[index] || pictures[0] || null;
 
   useEffect(() => {
     setSyncedActiveSlide?.(currentSlide);
   }, [setSyncedActiveSlide, currentSlide]);
 
-  // Reset when the restaurant or its images change.
-  const [slidesKey, setSlidesKey] = useState(slides);
-  if (slidesKey !== slides) {
-    setSlidesKey(slides);
-    setCurrentIndex(0);
-    setFailed({});
-    setLoaded({});
-  }
-
-  const goTo = useCallback(
-    (index, animated = true) => {
-      if (!width || count === 0) return;
-      const next = ((index % count) + count) % count;
-      setCurrentIndex(next);
-      scrollRef.current?.scrollTo({ x: next * width, animated });
-    },
-    [width, count],
-  );
-
-  useEffect(() => {
-    if (!autoPlay || count <= 1) return undefined;
-    const interval = setInterval(() => goTo(currentIndex + 1), 2500);
-    return () => clearInterval(interval);
-  }, [autoPlay, count, currentIndex, goTo]);
-
-  // The web shows the shimmer for at most 2.5 s per image.
-  useEffect(() => {
-    setShimmerTimedOut(false);
-    const t = setTimeout(() => setShimmerTimedOut(true), 2500);
-    return () => clearTimeout(t);
-  }, [safeIndex, slides]);
-
-  const onImageError = (index) => {
-    setFailed((prev) => {
-      const next = { ...prev, [index]: true };
-      if (Object.keys(next).length < count && count > 1 && index === safeIndex) {
-        setTimeout(() => goTo(index + 1), 0);
-      }
-      return next;
-    });
-  };
-
-  const showShimmer = !loaded[safeIndex] && !shimmerTimedOut && !isImageUnavailable;
-
   return (
-    <View
-      style={[styles.root, { height }, radiusStyle, style]}
-      onLayout={(e) => setWidth(Math.round(e.nativeEvent.layout.width))}
-    >
-      {width > 0 ? (
-        <ScrollView
-          ref={scrollRef}
-          horizontal
-          pagingEnabled
-          showsHorizontalScrollIndicator={false}
-          nestedScrollEnabled
-          onMomentumScrollEnd={(e) => setCurrentIndex(Math.round(e.nativeEvent.contentOffset.x / width))}
-          scrollEnabled={count > 1}
-        >
-          {slides.map((slide, index) => (
-            <Pressable
-              key={`${index}-${slide.url}`}
-              onPress={() => onSlideClick?.(slide)}
-              disabled={!onSlideClick}
-              style={{ width, height }}
-            >
-              <Image
-                source={{ uri: slide.url }}
-                style={StyleSheet.absoluteFill}
-                contentFit="cover"
-                priority={priority && index === 0 ? "high" : "normal"}
-                cachePolicy="memory-disk"
-                accessibilityLabel={`${restaurant?.name || "Restaurant"} - Image ${index + 1}`}
-                onLoad={() => setLoaded((prev) => (prev[index] ? prev : { ...prev, [index]: true }))}
-                onError={() => onImageError(index)}
-              />
-            </Pressable>
-          ))}
-        </ScrollView>
-      ) : null}
-
-      {showShimmer ? <Shimmer /> : null}
+    <View style={[styles.root, { height }, radiusStyle, style]}>
+      <SlideStrip
+        key={restaurant?.id || restaurant?.mongoId || restaurant?.slug}
+        ref={strip}
+        count={pictures.length}
+        every={autoPlay ? 2500 : 0}
+        swipe={swipe}
+        onChange={setIndex}
+      >
+        {(i, near) => (
+          <Pressable
+            key={pictures[i].url}
+            onPress={() => onSlideClick?.(pictures[i])}
+            disabled={!onSlideClick}
+            style={styles.slide}
+          >
+            <Slide
+              slide={pictures[i]}
+              label={`${restaurant?.name || "Restaurant"} - Image ${i + 1}`}
+              load={near}
+              priority={i > 0 ? "low" : priority ? "high" : "normal"}
+              onFail={() => setFailed((urls) => [...urls, pictures[i].url])}
+            />
+          </Pressable>
+        )}
+      </SlideStrip>
 
       {currentSlide?.isRecommended && currentSlide?.foodType ? (
         <View
@@ -332,27 +295,22 @@ function RestaurantImageCarousel({
         </View>
       ) : null}
 
-      {isImageUnavailable ? (
+      {pictures.length === 0 ? (
         <View style={[StyleSheet.absoluteFill, styles.unavailable]} pointerEvents="none">
           <Text style={styles.unavailableText}>Image unavailable</Text>
         </View>
       ) : null}
 
-      {count > 1 ? (
+      {pictures.length > 1 ? (
         <View style={styles.dots}>
-          {slides.map((slide, index) => (
+          {pictures.map((slide, i) => (
             <Pressable
-              key={`dot-${index}`}
-              onPress={() => goTo(index)}
-              style={styles.dotHit}
-              accessibilityLabel={`Go to image ${index + 1}`}
+              key={slide.url}
+              onPress={() => strip.current?.show(i)}
+              hitSlop={{ top: 14, bottom: 10, left: 2, right: 2 }}
+              accessibilityLabel={`Go to image ${i + 1}`}
             >
-              <View
-                style={[
-                  styles.dot,
-                  index === safeIndex ? { width: 24, backgroundColor: "#ffffff" } : { width: 6, backgroundColor: "rgba(255,255,255,0.5)" },
-                ]}
-              />
+              <View style={[styles.dot, i === index && styles.dotOn]} />
             </Pressable>
           ))}
         </View>
@@ -365,7 +323,8 @@ export default memo(RestaurantImageCarousel);
 
 const styles = StyleSheet.create({
   root: { width: "100%", overflow: "hidden", backgroundColor: "#f3f4f6" },
-  shimmer: { backgroundColor: "#e5e7eb", zIndex: 1 },
+  slide: { width: "100%", height: "100%" },
+  shimmer: { backgroundColor: "#e5e7eb" },
   vegMark: {
     position: "absolute",
     left: 12,
@@ -399,9 +358,21 @@ const styles = StyleSheet.create({
   tagPrice: { color: "#ffd230", fontSize: 11, fontWeight: "800", marginLeft: 2 },
   unavailable: { zIndex: 2, alignItems: "center", justifyContent: "center", backgroundColor: "#f3f4f6" },
   unavailableText: { fontSize: 12, color: "#6a7282" },
-  dots: { position: "absolute", bottom: 0, alignSelf: "center", flexDirection: "row", alignItems: "center", zIndex: 10 },
-  dotHit: { width: 40, height: 40, marginHorizontal: -4, alignItems: "center", justifyContent: "center" },
-  dot: { height: 6, borderRadius: 3 },
+  dots: {
+    position: "absolute",
+    bottom: 10,
+    right: 10,
+    zIndex: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+    borderRadius: 9999,
+    backgroundColor: "rgba(0,0,0,0.35)",
+  },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "rgba(255,255,255,0.55)" },
+  dotOn: { width: 16, backgroundColor: "#ffffff" },
   offerWrap: { marginBottom: 8, width: "100%", height: 30, overflow: "hidden" },
   offerRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, height: 30 },
   offerText: { fontSize: 12, fontWeight: "900", color: "#000000" },

@@ -75,7 +75,7 @@ export default function CollectionDetailScreen() {
             {backButton}
             <View>
               <Text style={{ fontSize: 18, fontWeight: "700" }}>{name}</Text>
-              <Text style={{ marginTop: 4, color: muted }}>
+              <Text style={{ fontSize: 16, marginTop: 4, color: muted }}>
                 {items.length} {items.length === 1 ? "restaurant" : "restaurants"}
               </Text>
             </View>

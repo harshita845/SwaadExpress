@@ -37,7 +37,7 @@ import { useProfile } from "../../context/ProfileContext";
 import { unregisterPushDevice } from "../../lib/push";
 import { goTo } from "../../navigation/back";
 import { useTheme } from "../../theme/ThemeContext";
-import { brand, fontFamilyByWeight, shadow, tw } from "../../theme/tokens";
+import { brand, shadow, tw } from "../../theme/tokens";
 
 // Session cache, like the web's module-level profilePageCache.
 const profilePageCache = {
@@ -742,7 +742,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     fontSize: 14,
-    fontFamily: fontFamilyByWeight["400"],
+    fontFamily: "monospace",
     marginBottom: 16,
   },
 });

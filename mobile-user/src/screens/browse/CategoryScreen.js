@@ -56,7 +56,6 @@ export default function CategoryScreen() {
   const [favorites, setFavorites] = useState(() => new Set());
   const [sortBy, setSortBy] = useState(null);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
-  const [isLoadingFilterResults, setIsLoadingFilterResults] = useState(false);
   const [categories, setCategories] = useState([]);
   const [loadingCategories, setLoadingCategories] = useState(true);
   const [restaurantsData, setRestaurantsData] = useState([]);
@@ -73,19 +72,10 @@ export default function CategoryScreen() {
   const approvedFoodsInFlightRef = useRef(null);
   const restoredKeyRef = useRef(null);
   const zoneIdRef = useRef(zoneId);
-  const filterTimerRef = useRef(null);
 
   useEffect(() => {
     zoneIdRef.current = zoneId;
   }, [zoneId]);
-  useEffect(() => () => filterTimerRef.current && clearTimeout(filterTimerRef.current), []);
-
-  // Web: setIsLoadingFilterResults(true) then false after 500 ms.
-  const flashFilterLoading = useCallback(() => {
-    setIsLoadingFilterResults(true);
-    if (filterTimerRef.current) clearTimeout(filterTimerRef.current);
-    filterTimerRef.current = setTimeout(() => setIsLoadingFilterResults(false), 500);
-  }, []);
 
   const fetchApprovedFoods = useCallback(async () => {
     if (Array.isArray(approvedFoodsCacheRef.current)) return approvedFoodsCacheRef.current;
@@ -359,9 +349,8 @@ export default function CategoryScreen() {
         else next.add(id);
         return next;
       });
-      flashFilterLoading();
     },
-    [flashFilterLoading],
+    [],
   );
 
   const toggleFavorite = (id) =>
@@ -418,10 +407,8 @@ export default function CategoryScreen() {
     return applyFiltersAndSorting(filtered, filterOpts);
   }, [restaurantsData, selectedCategory, categoryKeywords, filterOpts]);
 
-  const showRestaurantSkeleton = useDelayedLoading(
-    isLoadingFilterResults || loadingRestaurants || (isEnrichingMenus && selectedCategory !== "all" && filteredRecommended.length === 0),
-    140,
-  );
+  const stillLoading = loadingRestaurants || (isEnrichingMenus && selectedCategory !== "all" && filteredRecommended.length === 0);
+  const showRestaurantSkeleton = useDelayedLoading(stillLoading, 140);
 
   const handleCategorySelect = (cat) => {
     const slug = cat.slug || cat.id;
@@ -436,7 +423,6 @@ export default function CategoryScreen() {
     setSortBy(null);
     menuEnrichmentRequestRef.current += 1;
     setIsEnrichingMenus(false);
-    flashFilterLoading();
   };
 
   const greyedAll = isOutOfService;
@@ -455,9 +441,10 @@ export default function CategoryScreen() {
       filteredAllRestaurants.slice(0, visibleCount).forEach((r, i) => list.push({ key: `r-${r.id}`, type: "restaurant", row: r, index: i }));
     }
     if (filteredAllRestaurants.length > visibleCount) list.push({ key: "more", type: "more" });
-    if (filteredAllRestaurants.length === 0) list.push({ key: "empty", type: "empty" });
+    // "No restaurants found" only once the answer is in, not while the page is still loading.
+    if (filteredAllRestaurants.length === 0 && !stillLoading) list.push({ key: "empty", type: "empty" });
     return list;
-  }, [showMatched, filteredRecommended, filteredAllRestaurants, visibleCount, showRestaurantSkeleton]);
+  }, [showMatched, filteredRecommended, filteredAllRestaurants, visibleCount, showRestaurantSkeleton, stillLoading]);
 
   const renderRow = ({ item }) => {
     switch (item.type) {
@@ -467,10 +454,11 @@ export default function CategoryScreen() {
             style={{
               fontSize: 12,
               fontWeight: "600",
-              letterSpacing: 1.8,
+              letterSpacing: 1.2,
               color: isDark ? tw.gray500 : tw.gray400,
               marginBottom: 16,
-              marginTop: item.spaced && showMatched ? 32 : 0,
+              // 32 on the website; the last dish above already leaves 12.
+              marginTop: item.spaced && showMatched ? 20 : 0,
             }}
           >
             {item.title}
@@ -573,12 +561,8 @@ export default function CategoryScreen() {
         onClearAll={() => {
           setActiveFilters(new Set());
           setSortBy(null);
-          flashFilterLoading();
         }}
-        onShowResults={() => {
-          setIsFilterOpen(false);
-          flashFilterLoading();
-        }}
+        onShowResults={() => setIsFilterOpen(false)}
       />
     </Screen>
   );

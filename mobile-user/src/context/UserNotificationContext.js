@@ -24,6 +24,9 @@ const IMPORTANT_STATUSES = new Set([
   "dead",
 ]);
 
+// Some server events carry the database id instead of the order number; customers can't use that.
+const orderTitle = (id) => (id && !/^[0-9a-f]{24}$/i.test(String(id)) ? `Order #${id}` : "Order update");
+
 const normalizeInboxItems = (rows = []) =>
   (Array.isArray(rows) ? rows : []).map((item, index) => ({
     id: String(item?._id || item?.id || `broadcast-${index}`),
@@ -164,7 +167,7 @@ export function UserNotificationProvider({ children }) {
     refreshInbox();
 
     const onOrderStatus = (data = {}) => {
-      const title = data.title || `Order #${data.orderId || "Update"}`;
+      const title = data.title || orderTitle(data.orderId);
       const message = data.message || `Your order status is now ${String(data.orderStatus || "").replace(/_/g, " ")}`;
       const isImportant = String(data.orderStatus).includes("cancel") || IMPORTANT_STATUSES.has(data.orderStatus);
       const key = `${String(data.orderId || "")}:${String(data.orderStatus || "")}`;
@@ -184,6 +187,7 @@ export function UserNotificationProvider({ children }) {
         deliveryState: data.deliveryState,
         deliveryVerification: data.deliveryVerification,
         dispatch: data.dispatch,
+        dispatchStatus: data.dispatchStatus,
         deliveryPartner: data.deliveryPartner,
         deliveryPartnerId: data.deliveryPartnerId,
         timestamp: new Date().toISOString(),

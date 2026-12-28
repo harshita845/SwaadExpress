@@ -213,6 +213,6 @@ const styles = StyleSheet.create({
   noOffers: { flexDirection: "row", alignItems: "center", gap: 12 },
   allList: { marginTop: 12, gap: 16 },
   manualRow: { flexDirection: "row", gap: 8, marginBottom: 0 },
-  manualInput: { flex: 1, height: 36, borderRadius: 4, borderWidth: 1, paddingHorizontal: 12, fontSize: 14 },
+  manualInput: { flex: 1, height: 36, paddingVertical: 0, borderRadius: 4, borderWidth: 1, paddingHorizontal: 12, fontSize: 14 },
   manualApply: { borderWidth: 1, borderRadius: 4, paddingHorizontal: 16, height: 36, justifyContent: "center" },
 });

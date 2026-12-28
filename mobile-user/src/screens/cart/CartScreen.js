@@ -4,7 +4,7 @@ import { useAudioPlayer } from "expo-audio";
 import { router } from "expo-router";
 import { ArrowLeft, Share2, Utensils } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, Linking, Pressable, ScrollView, Share, StyleSheet, View } from "react-native";
+import { Alert, KeyboardAvoidingView, Linking, Pressable, ScrollView, Share, StyleSheet, View } from "react-native";
 import {
   calculateOrder,
   checkRiderAvailability,
@@ -38,6 +38,7 @@ import { useAppLocation } from "../../context/LocationContext";
 import { useOrders } from "../../context/OrdersContext";
 import { useProfile } from "../../context/ProfileContext";
 import useLatest from "../../hooks/useLatest";
+import usePlacedOrderStatus, { isOrderAccepted, isOrderCancelled } from "../../hooks/usePlacedOrderStatus";
 import { RAZORPAY_UNAVAILABLE_MESSAGE, isRazorpayAvailable, payForOrder } from "../../lib/razorpay";
 import { useAppBack } from "../../navigation/back";
 import { store } from "../../storage";
@@ -76,7 +77,7 @@ function EmptyCart({ onBack }) {
         <Pressable onPress={onBack} style={styles.backBtn} hitSlop={8}>
           <ArrowLeft size={16} color={p.isDark ? tw.gray300 : tw.gray700} />
         </Pressable>
-        <Text style={{ fontWeight: "600", color: p.isDark ? "#ffffff" : tw.gray800 }}>Cart</Text>
+        <Text style={{ fontSize: 16, fontWeight: "600", color: p.isDark ? "#ffffff" : tw.gray800 }}>Cart</Text>
       </View>
       <View style={styles.emptyBody}>
         <View style={styles.emptyCircle}>
@@ -1120,6 +1121,14 @@ export default function CartScreen() {
     router.replace({ pathname: "/orders/[orderId]", params: { orderId: String(placedOrderId), confirmed: "true" } });
   };
 
+  // Refused while the success view is open: go to the order's page, which says who cancelled it and why.
+  const placedOrderStatus = usePlacedOrderStatus(placedOrderId);
+  useEffect(() => {
+    if (!isOrderCancelled(placedOrderStatus)) return;
+    upsertOrder({ _id: placedOrderId, orderStatus: placedOrderStatus });
+    router.replace({ pathname: "/orders/[orderId]", params: { orderId: String(placedOrderId) } });
+  }, [placedOrderId, placedOrderStatus, upsertOrder]);
+
   const addressLine = defaultAddress
     ? formatFullAddress(defaultAddress) || defaultAddress?.formattedAddress || defaultAddress?.address || "Delivery Address"
     : "Delivery Address";
@@ -1134,6 +1143,7 @@ export default function CartScreen() {
       />
       <OrderSuccess
         visible={showOrderSuccess}
+        isAccepted={isOrderAccepted(placedOrderStatus)}
         onTrack={handleGoToOrders}
         addressCity={defaultAddress?.city || "Your Location"}
         addressText={addressLine}
@@ -1167,7 +1177,7 @@ export default function CartScreen() {
             <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: "500", color: p.isDark ? "#ffffff" : tw.gray800 }}>
               {restaurantData?.estimatedDeliveryTime || "10-15 mins"} to{" "}
               <Text style={{ fontSize: 14, fontWeight: "600", color: p.isDark ? "#ffffff" : tw.gray800 }}>Location</Text>
-              <Text style={{ fontSize: 12, color: p.isDark ? tw.gray500 : tw.gray400 }}> {headerAddress}</Text>
+              <Text style={{ fontSize: 12, fontWeight: "500", color: p.isDark ? tw.gray500 : tw.gray400 }}> {headerAddress}</Text>
             </Text>
           </View>
         </View>
@@ -1176,125 +1186,126 @@ export default function CartScreen() {
         </Pressable>
       </View>
 
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingBottom: 176 }}
-        automaticallyAdjustKeyboardInsets
-      >
-        {savings > 0 ? (
-          <View style={[styles.savings, { backgroundColor: p.isDark ? "rgba(30,58,138,0.2)" : "#F6EDCF" }]}>
-            <Text style={{ fontSize: 14, fontWeight: "500", color: p.isDark ? "#EEDBA0" : "#5E4710" }}>
-              Saved {RUPEE}
-              {savings} on this order
-            </Text>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ paddingBottom: 176 }}
+        >
+          {savings > 0 ? (
+            <View style={[styles.savings, { backgroundColor: p.isDark ? "rgba(30,58,138,0.2)" : "#F6EDCF" }]}>
+              <Text style={{ fontSize: 14, fontWeight: "500", color: p.isDark ? "#EEDBA0" : "#5E4710" }}>
+                Saved {RUPEE}
+                {savings} on this order
+              </Text>
+            </View>
+          ) : null}
+
+          <View style={styles.content}>
+            <CartItemsCard
+              cart={cart}
+              restaurantData={restaurantData}
+              onQuantity={(id, qty) => updateQuantity(id, qty)}
+              onAddMore={handleBack}
+            />
+
+            <NoteSection
+              restaurantNote={restaurantNote}
+              onChangeNote={setRestaurantNote}
+              showNoteInput={showRestaurantNoteInput}
+              onToggleNoteInput={() => setShowRestaurantNoteInput((v) => !v)}
+              sendCutlery={sendCutlery}
+              onToggleCutlery={() => setSendCutlery((v) => !v)}
+            />
+
+            <MoreItemsSection
+              loading={loadingMoreItems}
+              items={moreRestaurantItems}
+              cart={cart}
+              restaurantName={restaurantName}
+              menuTarget={restaurantData?.slug || restaurantData?._id || cart[0]?.restaurantId}
+              onSeeMenu={() =>
+                router.push(`/restaurants/${restaurantData?.slug || restaurantData?._id || cart[0]?.restaurantId}`)
+              }
+              onAdd={handleAddMoreItemToCart}
+              onUpdate={handleUpdateMoreItemQuantity}
+            />
+
+            <AddonsSection loading={loadingAddons} addons={addons} onAdd={handleAddAddon} />
+
+            <CouponSection
+              deliveryFee={deliveryFee}
+              savedDeliveryAmount={feeSettings.deliveryFee || 25}
+              appliedCoupon={appliedCoupon}
+              discount={discount}
+              onRemoveCoupon={handleRemoveCoupon}
+              loadingCoupons={loadingCoupons}
+              availableCoupons={availableCoupons}
+              subtotal={subtotal}
+              userOrderCount={userOrderCount}
+              showCoupons={showCoupons}
+              onToggleCoupons={() => setShowCoupons((v) => !v)}
+              onApplyCoupon={handleApplyCoupon}
+              manualCouponCode={manualCouponCode}
+              onChangeManualCode={setManualCouponCode}
+              onApplyManualCode={handleApplyCouponCode}
+            />
+
+            <DeliveryTimeSection
+              eta={restaurantData?.estimatedDeliveryTime || "15-20 mins"}
+              isScheduled={isScheduled}
+              onToggleSchedule={() => {
+                const next = !isScheduled;
+                setIsScheduled(next);
+                if (next && !scheduledDate) setScheduledDate(localDateString(new Date()));
+              }}
+              scheduledDate={scheduledDate}
+              onChangeDate={setScheduledDate}
+              scheduledTime={scheduledTime}
+              onChangeTime={setScheduledTime}
+              slots={availableTimeSlots}
+            />
+
+            <DeliveryAddressSection
+              deliveryAddressMode={deliveryAddressMode}
+              currentLocationLoading={currentLocationLoading}
+              currentLocationAddress={currentLocationAddress}
+              defaultAddress={defaultAddress}
+              hasSavedAddress={hasSavedAddress}
+              addresses={addresses}
+              selectedAddressId={selectedAddressId}
+              onSelectLabel={handleSelectAddressByLabel}
+              onSelectAddress={handleSelectSavedAddress}
+              onOpenSelector={openLocationSelector}
+            />
+
+            <RecipientSection
+              recipientName={recipientName}
+              recipientPhone={recipientPhone}
+              isEditing={isEditingRecipient}
+              onToggleEditing={() => setIsEditingRecipient((v) => !v)}
+              details={recipientDetails}
+              onChangeName={(name) => setRecipientDetails((prev) => ({ ...prev, name }))}
+              onChangePhone={(phone) => setRecipientDetails((prev) => ({ ...prev, phone: sanitizeRecipientPhone(phone) }))}
+            />
+
+            <BillDetailsSection
+              expanded={showBillDetails}
+              onToggle={() => setShowBillDetails((v) => !v)}
+              total={total}
+              subtotal={subtotal}
+              deliveryFee={deliveryFee}
+              deliveryFeeBreakdownText={deliveryFeeBreakdownText}
+              freeDeliveryUpTo={freeDeliveryUpTo}
+              platformFee={platformFee}
+              packagingFee={packagingFee}
+              gstCharges={gstCharges}
+              couponDiscount={couponDiscount}
+              platformSavings={platformPricingSavings}
+              onShowGst={() => setShowGstModal(true)}
+            />
           </View>
-        ) : null}
-
-        <View style={styles.content}>
-          <CartItemsCard
-            cart={cart}
-            restaurantData={restaurantData}
-            onQuantity={(id, qty) => updateQuantity(id, qty)}
-            onAddMore={handleBack}
-          />
-
-          <NoteSection
-            restaurantNote={restaurantNote}
-            onChangeNote={setRestaurantNote}
-            showNoteInput={showRestaurantNoteInput}
-            onToggleNoteInput={() => setShowRestaurantNoteInput((v) => !v)}
-            sendCutlery={sendCutlery}
-            onToggleCutlery={() => setSendCutlery((v) => !v)}
-          />
-
-          <MoreItemsSection
-            loading={loadingMoreItems}
-            items={moreRestaurantItems}
-            cart={cart}
-            restaurantName={restaurantName}
-            menuTarget={restaurantData?.slug || restaurantData?._id || cart[0]?.restaurantId}
-            onSeeMenu={() =>
-              router.push(`/restaurants/${restaurantData?.slug || restaurantData?._id || cart[0]?.restaurantId}`)
-            }
-            onAdd={handleAddMoreItemToCart}
-            onUpdate={handleUpdateMoreItemQuantity}
-          />
-
-          <AddonsSection loading={loadingAddons} addons={addons} onAdd={handleAddAddon} />
-
-          <CouponSection
-            deliveryFee={deliveryFee}
-            savedDeliveryAmount={feeSettings.deliveryFee || 25}
-            appliedCoupon={appliedCoupon}
-            discount={discount}
-            onRemoveCoupon={handleRemoveCoupon}
-            loadingCoupons={loadingCoupons}
-            availableCoupons={availableCoupons}
-            subtotal={subtotal}
-            userOrderCount={userOrderCount}
-            showCoupons={showCoupons}
-            onToggleCoupons={() => setShowCoupons((v) => !v)}
-            onApplyCoupon={handleApplyCoupon}
-            manualCouponCode={manualCouponCode}
-            onChangeManualCode={setManualCouponCode}
-            onApplyManualCode={handleApplyCouponCode}
-          />
-
-          <DeliveryTimeSection
-            eta={restaurantData?.estimatedDeliveryTime || "15-20 mins"}
-            isScheduled={isScheduled}
-            onToggleSchedule={() => {
-              const next = !isScheduled;
-              setIsScheduled(next);
-              if (next && !scheduledDate) setScheduledDate(localDateString(new Date()));
-            }}
-            scheduledDate={scheduledDate}
-            onChangeDate={setScheduledDate}
-            scheduledTime={scheduledTime}
-            onChangeTime={setScheduledTime}
-            slots={availableTimeSlots}
-          />
-
-          <DeliveryAddressSection
-            deliveryAddressMode={deliveryAddressMode}
-            currentLocationLoading={currentLocationLoading}
-            currentLocationAddress={currentLocationAddress}
-            defaultAddress={defaultAddress}
-            hasSavedAddress={hasSavedAddress}
-            addresses={addresses}
-            selectedAddressId={selectedAddressId}
-            onSelectLabel={handleSelectAddressByLabel}
-            onSelectAddress={handleSelectSavedAddress}
-            onOpenSelector={openLocationSelector}
-          />
-
-          <RecipientSection
-            recipientName={recipientName}
-            recipientPhone={recipientPhone}
-            isEditing={isEditingRecipient}
-            onToggleEditing={() => setIsEditingRecipient((v) => !v)}
-            details={recipientDetails}
-            onChangeName={(name) => setRecipientDetails((prev) => ({ ...prev, name }))}
-            onChangePhone={(phone) => setRecipientDetails((prev) => ({ ...prev, phone: sanitizeRecipientPhone(phone) }))}
-          />
-
-          <BillDetailsSection
-            expanded={showBillDetails}
-            onToggle={() => setShowBillDetails((v) => !v)}
-            total={total}
-            subtotal={subtotal}
-            deliveryFee={deliveryFee}
-            deliveryFeeBreakdownText={deliveryFeeBreakdownText}
-            freeDeliveryUpTo={freeDeliveryUpTo}
-            platformFee={platformFee}
-            packagingFee={packagingFee}
-            gstCharges={gstCharges}
-            couponDiscount={couponDiscount}
-            platformSavings={platformPricingSavings}
-            onShowGst={() => setShowGstModal(true)}
-          />
-        </View>
-      </ScrollView>
+        </ScrollView>
+      </KeyboardAvoidingView>
 
       <PaymentBar
         method={selectedPaymentMethod}

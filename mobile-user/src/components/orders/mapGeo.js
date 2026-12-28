@@ -48,29 +48,52 @@ export function distanceMeters(a, b) {
   return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-export function distanceToPathMeters(path, point) {
-  if (!path?.length || !point) return Infinity;
-  let min = Infinity;
-  for (const pt of path) {
-    if (!Number.isFinite(pt.lat) || !Number.isFinite(pt.lng)) continue;
-    const d = distanceMeters(point, pt);
-    if (d < min) min = d;
-  }
-  return min;
-}
+/** Flat distance in meters: exact enough within one city, and quick. */
+export const metresBetween = (a, b) =>
+  Math.hypot((b.lng - a.lng) * Math.cos((a.lat * Math.PI) / 180), b.lat - a.lat) * 111320;
 
-export function findClosestPointIndex(path, point) {
-  if (!path || path.length === 0 || !point) return 0;
-  let min = Infinity;
-  let idx = 0;
-  for (let i = 0; i < path.length; i += 1) {
-    const d = distanceMeters(path[i], point);
-    if (d < min) {
-      min = d;
-      idx = i;
+/**
+ * Where a point lies along a road: the stretch it is nearest to (corner `index` to the next one)
+ * and how far off the road it is.
+ */
+export function nearestOnPath(path, point) {
+  const best = { index: 0, metres: Infinity };
+  if (!path?.length || !point) return best;
+  const shrink = Math.cos((point.lat * Math.PI) / 180);
+  for (let i = 0; i < path.length - 1; i += 1) {
+    const ax = (path[i].lng - point.lng) * shrink;
+    const ay = path[i].lat - point.lat;
+    const dx = (path[i + 1].lng - path[i].lng) * shrink;
+    const dy = path[i + 1].lat - path[i].lat;
+    const length = dx * dx + dy * dy;
+    const along = length ? Math.min(1, Math.max(0, -(ax * dx + ay * dy) / length)) : 0;
+    const metres = Math.hypot(ax + along * dx, ay + along * dy) * 111320;
+    if (metres < best.metres) {
+      best.index = i;
+      best.metres = metres;
     }
   }
-  return idx;
+  return best;
+}
+
+/** The length of a road from where the rider is on it to its end. */
+export function metresLeft(path, rider) {
+  let metres = 0;
+  let from = rider;
+  for (let i = nearestOnPath(path, rider).index + 1; i < path.length; i += 1) {
+    metres += metresBetween(from, path[i]);
+    from = path[i];
+  }
+  return metres;
+}
+
+/** The rider's number of minutes, or Google's "12 mins" / "1 hour 5 mins", as minutes. */
+export function toMinutes(eta) {
+  if (typeof eta === "number") return Number.isFinite(eta) ? Math.max(0, Math.round(eta)) : null;
+  const text = String(eta || "");
+  const hours = Number(text.match(/(\d+)\s*h/)?.[1] || 0);
+  const minutes = Number(text.match(/(\d+)\s*m/)?.[1] ?? (hours ? 0 : text.match(/\d+/)?.[0]));
+  return Number.isFinite(minutes) ? hours * 60 + minutes : null;
 }
 
 export function calcHeading(lat1, lon1, lat2, lon2) {
@@ -89,18 +112,8 @@ export function calcHeading(lat1, lon1, lat2, lon2) {
 
 export function getHeadingFromRoutePath(path, point) {
   if (!path || path.length < 2 || !point) return null;
-  const idx = findClosestPointIndex(path, point);
-  let a;
-  let b;
-  if (idx < path.length - 1) {
-    a = path[idx];
-    b = path[idx + 1];
-  } else if (idx > 0) {
-    a = path[idx - 1];
-    b = path[idx];
-  } else {
-    return null;
-  }
+  const { index } = nearestOnPath(path, point);
+  const [a, b] = [path[index], path[index + 1]];
   return calcHeading(a.lat, a.lng, b.lat, b.lng);
 }
 
@@ -142,8 +155,8 @@ async function computeRouteViaRoutesApi(origin, destination, key) {
     });
     const json = await res.json();
     const route = json?.routes?.[0];
-    const encoded = route?.polyline?.encodedPolyline;
-    if (!encoded) return null;
+    if (!route) return null;
+    const encoded = route.polyline?.encodedPolyline || ""; // no line between two places at the same spot
     const durationSeconds = Number(String(route.duration || "0s").replace(/s$/, "")) || 0;
     return { encoded, durationSeconds };
   } catch {

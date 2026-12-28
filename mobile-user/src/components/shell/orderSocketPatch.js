@@ -24,10 +24,17 @@ export function patchOrderFromSocketPayload(prev, payload = {}) {
   return next;
 }
 
+// A rider took the order (or the admin gave it to one). The message only says so; the name and the phone number
+// are in the order itself, so it is loaded at once.
+export const socketPayloadHasNewRider = (payload = {}) => Boolean(payload.dispatchStatus);
+
 // True when the payload is too sparse for the live tracking UI.
 export function socketPayloadNeedsRefetch(payload = {}, orderStatus) {
   const status = String(orderStatus || payload.orderStatus || "").toLowerCase();
   const liveRide = ["picked_up", "out_for_delivery", "reached_drop", "reached_pickup", "on_the_way"].includes(status);
+  if (socketPayloadHasNewRider(payload)) return true;
+  // The message about a cancelled order doesn't say why; only the order itself does.
+  if (status.startsWith("cancelled")) return !payload.cancellationReason;
   if (!liveRide) return false;
   return !payload.deliveryState;
 }

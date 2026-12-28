@@ -24,8 +24,8 @@ function DeliveryNotes({ settings }) {
     <View style={styles.notes}>
       {notes.map(([Icon, text]) => (
         <View key={text} style={[styles.note, { backgroundColor: p.card, borderColor: p.isDark ? p.border : "#E6D39B" }]}>
-          <Icon size={18} strokeWidth={2.6} color={p.gold} />
-          <Text style={{ fontSize: 14, fontWeight: "800", color: p.gold }}>{text}</Text>
+          <Icon size={14} strokeWidth={2.6} color={p.gold} />
+          <Text style={{ fontSize: 12, fontWeight: "800", color: p.gold }}>{text}</Text>
         </View>
       ))}
     </View>
@@ -51,14 +51,14 @@ export default function GroceryHomeScreen() {
         refreshControl={<RefreshControl refreshing={false} onRefresh={query.reload} tintColor={p.gold} colors={["#8C6914"]} />}
       >
         <HomeTop off={off} />
-        <View style={{ paddingHorizontal: 16, paddingTop: 16 }}>
+        <View style={{ paddingHorizontal: 16, paddingTop: 12 }}>
           {off ? (
             <GroceryOff />
           ) : (
             <Loaded
               query={query}
               skeleton={
-                <View style={{ gap: 28 }}>
+                <View style={{ gap: 20 }}>
                   <Skeleton style={{ height: 44 }} />
                   <Skeleton style={{ height: 176 }} />
                   <GridSkeleton />
@@ -67,10 +67,10 @@ export default function GroceryHomeScreen() {
             >
               {({ serviceable, headers, sections }) =>
                 serviceable ? (
-                  <View style={{ gap: 28 }}>
+                  <View style={{ gap: 20 }}>
                     <DeliveryNotes settings={settings} />
                     {headers.length > 1 ? (
-                      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16, marginTop: -12 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>
+                      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16, marginTop: -4 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>
                         {[{ _id: "", name: "All" }, ...headers].map((h) => (
                           <Chip key={h._id} on={headerId === h._id} onPress={() => setHeaderId(h._id)}>
                             {h.name}
@@ -78,7 +78,7 @@ export default function GroceryHomeScreen() {
                         ))}
                       </ScrollView>
                     ) : null}
-                    <View style={{ gap: 28, opacity: query.loading ? 0.5 : 1 }}>
+                    <View style={{ gap: 20, opacity: query.loading ? 0.5 : 1 }}>
                       {sections.map((s) => (
                         <Section key={`${headerId}${s._id}`} section={s} reload={query.reload} />
                       ))}
@@ -110,5 +110,5 @@ export default function GroceryHomeScreen() {
 
 const styles = StyleSheet.create({
   notes: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  note: { flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 999, borderWidth: 1, paddingHorizontal: 16, paddingVertical: 8 },
+  note: { flexDirection: "row", alignItems: "center", gap: 6, borderRadius: 999, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 6, boxShadow: "0px 1px 3px rgba(0,0,0,0.1), 0px 1px 2px -1px rgba(0,0,0,0.1)" },
 });

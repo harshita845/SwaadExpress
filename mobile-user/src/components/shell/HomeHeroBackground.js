@@ -1,13 +1,13 @@
 // Home.jsx's hero (web "Brand Top Section"): a 360px media panel with rounded bottom corners
 // behind HomeHeader. It shows the admin's fest images/videos, plus the default food photo
-// when none of them is an image (withDefaultHeroImage). Images stay 2.5 s; a video plays to
-// its end (capped at 15 s). Slides cross-fade over 500 ms under the web's dark gradient, with
+// when none of them is an image (withDefaultHeroImage), under the web's dark gradient, with
 // the SwaadExpress wordmark and "Taste, delivered with care" above the search row.
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
-import { useVideoPlayer, VideoView } from "expo-video";
-import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { VideoView } from "expo-video";
+import { memo, useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import { Animated, StyleSheet, View } from "react-native";
+import { useShownVideo } from "../../hooks/useShownVideo";
 import { resolveMediaUrl } from "../ui/AppImage";
 import Text from "../ui/Text";
 
@@ -26,23 +26,72 @@ export function withDefaultHeroImage(media) {
   return list.some((m) => !isVideoUrl(m)) ? list : [DEFAULT_HERO_IMAGE, ...list];
 }
 
-// `loop` only matters when the video is the only slide, which withDefaultHeroImage never
-// produces (a video alone always gets the default photo), so it is set once at creation.
-function BgVideo({ uri, active, loop, onEnded }) {
-  const player = useVideoPlayer(uri, (p) => {
-    p.loop = loop;
+const FADE_MS = 500;
+const START = { shown: 0, previous: null, wanted: null, round: 0, ready: [] };
+
+// ready: the media whose first picture is there. wanted: the slide whose turn it is, but whose
+// first picture is not there yet; until then the old slide stays.
+function slidesReducer(state, { type, item, media }) {
+  if (type === "restart") return { ...START, ready: state.ready };
+  const show = (index) => ({ ...state, shown: index, previous: state.shown, wanted: null });
+  if (type === "ready") {
+    const ready = state.ready.includes(item) ? state.ready : [...state.ready, item];
+    if (state.wanted !== null && media[state.wanted] === item) return { ...show(state.wanted), ready };
+    return ready === state.ready ? state : { ...state, ready };
+  }
+  const index = ((state.wanted ?? state.shown) + 1) % media.length;
+  // None of the others came up: the same slide once more.
+  if (index === state.shown) return { ...state, wanted: null, round: state.round + 1 };
+  return state.ready.includes(media[index]) ? show(index) : { ...state, wanted: index };
+}
+
+/**
+ * The slider's clock: images stay 2.5 s, a video plays to its end (15 s at most). A slide whose
+ * first picture does not come within 4 s is passed over.
+ */
+export function useHeroSlides(media, paused = false) {
+  const [state, dispatch] = useReducer(slidesReducer, START);
+  const list = media.join("|");
+  const [knownList, setKnownList] = useState(list);
+  if (knownList !== list) {
+    setKnownList(list);
+    dispatch({ type: "restart" });
+  }
+
+  const { shown, wanted, round } = state;
+  const next = useCallback(() => dispatch({ type: "next", media }), [media]);
+  const onReady = useCallback((item) => dispatch({ type: "ready", item, media }), [media]);
+  const wait = wanted !== null ? 4000 : isVideoUrl(media[shown]) ? 15000 : 2500;
+  useEffect(() => {
+    if (paused || media.length <= 1) return undefined;
+    const timer = setTimeout(next, wait);
+    return () => clearTimeout(timer);
+  }, [shown, wanted, round, wait, paused, media.length, next]);
+
+  return { ...state, next, onReady };
+}
+
+function BgVideo({ uri, playing, round, onReady, onEnded }) {
+  const { player, onLayout } = useShownVideo(uri, (p) => {
     p.muted = true;
   });
   useEffect(() => {
     // Each time the slide comes back it starts from the beginning, as on the web.
-    if (active) player.replay();
-    else player.pause();
-  }, [player, active]);
+    if (playing) {
+      player.replay();
+      return undefined;
+    }
+    player.pause();
+    const rewind = setTimeout(() => {
+      player.currentTime = 0;
+    }, FADE_MS + 100);
+    return () => clearTimeout(rewind);
+  }, [player, playing, round]);
   useEffect(() => {
-    if (!active || !onEnded) return undefined;
+    if (!playing || !onEnded) return undefined;
     const sub = player.addListener("playToEnd", onEnded);
     return () => sub.remove();
-  }, [player, active, onEnded]);
+  }, [player, playing, onEnded]);
   // Overlapping videos cross-fade by opacity; a SurfaceView (the Android default) ignores
   // parent opacity and mis-clips, so use a TextureView.
   return (
@@ -52,81 +101,87 @@ function BgVideo({ uri, active, loop, onEnded }) {
       contentFit="cover"
       nativeControls={false}
       surfaceType="textureView"
+      onLayout={onLayout}
+      onFirstFrameRender={onReady}
     />
   );
 }
 
-/**
- * One slide of the hero slider (also used by HeroMediaStrip): cross-fades in over 500 ms.
- * paused: the screen is covered by another one (the web unmounts it), so a video stops.
- */
-export function HeroSlide({ item, active, index, loop, onEnded, paused = false }) {
-  const [opacity] = useState(() => new Animated.Value(active ? 1 : 0));
+function HeroSlide({ item, visible, fades, playing, round, onReady, onEnded }) {
+  const [opacity] = useState(() => new Animated.Value(visible ? 1 : 0));
   useEffect(() => {
-    Animated.timing(opacity, { toValue: active ? 1 : 0, duration: 500, useNativeDriver: true }).start();
-  }, [active, opacity]);
-  const source = typeof item === "string" ? { uri: resolveMediaUrl(item) } : item;
+    Animated.timing(opacity, { toValue: visible ? 1 : 0, duration: fades ? FADE_MS : 0, useNativeDriver: true }).start();
+  }, [visible, fades, opacity]);
+  const ready = useCallback(() => onReady(item), [item, onReady]);
+  // needsOffscreenAlphaCompositing: without it Android fades a video over black, not over the slide below.
   return (
-    <Animated.View style={[StyleSheet.absoluteFill, { opacity, zIndex: active ? 2 : 1 }]}>
+    <Animated.View style={[StyleSheet.absoluteFill, { opacity }]} needsOffscreenAlphaCompositing>
       {isVideoUrl(item) ? (
-        <BgVideo uri={resolveMediaUrl(item)} active={active && !paused} loop={loop} onEnded={active ? onEnded : undefined} />
+        <BgVideo uri={resolveMediaUrl(item)} playing={playing} round={round} onReady={ready} onEnded={onEnded} />
       ) : (
-        <Image source={source} style={StyleSheet.absoluteFill} contentFit="cover" priority={index === 0 ? "high" : "normal"} />
+        <Image
+          source={typeof item === "string" ? { uri: resolveMediaUrl(item) } : item}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+          priority="high"
+          onDisplay={ready}
+        />
       )}
     </Animated.View>
   );
 }
 
 /**
- * The slider's clock: which slide shows, and `advance` for a video that ends. Images stay
- * 2.5 s; a video plays to its end, capped at 15 s.
+ * The slides of the hero slider (also used by HeroMediaStrip); `slides` comes from useHeroSlides.
+ * They lie on each other in a fixed order, without zIndex: when that changes, Android takes a
+ * view out and puts it back, which shows as a black flash. So of two slides the lower one just
+ * stays and the upper one fades, in or out. The next slide loads once the current one is there.
+ * paused: the screen is covered by another one (the web unmounts it), so a video stops.
  */
-export function useHeroRotation(media, paused = false) {
-  const [index, setIndex] = useState(0);
-  const active = media.length > 0 ? index % media.length : 0;
-  const activeIsVideo = isVideoUrl(media[active]);
-
-  const advance = useCallback(() => {
-    setIndex((prev) => (prev + 1) % Math.max(media.length, 1));
-  }, [media.length]);
-
-  useEffect(() => {
-    if (paused || media.length <= 1) return undefined;
-    const timer = setTimeout(advance, activeIsVideo ? 15000 : 2500);
-    return () => clearTimeout(timer);
-  }, [active, activeIsVideo, media.length, advance, paused]);
-
-  return { active, advance };
+export function HeroSlides({ media, slides, paused = false }) {
+  const { shown, previous, wanted, round, ready, onReady, next } = slides;
+  const upcoming = wanted ?? (ready.includes(media[shown]) ? (shown + 1) % media.length : null);
+  return (
+    <>
+      {ready.includes(media[0]) || media[0] === DEFAULT_HERO_IMAGE ? null : (
+        <Image source={DEFAULT_HERO_IMAGE} style={StyleSheet.absoluteFill} contentFit="cover" priority="high" />
+      )}
+      {media.map((item, index) =>
+        index === shown || index === upcoming || ready.includes(item) ? (
+          <HeroSlide
+            key={`${index}-${item}`}
+            item={item}
+            visible={index === shown || (index === previous && index < shown)}
+            fades={previous !== null && index === Math.max(shown, previous)}
+            playing={index === shown && !paused}
+            round={round}
+            onReady={onReady}
+            onEnded={ready.includes(item) ? next : undefined}
+          />
+        ) : null
+      )}
+    </>
+  );
 }
 
 /**
  * images: landing settings festBannerImages. Render absolutely at the top of Home, behind
  * the header; `style` sets the height (360 plus the status bar inset). paused: Home is not
- * the focused screen.
+ * the focused screen, or the hero is scrolled out of sight.
  */
 function HomeHeroBackground({ images = [], style, paused = false }) {
   const media = useMemo(() => withDefaultHeroImage(images), [images]);
-  const { active, advance } = useHeroRotation(media, paused);
+  const slides = useHeroSlides(media, paused);
 
   return (
     <View style={[styles.root, style]} pointerEvents="none">
       <LinearGradient colors={["#1C170D", "#0B0B0B"]} style={StyleSheet.absoluteFill} />
       <View style={[StyleSheet.absoluteFill, styles.media]}>
-        {media.map((item, index) => (
-          <HeroSlide
-            key={`hero-bg-${index}-${typeof item === "string" ? item : "default"}`}
-            item={item}
-            index={index}
-            active={active === index}
-            loop={media.length === 1}
-            onEnded={advance}
-            paused={paused}
-          />
-        ))}
+        <HeroSlides media={media} slides={slides} paused={paused} />
         <LinearGradient
           colors={["rgba(11,11,11,0.7)", "rgba(11,11,11,0.12)", "rgba(11,11,11,0.25)", "rgba(11,11,11,0.55)"]}
           locations={[0, 0.38, 0.72, 1]}
-          style={[StyleSheet.absoluteFill, styles.wash]}
+          style={StyleSheet.absoluteFill}
         />
         <View style={styles.brand}>
           <Image source={WORDMARK} style={styles.wordmark} contentFit="contain" />
@@ -154,16 +209,15 @@ const styles = StyleSheet.create({
     zIndex: 0,
   },
   media: { backgroundColor: "#0f172b" },
-  wash: { zIndex: 3 },
-  brand: { position: "absolute", left: 20, bottom: 118, zIndex: 4, gap: 4 },
+  brand: { position: "absolute", left: 20, bottom: 118, gap: 4 },
   wordmark: {
     height: 32,
     width: 32 * WORDMARK_RATIO,
     filter: [{ dropShadow: { offsetX: 0, offsetY: 4, standardDeviation: 18, color: "rgba(0,0,0,0.6)" } }],
   },
   tagline: {
-    fontSize: 22,
-    lineHeight: 25.3,
+    fontSize: 20,
+    lineHeight: 23,
     fontWeight: "800",
     color: "#ffffff",
     textShadowColor: "rgba(0,0,0,0.6)",

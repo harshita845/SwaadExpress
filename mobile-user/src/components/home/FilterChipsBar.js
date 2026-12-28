@@ -1,4 +1,4 @@
-// Home.jsx filter chip row (web L2357-2420): FILTERS opens the sheet; the quick chips
+// Home.jsx filter chip row, in the web's phone sizes: FILTERS opens the sheet; the quick chips
 // toggle a filter and refetch straight away.
 import { LinearGradient } from "expo-linear-gradient";
 import { MapPin, SlidersHorizontal } from "lucide-react-native";
@@ -33,7 +33,7 @@ function FilterChipsBar({ activeFilters, onOpenFilters, onToggleQuickFilter }) {
           onPress={onOpenFilters}
           style={[styles.chip, styles.filtersChip, { backgroundColor: isDark ? "#1a1a1a" : "#ffffff" }]}
         >
-          <SlidersHorizontal size={16} color="#8C6914" />
+          <SlidersHorizontal size={14} color="#8C6914" />
           <Text style={styles.filtersText}>FILTERS</Text>
         </ScalePressable>
         {QUICK_FILTERS.map((filter) => {
@@ -86,19 +86,17 @@ export default memo(FilterChipsBar);
 
 const styles = StyleSheet.create({
   bar: { borderBottomWidth: 1 },
-  // Web: px-4 inside a -mx-4 strip, so the chips start at the screen edge.
-  row: { paddingVertical: 10, gap: 8, alignItems: "center" },
+  row: { paddingHorizontal: 16, paddingVertical: 8, gap: 8, alignItems: "center" },
   chip: {
-    height: 40,
-    paddingHorizontal: 16,
-    borderRadius: 14,
+    height: 36,
+    paddingHorizontal: 12,
+    borderRadius: 12,
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: 6,
     overflow: "hidden",
   },
   filtersChip: {
-    gap: 6,
     borderWidth: 1.5,
     borderColor: "#D4AF37",
     boxShadow: "0px 8px 18px -14px rgba(140,105,20,0.6)",
@@ -109,7 +107,7 @@ const styles = StyleSheet.create({
     borderColor: "#B8902A",
     boxShadow: "0px 10px 20px -12px rgba(140,105,20,0.9)",
   },
-  activeFill: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, alignSelf: "stretch" },
-  filtersText: { fontSize: 12, fontWeight: "700", letterSpacing: -0.3, color: "#8C6914" },
+  activeFill: { flex: 1, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, alignSelf: "stretch" },
+  filtersText: { fontSize: 11, fontWeight: "700", letterSpacing: -0.28, color: "#8C6914" },
   chipText: { fontSize: 12, fontWeight: "700", letterSpacing: -0.3 },
 });

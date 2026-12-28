@@ -380,9 +380,9 @@ const styles = StyleSheet.create({
     boxShadow: "0px 1px 2px rgba(0,0,0,0.05)",
   },
   countText: { fontSize: 14, fontWeight: "600" },
-  stateText: { paddingVertical: 80, textAlign: "center" },
+  stateText: { paddingVertical: 80, fontSize: 16, textAlign: "center" },
   emptyBox: { borderRadius: 24, borderWidth: 1, borderStyle: "dashed", paddingHorizontal: 24, paddingVertical: 64 },
-  emptyText: { textAlign: "center" },
+  emptyText: { fontSize: 16, textAlign: "center" },
   card: { borderRadius: 30, borderWidth: 1, overflow: "hidden" },
   cardImage: { height: 256, overflow: "hidden" },
   cardTopRow: {
@@ -400,8 +400,8 @@ const styles = StyleSheet.create({
   bookmarkBtn: { height: 40, width: 40, borderRadius: 999, alignItems: "center", justifyContent: "center" },
   cardImageBottom: { position: "absolute", left: 16, right: 16, bottom: 16 },
   reserveEyebrow: { marginBottom: 8, fontSize: 11, fontWeight: "600", letterSpacing: 3.5, color: "rgba(255,255,255,0.8)" },
-  offerText: { maxWidth: "85%", fontSize: 24, lineHeight: 28, fontWeight: "900", color: "#ffffff" },
-  cardBody: { padding: 20, gap: 16 },
+  offerText: { maxWidth: "85%", fontSize: 24, lineHeight: 30, fontWeight: "900", color: "#ffffff" },
+  cardBody: { padding: 20, paddingTop: 44, gap: 16 }, // the web's card leaves 24 between picture and text
   nameRow: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 12 },
   name: { fontSize: 22, lineHeight: 27, fontWeight: "900" },
   address: { marginTop: 8, fontSize: 14, lineHeight: 24 },

@@ -125,12 +125,6 @@ export function unifiedSearch(params = {}) {
   return api.get("/food/search/unified", { params });
 }
 
-// Public despite its name; replaces the web's undefined adminAPI.getPublicCategories
-// (Categories.jsx, ProfessionalSearch.jsx). Params: zoneId. data.categories.
-export function getSearchCategories(params = {}) {
-  return api.get("/food/search/categories/admin", { params });
-}
-
 // data.promocodeList
 export function getActivePromocodes(restaurantId) {
   return api.get(`/food/promocodes/restaurant/${restaurantId}`);

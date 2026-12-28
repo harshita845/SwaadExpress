@@ -50,7 +50,7 @@ export function SortSheet({ visible, onClose, draft, setDraft, onClearAll, onApp
                   : { borderColor: border },
               ]}
             >
-              <Text style={{ fontSize: 14, fontWeight: "500", color: active ? accent : isDark ? tw.gray300 : tw.gray700 }}>{option.label}</Text>
+              <Text style={{ fontSize: 14, lineHeight: 24, fontWeight: "500", color: active ? accent : isDark ? tw.gray300 : tw.gray700 }}>{option.label}</Text>
             </Pressable>
           );
         })}

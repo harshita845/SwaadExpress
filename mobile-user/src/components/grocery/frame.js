@@ -3,7 +3,7 @@
 import { router, usePathname } from "expo-router";
 import { ArrowLeft, ChevronDown, ChevronRight, Heart, Home, LayoutGrid, MapPin, Search, ShoppingBag, ShoppingCart, User } from "lucide-react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Screen from "../ui/Screen";
 import Text from "../ui/Text";
@@ -13,6 +13,9 @@ import ServiceSwitch from "./ServiceSwitch";
 import { useStore } from "./store";
 import { GButton, GoldFill, INK, Empty, Pop, usePalette, useTurns } from "./ui";
 
+/** Room between the title row and the page. */
+export const PAGE_TOP = 16;
+
 /** Goes back like the web: to `back` when given, else one step, else grocery home. */
 export function goBack(back) {
   if (back) router.navigate(back);
@@ -20,7 +23,7 @@ export function goBack(back) {
   else router.replace("/grocery");
 }
 
-export function RoundButton({ icon: Icon, onPress, label, gold, filled }) {
+export function RoundButton({ icon: Icon, onPress, label, gold, filled, size = 20 }) {
   const p = usePalette();
   return (
     <Pressable
@@ -31,14 +34,15 @@ export function RoundButton({ icon: Icon, onPress, label, gold, filled }) {
       style={[styles.round, gold ? { borderWidth: 0, overflow: "hidden" } : { borderColor: p.border, backgroundColor: p.card }]}
     >
       {gold ? <GoldFill radius={20} /> : null}
-      <Icon size={gold ? 16 : 18} color={gold ? INK : p.text} fill={filled || "transparent"} />
+      <Icon size={size} color={gold ? INK : p.text} fill={filled || "transparent"} />
     </Pressable>
   );
 }
 
 /**
  * Title row with a back button, then the page. `scroll={false}` when the screen brings its own
- * list; `bottom` is extra room at the end of the scroll for bars that float over it.
+ * list (which then starts with PAGE_TOP of room); `bottom` is extra room at the end of the scroll
+ * for bars that float over it.
  */
 export function GroceryScreen({ title, subtitle, back, action, children, scroll = true, bottom = 32, footer, overlay, refreshControl }) {
   const p = usePalette();
@@ -48,11 +52,11 @@ export function GroceryScreen({ title, subtitle, back, action, children, scroll 
       <View style={[styles.titleRow, { backgroundColor: p.page }]}>
         <RoundButton icon={ArrowLeft} label="Back" onPress={() => goBack(back)} />
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text numberOfLines={1} style={{ fontSize: 21, fontWeight: "800", color: p.text }}>
+          <Text numberOfLines={1} style={{ fontSize: 20, fontWeight: "800", color: p.text }}>
             {title}
           </Text>
           {subtitle ? (
-            <Text numberOfLines={1} style={{ fontSize: 13, color: p.soft }}>
+            <Text numberOfLines={1} style={{ fontSize: 14, color: p.soft }}>
               {subtitle}
             </Text>
           ) : null}
@@ -60,14 +64,16 @@ export function GroceryScreen({ title, subtitle, back, action, children, scroll 
         {action}
       </View>
       {scroll ? (
-        <ScrollView
-          style={{ flex: 1 }}
-          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: bottom }}
-          keyboardShouldPersistTaps="handled"
-          refreshControl={refreshControl}
-        >
-          {children}
-        </ScrollView>
+        <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+          <ScrollView
+            style={{ flex: 1 }}
+            contentContainerStyle={{ paddingHorizontal: 16, paddingTop: PAGE_TOP, paddingBottom: bottom }}
+            keyboardShouldPersistTaps="handled"
+            refreshControl={refreshControl}
+          >
+            {children}
+          </ScrollView>
+        </KeyboardAvoidingView>
       ) : (
         <View style={{ flex: 1 }}>{children}</View>
       )}
@@ -90,7 +96,7 @@ function PlaceButton() {
     >
       <View style={styles.pin}>
         <LinearGradient colors={["#F3D27A", "#B8902A"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-        <MapPin size={20} color="#0B0B0B" strokeWidth={2.4} />
+        <MapPin size={18} color="#0B0B0B" strokeWidth={2.4} />
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={styles.placeTitle}>
@@ -136,10 +142,10 @@ export function HomeTop({ off }) {
         </Pressable>
         <CartLink />
       </View>
-      <ServiceSwitch side="grocery" style={{ marginTop: 12 }} />
+      <ServiceSwitch side="grocery" style={{ marginTop: 10 }} />
       {off ? null : (
         <Pressable onPress={() => router.push("/grocery/search")} style={styles.searchLink} accessibilityRole="search" accessibilityLabel="Search groceries">
-          <Search size={20} color="#8C6914" strokeWidth={2.4} />
+          <Search size={18} color="#8C6914" strokeWidth={2.4} />
           <Text numberOfLines={1} style={{ fontSize: 13, fontWeight: "600", color: "#6a7282" }}>
             {hint ? "Search for " : "Search groceries"}
             {hint ? <Text style={{ fontSize: 13, fontWeight: "600", color: "#8C6914" }}>{hint}</Text> : null}
@@ -158,14 +164,14 @@ export function CartBar({ style }) {
     <Pressable onPress={() => router.push("/grocery/cart")} style={[styles.cartBar, style]} accessibilityRole="button" accessibilityLabel={`View cart, ${itemCount} items`}>
       <GoldFill radius={16} />
       <View style={styles.cartLeft}>
-        <ShoppingCart size={20} color={INK} />
-        <Text style={{ fontSize: 14, fontWeight: "800", color: INK }}>
+        <ShoppingCart size={18} color={INK} />
+        <Text style={{ fontSize: 13, fontWeight: "800", color: INK }}>
           {itemCount} item{itemCount > 1 ? "s" : ""}
-          {cart?.totals?.subtotal > 0 ? <Text style={{ fontSize: 14, fontWeight: "800", color: INK, opacity: savingCart ? 0.5 : 1 }}>{` · ${money(cart.totals.subtotal)}`}</Text> : null}
+          {cart?.totals?.subtotal > 0 ? <Text style={{ fontSize: 13, fontWeight: "800", color: INK, opacity: savingCart ? 0.5 : 1 }}>{` · ${money(cart.totals.subtotal)}`}</Text> : null}
         </Text>
       </View>
-      <View style={styles.cartLeft}>
-        <Text style={{ fontSize: 14, fontWeight: "800", color: INK }}>View cart</Text>
+      <View style={styles.cartRight}>
+        <Text style={{ fontSize: 13, fontWeight: "800", color: INK }}>View cart</Text>
         <ChevronRight size={16} color={INK} />
       </View>
     </Pressable>
@@ -176,7 +182,7 @@ export function CartBar({ style }) {
 export function FloatingCartBar() {
   const insets = useSafeAreaInsets();
   return (
-    <View pointerEvents="box-none" style={[styles.floating, { bottom: Math.max(insets.bottom, 16) }]}>
+    <View pointerEvents="box-none" style={[styles.floating, { bottom: Math.max(insets.bottom, 12) }]}>
       <CartBar />
     </View>
   );
@@ -198,8 +204,8 @@ export function GroceryTabBar({ state, emitter, navigateToTab }) {
   const insets = useSafeAreaInsets();
   const current = state.routes[state.index]?.name;
   return (
-    <View style={[styles.tabsWrap, { paddingBottom: Math.max(insets.bottom, 12), backgroundColor: p.page }]}>
-      <CartBar style={{ marginBottom: 8 }} />
+    <View style={[styles.tabsWrap, { paddingBottom: Math.max(insets.bottom, 10), backgroundColor: p.page }]}>
+      <CartBar style={{ marginBottom: 14 }} />
       <View style={[styles.tabs, { backgroundColor: p.isDark ? "#1a1a1a" : "#ffffff", borderColor: p.isDark ? "#1e2939" : "#ECE5D3" }]} accessibilityRole="tablist">
         {TABS.map(({ name, path, label, Icon }) => {
           const on = current === name;
@@ -226,8 +232,8 @@ export function GroceryTabBar({ state, emitter, navigateToTab }) {
                 { transform: [{ scale: pressed ? 0.95 : 1 }] },
               ]}
             >
-              <Icon size={20} color={color} />
-              <Text style={{ fontSize: 10, lineHeight: 12, fontWeight: on ? "700" : "600", color }}>{label}</Text>
+              <Icon size={19} color={color} />
+              <Text style={{ fontSize: 10, lineHeight: 10, fontWeight: on ? "700" : "600", color }}>{label}</Text>
             </Pressable>
           );
         })}
@@ -260,18 +266,19 @@ export function useIsTabScreen() {
 const styles = StyleSheet.create({
   round: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   titleRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12 },
-  homeTop: { borderBottomLeftRadius: 28, borderBottomRightRadius: 28, paddingHorizontal: 16, paddingBottom: 16 },
-  homeRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+  homeTop: { borderBottomLeftRadius: 24, borderBottomRightRadius: 24, paddingHorizontal: 16, paddingBottom: 12 },
+  homeRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
   place: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 8 },
-  pin: { width: 40, height: 40, borderRadius: 20, overflow: "hidden", alignItems: "center", justifyContent: "center" },
+  pin: { width: 36, height: 36, borderRadius: 18, overflow: "hidden", alignItems: "center", justifyContent: "center" },
   placeTitle: { flexDirection: "row", alignItems: "center", gap: 4 },
-  cartLink: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: "rgba(243,210,122,0.5)", alignItems: "center", justifyContent: "center" },
+  cartLink: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: "rgba(243,210,122,0.5)", alignItems: "center", justifyContent: "center" },
   badge: { position: "absolute", right: -4, top: -4, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 4, alignItems: "center", justifyContent: "center", overflow: "hidden" },
-  searchLink: { marginTop: 12, height: 48, flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 16, borderWidth: 1.5, borderColor: "rgba(212,175,55,0.8)", backgroundColor: "#ffffff", paddingHorizontal: 16 },
-  cartBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12, overflow: "hidden", boxShadow: "0px 18px 40px -14px rgba(0,0,0,0.6)" },
-  cartLeft: { flexDirection: "row", alignItems: "center", gap: 12 },
-  floating: { position: "absolute", left: 16, right: 16 },
+  searchLink: { marginTop: 10, height: 44, flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 16, borderWidth: 1.5, borderColor: "rgba(212,175,55,0.8)", backgroundColor: "#ffffff", paddingHorizontal: 14 },
+  cartBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, overflow: "hidden", boxShadow: "0px 16px 36px -14px rgba(0,0,0,0.55)" },
+  cartLeft: { flexDirection: "row", alignItems: "center", gap: 10 },
+  cartRight: { flexDirection: "row", alignItems: "center" },
+  floating: { position: "absolute", left: 12, right: 12 },
   tabsWrap: { paddingHorizontal: 12, paddingTop: 4 },
-  tabs: { height: 68, flexDirection: "row", alignItems: "center", gap: 4, borderRadius: 26, borderWidth: 1, paddingHorizontal: 6, boxShadow: "0px 14px 36px -16px rgba(23,19,11,0.35)" },
-  tab: { flex: 1, height: 54, minWidth: 0, alignItems: "center", justifyContent: "center", gap: 4, borderRadius: 20 },
+  tabs: { height: 60, flexDirection: "row", alignItems: "center", gap: 4, borderRadius: 22, borderWidth: 1, paddingHorizontal: 6, boxShadow: "0px 14px 36px -16px rgba(23,19,11,0.35)" },
+  tab: { flex: 1, height: 48, minWidth: 0, alignItems: "center", justifyContent: "center", gap: 1, borderRadius: 16 },
 });

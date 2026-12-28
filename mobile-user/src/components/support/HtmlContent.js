@@ -1,11 +1,13 @@
-// CMS HTML (dangerouslySetInnerHTML) rendered natively, styled like the web's Tailwind
-// `prose prose-slate` block on the legal pages.
+// CMS HTML (dangerouslySetInnerHTML) rendered natively, as the website's legal pages show it.
+// The web wraps it in `prose ...`, but the Tailwind typography plugin is not installed there, so those
+// classes do nothing: headings have the size and weight of the text, no margins, lists without markers
+// or indent, links like the surrounding text.
 import { memo, useMemo } from "react";
 import { Linking, Platform } from "react-native";
 import RenderHtml, { defaultSystemFonts } from "react-native-render-html";
 import { openLink } from "../../navigation/links";
-import { fontFamilyByWeight } from "../../theme/tokens";
-import { c } from "./palette";
+import { useTheme } from "../../theme/ThemeContext";
+import { brand, fontFamilyByWeight } from "../../theme/tokens";
 
 const POPPINS = Object.values(fontFamilyByWeight).filter((v, i, a) => a.indexOf(v) === i);
 const SYSTEM_FONTS = [...defaultSystemFonts, ...POPPINS];
@@ -14,10 +16,9 @@ const SYSTEM_FONTS = [...defaultSystemFonts, ...POPPINS];
 // which React 19 ignores, so they are passed explicitly.
 const ENGINE_DEFAULTS = {
   htmlParserOptions: { decodeEntities: true },
-  emSize: 14,
+  emSize: 16,
   ignoredDomTags: [],
   ignoredStyles: [],
-  classesStyles: {},
   enableUserAgentStyles: true,
   enableCSSInlineProcessing: true,
   customHTMLElementModels: {},
@@ -39,52 +40,63 @@ function onLinkPress(href) {
   openLink(href);
 }
 
-const heading = (size, lineHeight, marginTop, marginBottom, color) => ({
-  fontSize: size,
-  lineHeight,
-  marginTop,
-  marginBottom,
-  color,
-  fontFamily: fontFamilyByWeight["900"],
-  fontWeight: "normal",
-});
+const REGULAR = { fontFamily: fontFamilyByWeight["400"], fontWeight: "normal" };
+const BOLD = { fontFamily: fontFamilyByWeight["700"], fontWeight: "normal" };
+const RESET = { marginTop: 0, marginBottom: 0, paddingLeft: 0 };
+const HEADING = { ...RESET, ...REGULAR, fontSize: 16, lineHeight: 24 };
+const LIST = { ...RESET, listStyleType: "none" };
 
-function HtmlContent({ html, width, isDark, linkColor }) {
-  const styles = useMemo(() => {
-    const body = isDark ? c.slate300 : c.slate700;
-    const p = isDark ? c.gray400 : c.gray600;
-    const head = isDark ? "#ffffff" : c.gray900;
-    const strong = isDark ? "#ffffff" : c.gray900;
-    return {
-      baseStyle: { fontSize: 16, lineHeight: 28, color: body, fontFamily: fontFamilyByWeight["400"] },
+// The admin's editor writes a heading as <span class="bg-amber-100/50 px-2 py-0.5 rounded-md inline-block">
+// (a soft yellow label). Text inside text can't have padding or round corners, so it becomes its own box.
+const CLASSES_STYLES = {
+  "inline-block": { alignSelf: "flex-start" },
+  "px-2": { paddingLeft: 8, paddingRight: 8 },
+  "py-0.5": { paddingTop: 2, paddingBottom: 2 },
+  "py-1": { paddingTop: 4, paddingBottom: 4 },
+  "rounded-md": { borderRadius: 8 },
+  "bg-amber-100/70": { backgroundColor: "rgba(254,243,198,0.7)", color: brand.plumText },
+  "bg-amber-100/50": { backgroundColor: "rgba(254,243,198,0.5)", color: brand.plumText },
+  "bg-amber-100/30": { backgroundColor: "rgba(254,243,198,0.3)", color: brand.plumText },
+};
+const DOM_VISITORS = {
+  onElement(element) {
+    if (element.name === "span" && /(^|\s)inline-block(\s|$)/.test(element.attribs?.class || "")) element.name = "div";
+  },
+};
+// <p><br></p> is one empty line on the website; as a line break it would be taller here.
+const oneLineGaps = (html) => String(html || "").replace(/<p>\s*<br\s*\/?>\s*<\/p>/gi, "<p>\u200B</p>");
+
+function HtmlContent({ html, width }) {
+  const { colors } = useTheme();
+  const text = colors.foreground;
+  const styles = useMemo(
+    () => ({
+      baseStyle: { ...REGULAR, fontSize: 16, lineHeight: 24, color: text },
       tagsStyles: {
-        p: { color: p, marginTop: 20, marginBottom: 20, lineHeight: 28 },
-        h1: heading(36, 40, 0, 32, head),
-        h2: heading(24, 32, 48, 24, head),
-        h3: heading(20, 32, 32, 12, head),
-        h4: heading(16, 24, 24, 8, head),
-        h5: heading(16, 24, 24, 8, head),
-        h6: heading(16, 24, 24, 8, head),
-        strong: { color: strong, fontFamily: fontFamilyByWeight["600"], fontWeight: "normal" },
-        b: { color: strong, fontFamily: fontFamilyByWeight["600"], fontWeight: "normal" },
-        a: { color: linkColor, textDecorationLine: "underline", fontFamily: fontFamilyByWeight["500"] },
-        ul: { marginTop: 20, marginBottom: 20, paddingLeft: 26 },
-        ol: { marginTop: 20, marginBottom: 20, paddingLeft: 26 },
-        li: { color: p, marginTop: 8, marginBottom: 8 },
-        blockquote: {
-          borderLeftWidth: 4,
-          borderLeftColor: isDark ? c.slate700 : c.slate200,
-          paddingLeft: 16,
-          marginTop: 28,
-          marginBottom: 28,
-          fontStyle: "italic",
-          color: strong,
-        },
-        hr: { marginTop: 48, marginBottom: 48, height: 1, backgroundColor: isDark ? c.slate700 : c.slate200 },
-        img: { marginTop: 32, marginBottom: 32 },
+        p: RESET,
+        div: RESET,
+        h1: HEADING,
+        h2: HEADING,
+        h3: HEADING,
+        h4: HEADING,
+        h5: HEADING,
+        h6: HEADING,
+        strong: BOLD,
+        b: BOLD,
+        // No slanted font file on the website and font-synthesis: none, so <em> is upright there.
+        em: { fontStyle: "normal" },
+        i: { fontStyle: "normal" },
+        a: { color: text, textDecorationLine: "none" },
+        ul: LIST,
+        ol: LIST,
+        li: RESET,
+        blockquote: { ...RESET, marginLeft: 0, marginRight: 0 },
+        hr: { ...RESET, height: 1, backgroundColor: colors.border },
+        img: RESET,
       },
-    };
-  }, [isDark, linkColor]);
+    }),
+    [text, colors.border],
+  );
 
   const renderersProps = useMemo(
     () => ({
@@ -94,7 +106,7 @@ function HtmlContent({ html, width, isDark, linkColor }) {
     [],
   );
 
-  const source = useMemo(() => ({ html: String(html || "") }), [html]);
+  const source = useMemo(() => ({ html: oneLineGaps(html) }), [html]);
 
   return (
     <RenderHtml
@@ -103,6 +115,8 @@ function HtmlContent({ html, width, isDark, linkColor }) {
       source={source}
       baseStyle={styles.baseStyle}
       tagsStyles={styles.tagsStyles}
+      classesStyles={CLASSES_STYLES}
+      domVisitors={DOM_VISITORS}
       renderersProps={renderersProps}
       defaultTextProps={{ selectable: false, allowFontScaling: true }}
     />

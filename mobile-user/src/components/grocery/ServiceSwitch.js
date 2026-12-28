@@ -31,7 +31,7 @@ export default function ServiceSwitch({ side, foodPath = "/", groceryPath = "/gr
             onPress={() => {
               if (!on) router.navigate(path);
             }}
-            style={[styles.option, labels === "icons" && styles.iconOnly]}
+            style={[styles.option, labels !== "icons" && styles.wide]}
           >
             {on ? <GoldFill radius={999} /> : null}
             <Icon size={16} strokeWidth={2.3} color={on ? INK : "#e5e5e5"} />
@@ -53,7 +53,6 @@ const styles = StyleSheet.create({
     padding: 4,
   },
   option: {
-    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -63,6 +62,6 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     overflow: "hidden",
   },
-  iconOnly: { flex: 0, paddingHorizontal: 12 },
+  wide: { flex: 1 },
   label: { fontSize: 13, fontWeight: "700" },
 });

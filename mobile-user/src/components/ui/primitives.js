@@ -241,6 +241,7 @@ const styles = StyleSheet.create({
   },
   input: {
     height: 36,
+    paddingVertical: 0,
     borderRadius: radius.md,
     borderWidth: 1,
     paddingHorizontal: 12,

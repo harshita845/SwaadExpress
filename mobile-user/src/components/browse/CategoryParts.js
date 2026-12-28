@@ -148,12 +148,13 @@ function Chip({ label, Icon, active, onPress }) {
       onPress={onPress}
       style={({ pressed }) => [
         styles.chip,
+        Icon && styles.chipWithIcon,
         active
           ? { backgroundColor: pressed ? colors.secondary : colors.primary, borderColor: colors.primary }
           : { backgroundColor: pressed ? (isDark ? tw.gray800 : tw.gray50) : isDark ? "#1a1a1a" : "#ffffff", borderColor: isDark ? tw.gray800 : tw.gray200 },
       ]}
     >
-      {Icon ? <Icon size={14} color={active ? "#ffffff" : isDark ? "#ffffff" : tw.gray900} /> : null}
+      {Icon ? <Icon size={16} color={active ? "#ffffff" : isDark ? "#ffffff" : tw.gray900} /> : null}
       <Text style={{ fontSize: 12, fontWeight: "700", color: fg }}>{label}</Text>
     </Pressable>
   );
@@ -181,10 +182,11 @@ export function CategoryFilterChips({ activeFilters, onToggle, onOpenFilters }) 
           onPress={onOpenFilters}
           style={({ pressed }) => [
             styles.chip,
+            styles.chipWithIcon,
             { backgroundColor: pressed ? (isDark ? tw.gray800 : tw.gray50) : isDark ? "#1a1a1a" : "#ffffff", borderColor: isDark ? tw.gray800 : tw.gray200 },
           ]}
         >
-          <SlidersHorizontal size={14} color={isDark ? "#ffffff" : tw.gray900} />
+          <SlidersHorizontal size={16} color={isDark ? "#ffffff" : tw.gray900} />
           <Text style={{ fontSize: 12, fontWeight: "700", color: isDark ? "#ffffff" : "#000000" }}>Filters</Text>
         </Pressable>
         {ROW1.map((f) => (
@@ -245,7 +247,7 @@ export const MatchedDishCard = memo(function MatchedDishCard({ row, isClosed, gr
       <View style={{ flex: 1, paddingVertical: 4, minWidth: 0 }}>
         <View style={{ flexDirection: "row", marginBottom: 6 }}>
           <View style={[styles.pill, { backgroundColor: isDark ? "rgba(80,7,36,0.3)" : "#F7F3EC" }]}>
-            <Text numberOfLines={1} style={{ fontSize: 9, fontWeight: "700", letterSpacing: 0.9, color: isDark ? "#A8834A" : "#5A421F" }}>
+            <Text numberOfLines={1} style={{ fontSize: 9, fontWeight: "700", letterSpacing: 0.45, color: isDark ? "#A8834A" : "#5A421F" }}>
               {String(row.name || "").toUpperCase()}
             </Text>
           </View>
@@ -340,7 +342,7 @@ export const CategoryRestaurantCard = memo(function CategoryRestaurantCard({ res
           </View>
           <View style={{ padding: 16, backgroundColor: isDark ? "#1a1a1a" : "#ffffff" }}>
             <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 8, marginBottom: 8 }}>
-              <Text numberOfLines={1} style={{ flex: 1, fontSize: 16, fontWeight: "700", color: isDark ? "#ffffff" : tw.gray900 }}>
+              <Text numberOfLines={1} style={{ flex: 1, fontSize: 16, lineHeight: 20, fontWeight: "700", color: isDark ? "#ffffff" : tw.gray900 }}>
                 {restaurant.name}
               </Text>
               <View style={[styles.ratingBadge, shadow.sm]}>
@@ -443,7 +445,7 @@ export function CategoryFilterSheet({ visible, onClose, sortBy, setSortBy, activ
           color={active ? colors.primary : starFill ? (isDark ? tw.gray500 : tw.gray400) : isDark ? tw.gray400 : tw.gray600}
           fill={starFill && active ? colors.primary : "transparent"}
         />
-        <Text style={{ fontSize: 14, fontWeight: "500", color: active ? colors.primary : idleText }}>{label}</Text>
+        <Text style={{ fontSize: 14, fontWeight: "500", textAlign: "center", color: active ? colors.primary : idleText }}>{label}</Text>
       </Pressable>
     );
   };
@@ -452,7 +454,7 @@ export function CategoryFilterSheet({ visible, onClose, sortBy, setSortBy, activ
     const active = activeFilters.has(id);
     return (
       <Pressable key={id} onPress={() => onToggle(id)} style={[styles.optionRow, { borderColor: border }, active && greenActive]}>
-        <Text style={{ fontSize: 14, fontWeight: "500", color: active ? colors.primary : idleText }}>{label}</Text>
+        <Text style={{ fontSize: 14, lineHeight: 24, fontWeight: "500", color: active ? colors.primary : idleText }}>{label}</Text>
       </Pressable>
     );
   };
@@ -483,7 +485,7 @@ export function CategoryFilterSheet({ visible, onClose, sortBy, setSortBy, activ
               >
                 {active ? <View style={[styles.tabIndicator, { backgroundColor: colors.primary }]} /> : null}
                 <Icon size={20} strokeWidth={1.5} color={active ? colors.primary : isDark ? tw.gray400 : tw.gray500} />
-                <Text style={{ fontSize: 12, fontWeight: "500", textAlign: "center", color: active ? colors.primary : isDark ? tw.gray400 : tw.gray500 }}>
+                <Text style={{ fontSize: 12, lineHeight: 15, fontWeight: "500", textAlign: "center", color: active ? colors.primary : isDark ? tw.gray400 : tw.gray500 }}>
                   {tab.label}
                 </Text>
               </Pressable>
@@ -511,7 +513,7 @@ export function CategoryFilterSheet({ visible, onClose, sortBy, setSortBy, activ
                     onPress={() => setSortBy(option.id)}
                     style={[styles.optionRow, { borderColor: border }, active && primaryActive]}
                   >
-                    <Text style={{ fontSize: 14, fontWeight: "500", color: active ? (isDark ? "#05df72" : tw.green600) : idleText }}>{option.label}</Text>
+                    <Text style={{ fontSize: 14, lineHeight: 24, fontWeight: "500", color: active ? (isDark ? "#05df72" : tw.green600) : idleText }}>{option.label}</Text>
                   </Pressable>
                 );
               })}
@@ -554,10 +556,10 @@ export function CategoryFilterSheet({ visible, onClose, sortBy, setSortBy, activ
               <Text style={{ fontSize: 18, fontWeight: "600", color: titleColor }}>Trust Markers</Text>
               <View style={{ gap: 12 }}>
                 <View style={[styles.optionRow, { borderColor: border }]}>
-                  <Text style={{ fontSize: 14, fontWeight: "500", color: idleText }}>Top Rated</Text>
+                  <Text style={{ fontSize: 14, lineHeight: 24, fontWeight: "500", color: idleText }}>Top Rated</Text>
                 </View>
                 <View style={[styles.optionRow, { borderColor: border }]}>
-                  <Text style={{ fontSize: 14, fontWeight: "500", color: idleText }}>Trusted by 1000+ users</Text>
+                  <Text style={{ fontSize: 14, lineHeight: 24, fontWeight: "500", color: idleText }}>Trusted by 1000+ users</Text>
                 </View>
               </View>
             </View>
@@ -584,12 +586,14 @@ const styles = StyleSheet.create({
   center: { alignItems: "center", justifyContent: "center" },
   searchRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, paddingVertical: 8, borderBottomWidth: 1 },
   backBtn: { width: 32, height: 32, borderRadius: 999, alignItems: "center", justifyContent: "center" },
-  searchInput: { height: 36, borderRadius: 8, borderWidth: 1, paddingLeft: 32, paddingRight: 12, fontSize: 12 },
+  searchInput: { height: 36, paddingVertical: 0, borderRadius: 8, borderWidth: 1, paddingLeft: 32, paddingRight: 12, fontSize: 12 },
   rail: { borderBottomWidth: 1 },
   railItem: { alignItems: "center", gap: 6, paddingBottom: 8 },
   railCircle: { width: 64, height: 64, borderRadius: 999, borderWidth: 2, overflow: "hidden" },
   chipRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingBottom: 4 },
   chip: { height: 28, paddingHorizontal: 10, borderRadius: 6, borderWidth: 1, flexDirection: "row", alignItems: "center", gap: 6 },
+  // The website's Button gives every button with an icon 12 px sides and a 16 px icon.
+  chipWithIcon: { paddingHorizontal: 12 },
   dishCard: { flexDirection: "row", gap: 12, borderWidth: 1, padding: 8, borderRadius: 16, ...shadow.sm },
   dishImage: { width: 96, height: 96, borderRadius: 12, overflow: "hidden", borderWidth: 1 },
   vegDotBox: {

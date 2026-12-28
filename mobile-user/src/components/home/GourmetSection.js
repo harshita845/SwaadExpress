@@ -21,7 +21,13 @@ const GourmetCard = memo(function GourmetCard({ restaurant }) {
       style={[styles.card, { backgroundColor: isDark ? "#1a1a1a" : "#ffffff", borderColor: isDark ? tw.gray800 : tw.gray100 }]}
     >
       <View style={[styles.media, { backgroundColor: isDark ? tw.gray900 : tw.gray50 }]}>
-        <RestaurantImageCarousel restaurant={restaurant} showRecommended={false} height={128} radiusStyle={styles.topRadius} />
+        <RestaurantImageCarousel
+          restaurant={restaurant}
+          showRecommended={false}
+          swipe={false}
+          height={128}
+          radiusStyle={styles.topRadius}
+        />
         <View style={styles.rating} pointerEvents="none">
           <Star size={12} color={colors.primary} fill={colors.primary} />
           <Text style={styles.ratingText}>{Number(restaurant.rating || 0).toFixed(1)}</Text>

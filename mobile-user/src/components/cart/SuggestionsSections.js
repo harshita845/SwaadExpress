@@ -237,7 +237,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     ...shadow.md,
   },
-  moreName: { fontSize: 12, fontWeight: "600", lineHeight: 16 },
+  moreName: { fontSize: 12, fontWeight: "600", lineHeight: 15 },
   moreDesc: { fontSize: 11, marginTop: 2 },
   morePrice: { fontSize: 12, fontWeight: "700", marginTop: 6 },
   addonHeader: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 12 },

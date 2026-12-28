@@ -403,6 +403,7 @@ const styles = StyleSheet.create({
   searchIcon: { position: "absolute", left: 20, zIndex: 1 },
   input: {
     height: 52,
+    paddingVertical: 0,
     borderWidth: 1,
     borderRadius: 16,
     paddingLeft: 56,

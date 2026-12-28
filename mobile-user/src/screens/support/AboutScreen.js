@@ -183,13 +183,13 @@ export default function AboutScreen() {
                   </View>
                 </FadeIn>
                 <FadeIn delay={300} duration={500} offset={10}>
-                  <Text style={[styles.appName, { color: titleColor }]}>{appName}</Text>
+                  <Text style={[styles.appName, { color: titleColor }, !aboutData.version && { marginBottom: 16 }]}>{appName}</Text>
                 </FadeIn>
-                <FadeIn delay={400} duration={500} offset={10}>
-                  <Text style={[styles.version, { color: isDark ? c.gray400 : c.gray600 }]}>
-                    {aboutData.version ? `Version ${aboutData.version}` : " "}
-                  </Text>
-                </FadeIn>
+                {aboutData.version ? (
+                  <FadeIn delay={400} duration={500} offset={10}>
+                    <Text style={[styles.version, { color: isDark ? c.gray400 : c.gray600 }]}>Version {aboutData.version}</Text>
+                  </FadeIn>
+                ) : null}
                 <FadeIn delay={500} duration={500} offset={10}>
                   <Text style={[styles.description, { color: isDark ? c.gray300 : c.gray700 }]}>
                     {aboutData.description

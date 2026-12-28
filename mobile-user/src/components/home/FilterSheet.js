@@ -43,7 +43,7 @@ function RowOption({ label, selected, onPress }) {
   const c = useOptionColors(selected);
   return (
     <Pressable onPress={onPress} style={[styles.rowOption, c.box]}>
-      <Text style={[styles.optionText, styles.left, c.text]}>{label}</Text>
+      <Text style={[styles.optionText, styles.left, styles.rowText, c.text]}>{label}</Text>
     </Pressable>
   );
 }
@@ -286,6 +286,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   optionText: { fontSize: 14, fontWeight: "500", textAlign: "center" },
+  // An inline span inside a 16 px button on the website, so its line is 24 high.
+  rowText: { lineHeight: 24 },
   left: { textAlign: "left" },
   footer: { flexDirection: "row", alignItems: "center", gap: 16, paddingHorizontal: 16, paddingVertical: 16, borderTopWidth: 1 },
   closeBtn: { flex: 1, paddingVertical: 12, alignItems: "center" },

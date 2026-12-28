@@ -17,7 +17,7 @@ export default function NoteSection({
   return (
     <>
       <View style={[p.cardStyle, styles.row]}>
-        <Pressable onPress={onToggleNoteInput} style={[styles.pill, { flex: 1, borderColor: p.border }]}>
+        <Pressable onPress={onToggleNoteInput} style={[styles.pill, { borderColor: p.border }]}>
           <Utensils size={16} color={p.t600} />
           <Text numberOfLines={1} style={[styles.pillText, { color: p.isDark ? "#d1d5dc" : "#4a5565", flex: 1 }]}>
             {restaurantNote || "Add note for restaurant"}
@@ -73,7 +73,8 @@ export default function NoteSection({
 }
 
 const styles = StyleSheet.create({
-  row: { paddingVertical: 16, flexDirection: "row", gap: 12 },
+  // One under the other below 640 px, like the website (flex-col sm:flex-row).
+  row: { paddingVertical: 16, gap: 12 },
   pill: {
     flexDirection: "row",
     alignItems: "center",

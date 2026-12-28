@@ -21,7 +21,7 @@ import { c, formatEnUsLongDate } from "./palette";
  * onBack: header back action (each web page has its own handleBack)
  */
 export default function LegalPage({ pageKey, defaultTitle, tagline, EmptyIcon, onBack }) {
-  const { colors, isDark } = useTheme();
+  const { isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const [loading, setLoading] = useState(true);
@@ -98,12 +98,7 @@ export default function LegalPage({ pageKey, defaultTitle, tagline, EmptyIcon, o
             ]}
           >
             {page.content ? (
-              <HtmlContent
-                html={page.content}
-                width={htmlWidth}
-                isDark={isDark}
-                linkColor={isDark ? colors.primary : brand.brandAccent}
-              />
+              <HtmlContent html={page.content} width={htmlWidth} />
             ) : (
               <View style={styles.empty}>
                 <EmptyIcon size={64} color={isDark ? c.gray800 : c.gray100} style={styles.emptyIcon} />
@@ -141,7 +136,7 @@ const styles = StyleSheet.create({
     zIndex: 50,
   },
   backBtn: { width: 40, height: 40, borderRadius: 9999, alignItems: "center", justifyContent: "center" },
-  title: { fontSize: 20, fontWeight: "900", letterSpacing: -0.5, lineHeight: 24 },
+  title: { fontSize: 20, fontWeight: "900", letterSpacing: -0.5, lineHeight: 20 },
   tagline: {
     fontSize: 10,
     color: c.gray400,

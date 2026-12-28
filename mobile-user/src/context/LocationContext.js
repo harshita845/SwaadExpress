@@ -894,12 +894,19 @@ export function LocationProvider({ children }) {
         Math.abs(prev.latitude - lat) > 0.0001 ||
         Math.abs(prev.longitude - lng) > 0.0001;
       if (changed) {
-        prevZoneCoordsRef.current = { latitude: lat, longitude: lng };
         setZoneStatus("loading");
         clearTimeout(zoneDebounceRef.current);
-        zoneDebounceRef.current = setTimeout(() => detectZone(lat, lng), 350);
+        const detect = () => {
+          prevZoneCoordsRef.current = { latitude: lat, longitude: lng };
+          detectZone(lat, lng);
+        };
+        // The first position is looked up at once; later ones wait until the position settles.
+        if (prev.latitude === null) detect();
+        else zoneDebounceRef.current = setTimeout(detect, 350);
       }
     } else {
+      // A position that comes back later is looked up again.
+      prevZoneCoordsRef.current = { latitude: null, longitude: null };
       const saved = storedZoneRef.current;
       if (saved.zoneId) {
         setZoneId(saved.zoneId);
@@ -929,6 +936,11 @@ export function LocationProvider({ children }) {
     });
   }, [zoneId, rawLat, rawLng]);
 
+  // A position whose zone is not known yet counts as loading from its very first render: screens
+  // would otherwise ask for everything twice, once without and once with the zone.
+  const hasPosition = Number.isFinite(rawLat) && Number.isFinite(rawLng);
+  const zoneNotKnownYet = hydrated && !zoneId && (zoneStatus === "loading" || (zoneStatus === "IDLE" && hasPosition));
+
   const value = useMemo(
     () => ({
       ready: hydrated,
@@ -936,7 +948,7 @@ export function LocationProvider({ children }) {
       effectiveLocation,
       storedLocation,
       deliveryAddressMode,
-      loading: loading || zoneLoading,
+      loading: loading || zoneLoading || zoneNotKnownYet,
       error: error || zoneError,
       permissionGranted,
       zoneId,
@@ -969,6 +981,7 @@ export function LocationProvider({ children }) {
       deliveryAddressMode,
       loading,
       zoneLoading,
+      zoneNotKnownYet,
       error,
       zoneError,
       permissionGranted,

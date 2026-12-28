@@ -89,7 +89,7 @@ export default function OffersScreen() {
 
           {error && !loading ? (
             <View style={styles.errorBox}>
-              <Text style={{ textAlign: "center", color: isDark ? "#ff6467" : tw.red500 }}>{error}</Text>
+              <Text style={{ fontSize: 16, textAlign: "center", color: isDark ? "#ff6467" : tw.red500 }}>{error}</Text>
               <Button title="Retry" onPress={fetchOffers} style={{ marginTop: 16 }} />
             </View>
           ) : null}
@@ -296,7 +296,8 @@ const styles = StyleSheet.create({
     borderStyle: "dashed",
     borderColor: "#D4AF37",
     borderRadius: 20,
-    padding: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 40,
     gap: 8,
     boxShadow: "0px 14px 30px -22px rgba(140,105,20,0.6)",
   },

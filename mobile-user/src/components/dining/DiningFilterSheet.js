@@ -128,7 +128,7 @@ export default function DiningFilterSheet({
                       onPress={() => onChangeSort(option.id)}
                       style={[styles.rowOption, optionStyle(active)]}
                     >
-                      <OptionLabel active={active}>{option.label}</OptionLabel>
+                      <OptionLabel active={active} style={styles.rowText}>{option.label}</OptionLabel>
                     </Pressable>
                   );
                 })}
@@ -203,7 +203,7 @@ export default function DiningFilterSheet({
                       onPress={() => onToggleFilter(option.id)}
                       style={[styles.priceOption, optionStyle(active, colors.primary + "1A")]}
                     >
-                      <OptionLabel active={active}>{option.label}</OptionLabel>
+                      <OptionLabel active={active} style={styles.rowText}>{option.label}</OptionLabel>
                     </Pressable>
                   );
                 })}
@@ -288,6 +288,8 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: 18, fontWeight: "600", marginBottom: 16 },
   rowOption: { paddingHorizontal: 16, paddingVertical: 12, borderRadius: 12, borderWidth: 1 },
   optionText: { fontSize: 14, fontWeight: "500" },
+  // An inline span inside a 16 px button on the website, so its line is 24 high.
+  rowText: { lineHeight: 24 },
   grid2: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
   tile: {
     alignItems: "center",

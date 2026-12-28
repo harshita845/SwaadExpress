@@ -1,12 +1,11 @@
 // Port of Frontend/src/modules/Food/pages/user/Categories.jsx ("All Categories").
-// The web calls the undefined adminAPI.getPublicCategories (always "No results found");
-// the working public endpoint getSearchCategories is used instead, as in docs/API_MAP.md.
+// Same list, in the same order, as the category row on the home page (and as the website).
 import { router } from "expo-router";
 import { ArrowLeft, Grid2x2, Search } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Animated, FlatList, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { getSearchCategories } from "../../api";
+import { getPublicCategories } from "../../api";
 import { AppImage, Screen, Skeleton, Text, inputFont } from "../../components/ui";
 import { useAppLocation } from "../../context/LocationContext";
 import { useAppBack } from "../../navigation/back";
@@ -54,7 +53,7 @@ function CategoryTile({ category, index, size }) {
         >
           <AppImage src={category.image} width={size} style={StyleSheet.absoluteFill} />
         </View>
-        <Text style={{ fontSize: 11, fontWeight: "700", textAlign: "center", lineHeight: 13, color: isDark ? tw.gray300 : "#404040" }}>
+        <Text style={{ fontSize: 11, fontWeight: "700", textAlign: "center", lineHeight: 13.75, color: isDark ? tw.gray300 : "#404040" }}>
           {category.name}
         </Text>
       </Pressable>
@@ -79,8 +78,8 @@ export default function CategoriesScreen() {
     (async () => {
       try {
         setLoading(true);
-        const res = await getSearchCategories(zoneId ? { zoneId } : {});
-        const list = res?.data?.categories || [];
+        const data = await getPublicCategories(zoneId || null);
+        const list = Array.isArray(data) ? data : data?.categories || [];
         if (!cancelled && Array.isArray(list)) {
           setCategories(
             list.map((cat, idx) => ({
@@ -162,7 +161,7 @@ export default function CategoriesScreen() {
         </Pressable>
         <View style={{ flex: 1 }}>
           <Text style={{ fontSize: 20, fontWeight: "700", letterSpacing: -0.5, color: neutral900 }}>All Categories</Text>
-          <Text style={{ fontSize: 10, fontWeight: "700", letterSpacing: 1, lineHeight: 12, marginTop: 4, color: isDark ? tw.gray400 : "#737373" }}>
+          <Text style={{ fontSize: 10, fontWeight: "700", letterSpacing: 1, lineHeight: 10, marginTop: 4, color: isDark ? tw.gray400 : "#737373" }}>
             {"WHAT'S ON YOUR MIND?"}
           </Text>
         </View>

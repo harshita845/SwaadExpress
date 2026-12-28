@@ -251,7 +251,7 @@ const styles = StyleSheet.create({
   field: { width: "50%", gap: 4, paddingRight: 8 },
   fieldLabel: { fontSize: 10, fontWeight: "700", letterSpacing: 0.5 },
   fieldRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  fieldValue: { fontSize: 14, fontWeight: "700" },
+  fieldValue: { fontSize: 16, fontWeight: "700" },
   statusBadge: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 },
   statusBadgeText: { fontSize: 10, fontWeight: "900", letterSpacing: 1, color: "#ffffff" },
   cutout: { position: "absolute", top: "50%", marginTop: -12, width: 24, height: 24, borderRadius: 999, borderWidth: 1 },

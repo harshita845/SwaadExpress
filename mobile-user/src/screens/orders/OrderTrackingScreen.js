@@ -40,6 +40,7 @@ import {
   mapOrderToTrackingUiStatus,
   normalizeLookupId,
   patchOrderFromSocketPayload,
+  socketPayloadHasNewRider,
   socketPayloadNeedsRefetch,
   transformOrderForTracking,
 } from "../../components/orders/orderUtils";
@@ -162,6 +163,8 @@ function SectionItem({ Icon, iconNode, title, subtitle, onPress, showArrow = tru
   );
 }
 
+const LIVE_ETA_MS = 120000; // the rider's phone sends a new one about every 30 s
+
 const toPoint = (coords) => {
   if (!Array.isArray(coords) || coords.length < 2) return null;
   const lng = Number(coords[0]);
@@ -187,7 +190,7 @@ function resolveRestaurantPoint(order) {
 
 // The web's DeliveryMap wrapper: resolves coordinates and renders the map or a grey block.
 // Memoized: the screen re-renders every second while the cancel countdown runs; the map need not.
-const DeliveryMap = memo(function DeliveryMap({ orderId, order, fallbackCustomerCoords, userLiveCoords, onEtaUpdate, isDark }) {
+const DeliveryMap = memo(function DeliveryMap({ orderId, order, fallbackCustomerCoords, userLiveCoords, onEtaUpdate, onRiderSeen, isDark }) {
   const rp = resolveRestaurantPoint(order);
   const cp = toPoint(order?.address?.coordinates || order?.address?.location?.coordinates);
   const restaurantCoords = useMemo(() => (rp ? { lat: rp.lat, lng: rp.lng } : null), [rp?.lat, rp?.lng]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -218,6 +221,7 @@ const DeliveryMap = memo(function DeliveryMap({ orderId, order, fallbackCustomer
         customerCoords={effectiveCustomer}
         order={order}
         onEtaUpdate={onEtaUpdate}
+        onRiderSeen={onRiderSeen}
       />
     </View>
   );
@@ -307,10 +311,10 @@ function OrderTrackingScreen() {
     return () => clearInterval(timer);
   }, [order?.createdAt]);
 
-  // The web's `Number.isFinite(Number(null))` is true, so an unrated order counts as rated; kept as is.
-  const hasRestaurantRating = Number.isFinite(Number(order?.ratings?.restaurant?.rating || order?.restaurantRating));
+  // No rating yet is null, and Number(null) is 0.
+  const hasRestaurantRating = Number(order?.ratings?.restaurant?.rating || order?.restaurantRating) > 0;
   const hasDeliveryPartner = !!(order?.deliveryPartnerId || order?.deliveryPartnerName);
-  const hasDeliveryRating = Number.isFinite(Number(order?.ratings?.deliveryPartner?.rating || order?.deliveryPartnerRating));
+  const hasDeliveryRating = Number(order?.ratings?.deliveryPartner?.rating || order?.deliveryPartnerRating) > 0;
   const isOrderRated = hasRestaurantRating && (!hasDeliveryPartner || hasDeliveryRating);
 
   const handleOpenRating = () => {
@@ -336,15 +340,18 @@ function OrderTrackingScreen() {
         deliveryPartnerComment: partner ? deliveryFeedbackText || undefined : undefined,
       });
       const updated = res?.data?.order || res?.order;
-      if (updated) {
-        setOrder((prev) => ({
-          ...prev,
-          ...updated,
-          ratings: updated.ratings,
-          restaurantRating: updated.ratings?.restaurant?.rating,
-          deliveryPartnerRating: updated.ratings?.deliveryPartner?.rating,
-        }));
-      }
+      // The server confirms without sending the order back: show what it just saved.
+      const ratings = updated?.ratings || {
+        restaurant: { rating: selectedRestaurantRating, comment: restaurantFeedbackText },
+        ...(partner && { deliveryPartner: { rating: selectedDeliveryRating, comment: deliveryFeedbackText } }),
+      };
+      setOrder((prev) => ({
+        ...prev,
+        ...updated,
+        ratings,
+        restaurantRating: ratings.restaurant?.rating,
+        deliveryPartnerRating: ratings.deliveryPartner?.rating,
+      }));
       toast.success("Thanks for your feedback!");
       setShowRatingModal(false);
     } catch (err) {
@@ -354,7 +361,10 @@ function OrderTrackingScreen() {
     }
   };
 
+  // Minutes from the live map, once the rider has the order: they beat the estimate below while fresh.
+  const liveEtaAtRef = useRef(0);
   const handleEtaUpdate = useCallback((newEta) => {
+    liveEtaAtRef.current = Date.now();
     if (typeof newEta === "string") {
       const match = newEta.match(/(\d+)/);
       if (match) {
@@ -392,7 +402,7 @@ function OrderTrackingScreen() {
     if (!order) return undefined;
     const tick = () => {
       const remaining = getTimeRemaining(order);
-      if (remaining !== null) setEstimatedTime(remaining);
+      if (remaining !== null && Date.now() - liveEtaAtRef.current > LIVE_ETA_MS) setEstimatedTime(remaining);
     };
     tick();
     const interval = setInterval(tick, 30000);
@@ -506,6 +516,10 @@ function OrderTrackingScreen() {
           terminalPollStopRef.current = true;
           if (!subscribed) return;
           setError(err?.data?.message || "Order not found");
+        } else {
+          // Bad connection: asked again, also for an order that has ended. A refused order would otherwise
+          // stay without the restaurant's name and the reason.
+          terminalPollStopRef.current = false;
         }
       } finally {
         inProgress = false;
@@ -523,9 +537,14 @@ function OrderTrackingScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orderId, fetchOrderDetailsWithFallback, resolveOrderFromList]);
 
-  // Polling fallback: 75 s while the socket is connected, 12 s while it is not.
+  // Polling fallback: 75 s while the socket is connected, 12 s while it is not. Also at once when the app or
+  // the connection comes back: a refusal in between must not leave the old state on screen.
   useEffect(() => {
     if (!orderId || !isFocused) return undefined;
+    if (orderRef.current) pollRef.current?.(false);
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") pollRef.current?.(false);
+    });
     const interval = setInterval(
       () => {
         if (terminalPollStopRef.current || AppState.currentState !== "active") return;
@@ -533,7 +552,10 @@ function OrderTrackingScreen() {
       },
       isSocketConnected ? 75000 : 12000,
     );
-    return () => clearInterval(interval);
+    return () => {
+      clearInterval(interval);
+      sub.remove();
+    };
   }, [orderId, isSocketConnected, isFocused]);
 
   useEffect(() => {
@@ -580,12 +602,20 @@ function OrderTrackingScreen() {
         setOrder((prev) => transformOrderForTracking(apiOrder, prev, restaurantCoords, restaurantAddress));
       }
     } catch {
-      // the next poll retries
+      terminalPollStopRef.current = false; // the next poll retries, also for an order that has ended
     } finally {
       setIsRefreshing(false);
     }
   };
   const handleRefreshRef = useLatest(handleRefresh);
+
+  // News of a rider can come without a name and phone number: only the id, or only a position on the map.
+  const [isRiderOnMap, setIsRiderOnMap] = useState(false);
+  const handleRiderSeen = useCallback(() => setIsRiderOnMap(true), []);
+  const isRiderUnknown = Boolean(order) && !order.deliveryPartner && Boolean(order.deliveryPartnerId || isRiderOnMap);
+  useEffect(() => {
+    if (isRiderUnknown) handleRefreshRef.current();
+  }, [isRiderUnknown, handleRefreshRef]);
 
   // Status updates from the shared socket (orderStatusNotification).
   useNotificationEvent("orderStatusNotification", (payload = {}) => {
@@ -598,7 +628,10 @@ function OrderTrackingScreen() {
     setOrder((prev) => (prev ? transformOrderForTracking(patchOrderFromSocketPayload(prev, payload), prev) : prev));
     const needsRefetch = socketPayloadNeedsRefetch(payload, payload.orderStatus || status);
     const now = Date.now();
-    if (needsRefetch && now - lastRealtimeRefreshRef.current > 30000 && !isRefreshingRef.current) {
+    const cancelled = mapOrderToTrackingUiStatus({ status, orderStatus: payload.orderStatus || status }) === "cancelled";
+    // A cancelled order and a new rider load at once (they come only once, and often within these 30 s).
+    const atOnce = cancelled || socketPayloadHasNewRider(payload);
+    if (needsRefetch && (atOnce || (now - lastRealtimeRefreshRef.current > 30000 && !isRefreshingRef.current))) {
       lastRealtimeRefreshRef.current = now;
       handleRefreshRef.current();
     } else if (!orderRef.current && now - lastRealtimeRefreshRef.current > 2000) {
@@ -611,13 +644,14 @@ function OrderTrackingScreen() {
       if (key === lastStatusToastRef.current.key && now - lastStatusToastRef.current.at < 4000) return;
       lastStatusToastRef.current = { key, at: now };
       toast.dismiss("order-tracking-status-update");
-      toast.success(message, {
+      (cancelled ? toast.error : toast.success)(message, {
         id: "order-tracking-status-update",
         duration: 5000,
         description: estimatedDeliveryTime ? `Estimated delivery in ${Math.round(estimatedDeliveryTime / 60)} minutes` : undefined,
       });
       // navigator.vibrate([200, 100, 200])
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      const { Error: refused, Success: moved } = Haptics.NotificationFeedbackType;
+      Haptics.notificationAsync(cancelled ? refused : moved).catch(() => {});
     }
   });
 
@@ -906,6 +940,7 @@ function OrderTrackingScreen() {
               fallbackCustomerCoords={fallbackCustomerCoords}
               userLiveCoords={userLiveCoords}
               onEtaUpdate={handleEtaUpdate}
+              onRiderSeen={handleRiderSeen}
               isDark={isDark}
             />
           </MapErrorBoundary>
@@ -920,7 +955,7 @@ function OrderTrackingScreen() {
                 { backgroundColor: isDark ? "rgba(30,58,138,0.1)" : "#FBF7EB", borderColor: isDark ? "rgba(30,58,138,0.3)" : "#F6EDCF" },
               ]}
             >
-              <Text style={{ fontSize: 12, fontWeight: "600", letterSpacing: 0.6, color: isDark ? "#D4AF37" : "#7A5C12" }}>DELIVERY OTP</Text>
+              <Text style={{ fontSize: 12, fontWeight: "600", letterSpacing: 0.3, color: isDark ? "#D4AF37" : "#7A5C12" }}>DELIVERY OTP</Text>
               <Text style={{ fontSize: 24, fontWeight: "800", letterSpacing: 2.4, marginTop: 4, color: isDark ? "#EEDBA0" : "#43330D" }}>
                 {String(customerDeliveryOtp)}
               </Text>
@@ -958,8 +993,8 @@ function OrderTrackingScreen() {
                   )}
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 16, fontWeight: "600", color: textMain }}>{currentStatus.title}</Text>
-                  <Text style={{ fontSize: 14, marginTop: 4, color: textSub }}>{currentStatus.subtitle}</Text>
+                  <Text style={{ fontSize: 16, lineHeight: 20, fontWeight: "600", color: textMain }}>{currentStatus.title}</Text>
+                  <Text style={{ fontSize: 14, lineHeight: 19.25, marginTop: 4, color: textSub }}>{currentStatus.subtitle}</Text>
                   {orderStatus === "dead" ? (
                     <View
                       style={[
@@ -1007,9 +1042,6 @@ function OrderTrackingScreen() {
                   <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: "#00c950" }} />
                   <Text style={{ fontSize: 14, fontWeight: "700", color: textMain }}>Your Feedback</Text>
                 </View>
-                <Pressable onPress={handleOpenRating} hitSlop={8}>
-                  <Text style={{ fontSize: 10, fontWeight: "700", letterSpacing: 1, color: isDark ? "#D4AF37" : colors.primary }}>EDIT RATING</Text>
-                </Pressable>
               </View>
               <View style={{ gap: 16 }}>
                 {[
@@ -1147,7 +1179,7 @@ function OrderTrackingScreen() {
             <Pressable onPress={() => setShowOrderDetails(true)} style={{ padding: 16 }}>
               <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
                 <Receipt size={20} color="#6a7282" style={{ marginTop: 2 }} />
-                <View style={{ flex: 1, gap: 4 }}>
+                <View style={{ flex: 1, gap: 4, marginTop: 8 }}>
                   {order?.items?.map((item, index) => (
                     <View key={index} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                       <View style={styles.greenBox}>
@@ -1216,11 +1248,11 @@ function OrderTrackingScreen() {
         onClose={() => setShowRatingModal(false)}
       />
 
-      {showConfirmation ? (
+      {showConfirmation && orderStatus !== "cancelled" && orderStatus !== "dead" ? (
         <View style={[StyleSheet.absoluteFill, styles.confirm, { backgroundColor: isDark ? "#1a1a1a" : "#ffffff" }]}>
           <AnimatedCheckmark />
           <Text style={{ fontSize: 24, fontWeight: "700", marginTop: 24, textAlign: "center", color: textMain }}>
-            {isScheduledOrder ? "Order Scheduled!" : "Order Confirmed!"}
+            {isScheduledOrder ? "Order Scheduled!" : "Order Placed!"}
           </Text>
           <Text style={{ fontSize: 16, marginTop: 8, textAlign: "center", color: isDark ? "#d1d5dc" : "#4a5565" }}>
             {isScheduledOrder ? `Scheduled for ${scheduledDateFormatted}` : "Your order has been placed successfully"}

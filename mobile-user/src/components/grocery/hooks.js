@@ -21,8 +21,9 @@ const setCached = (key, data) => {
 };
 
 /**
- * Loads data and keeps it fresh. `load` runs again when `deps` change, every `every` ms while the
- * app is in front, and on order events when `orders` is set. Answers that arrive out of order are dropped.
+ * Loads data and keeps it fresh. `load` runs again when `deps` change, every `every` ms (a number, or a
+ * function that decides by what is on screen) while the app is in front, on order events when `orders` is set, and when a live screen comes back to the front.
+ * Answers that arrive out of order are dropped.
  */
 export function useQuery(load, deps = [], { every = 0, orders = false, cacheKey = "" } = {}) {
   const [state, setState] = useState(() => {
@@ -66,17 +67,20 @@ export function useQuery(load, deps = [], { every = 0, orders = false, cacheKey 
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the caller lists what the request depends on
   }, deps);
   useEffect(() => () => { latest.current += 1; }, []);
+  const pause = typeof every === "function" ? every(state.data) : every;
   useEffect(() => {
     const refresh = () => {
       if (AppState.currentState === "active") run(true);
     };
-    const timer = every ? setInterval(refresh, every) : null;
+    const timer = pause ? setInterval(refresh, pause) : null;
     const off = orders ? onOrderEvent(refresh) : null;
+    const back = pause || orders ? AppState.addEventListener("change", refresh) : null;
     return () => {
       if (timer) clearInterval(timer);
       off?.();
+      back?.remove();
     };
-  }, [every, orders, run]);
+  }, [pause, orders, run]);
 
   const reload = useCallback(() => run(true), [run]);
   const setData = useCallback((data) => setState({ data, loading: false, error: "" }), []);

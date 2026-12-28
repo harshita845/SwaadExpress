@@ -90,7 +90,7 @@ function Code({ code, text }) {
     <View style={styles.code}>
       <GoldFill radius={16} />
       <Text style={{ fontSize: 12, fontWeight: "700", color: INK, textAlign: "center" }}>{text}</Text>
-      <Text style={{ marginTop: 4, fontSize: 30, fontWeight: "800", letterSpacing: 10, color: INK, textAlign: "center" }} testID="otp">
+      <Text style={{ marginTop: 4, fontSize: 30, fontWeight: "800", letterSpacing: 10.5, color: INK, textAlign: "center" }} testID="otp">
         {code}
       </Text>
     </View>
@@ -301,7 +301,10 @@ function Details({ order, setOrder, reload }) {
       ) : null}
       <Box title={`${order.items.length} item${order.items.length > 1 ? "s" : ""}`}>
         {order.items.map((item, i) => (
-          <View key={item._id} style={[styles.item, i > 0 && { borderTopWidth: 1, borderTopColor: p.divider }]}>
+          <View
+            key={item._id}
+            style={[styles.item, i > 0 && { borderTopWidth: 1, borderTopColor: p.divider }, i === 0 && { paddingTop: 0 }, i === order.items.length - 1 && { paddingBottom: 0 }]}
+          >
             <Pressable onPress={() => openProduct(item.productId)} accessibilityRole="button" accessibilityLabel={item.name}>
               <Picture src={item.image} style={{ width: 48, height: 48, borderRadius: 8, backgroundColor: "#ffffff" }} />
             </Pressable>
@@ -309,7 +312,7 @@ function Details({ order, setOrder, reload }) {
               <Text numberOfLines={2} style={{ fontSize: 14, fontWeight: "600", color: p.text }}>
                 {item.name}
               </Text>
-              <Text style={{ fontSize: 12, color: p.soft }}>{[item.variantName, `${item.quantity} × ${money(item.price)}`].filter(Boolean).join(" · ")}</Text>
+              <Text style={{ fontSize: 12, lineHeight: 20, color: p.soft }}>{[item.variantName, `${item.quantity} × ${money(item.price)}`].filter(Boolean).join(" · ")}</Text>
             </View>
             <View style={{ alignItems: "flex-end", gap: 4 }}>
               <Text style={{ fontSize: 14, fontWeight: "700", color: p.text }}>{money(item.lineTotal)}</Text>
@@ -344,7 +347,7 @@ function Details({ order, setOrder, reload }) {
         {order.canCancel ? <GButton tone="danger" icon={CircleX} title="Cancel order" onPress={() => setSheet({ type: "cancel" })} /> : null}
         {order.canReturn ? <GButton tone="line" icon={RotateCcw} title="Return items" onPress={() => setSheet({ type: "return" })} /> : null}
         {order.canReturn ? <Text style={{ textAlign: "center", fontSize: 12, color: p.soft }}>You can return until {formatDateTime(order.returnWindowEndsAt)}</Text> : null}
-        {!isLive(order.status) ? <GButton icon={RotateCw} title="Order again" busy={Boolean(busy)} onPress={() => reorder(order._id)} /> : null}
+        {!isLive(order.status) ? <GButton icon={RotateCw} title="Order again" busy={Boolean(busy)} onPress={() => reorder(order)} /> : null}
         <GButton
           tone="quiet"
           icon={LifeBuoy}

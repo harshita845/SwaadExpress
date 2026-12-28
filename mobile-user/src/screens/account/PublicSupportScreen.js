@@ -150,7 +150,7 @@ const styles = StyleSheet.create({
     borderBottomColor: tw.gray100,
   },
   backBtn: { padding: 4, borderRadius: 999 },
-  headerTitle: { fontSize: 17, fontWeight: "700", color: tw.gray900, lineHeight: 22 },
+  headerTitle: { fontSize: 17, fontWeight: "700", color: tw.gray900, lineHeight: 21.25 },
   headerSub: { fontSize: 10, fontWeight: "700", color: tw.gray400, letterSpacing: 0.5, marginTop: 2 },
   content: { paddingHorizontal: 16, paddingVertical: 24 },
   contacts: { gap: 16, marginBottom: 32 },

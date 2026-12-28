@@ -57,7 +57,7 @@ function PriceBlock({ item, restaurant, isDark }) {
   const priceStr = getFoodPriceLabel(item);
   const isStartingFrom = priceStr.includes("Starting from");
   const priceNum = parseFloat(priceStr.replace(/[^0-9.]/g, ""));
-  if (Number.isNaN(priceNum)) return <Text style={{ fontWeight: "600", color: strong }}>{priceStr}</Text>;
+  if (Number.isNaN(priceNum)) return <Text style={[styles.price, { color: strong }]}>{priceStr}</Text>;
   const { discountValue, isFlatDiscount, discountAmount } = calculateBestDiscount(restaurant, item, priceNum);
   if (discountAmount > 0) {
     const discounted = Math.max(0, Math.round(priceNum - discountAmount));
@@ -87,14 +87,14 @@ function PriceBlock({ item, restaurant, isDark }) {
     return (
       <View>
         <Text style={{ fontSize: 11, fontWeight: "500", color: tw.gray500, lineHeight: 14 }}>Starting from</Text>
-        <Text style={{ fontWeight: "600", color: strong }}>
+        <Text style={[styles.price, { lineHeight: 20, color: strong }]}>
           {RUPEE}
           {priceNum}
         </Text>
       </View>
     );
   }
-  return <Text style={{ fontWeight: "600", color: strong }}>{priceStr}</Text>;
+  return <Text style={[styles.price, { color: strong }]}>{priceStr}</Text>;
 }
 
 function DishCard({
@@ -244,7 +244,7 @@ function DishCard({
               ) : (
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
                   <Text style={[styles.addText, { color: disabled ? "#ffffff" : ORANGE }]}>ADD</Text>
-                  <Text style={{ fontSize: 16, fontWeight: "500", marginTop: -2, color: disabled ? "#ffffff" : ORANGE }}>+</Text>
+                  <Text style={{ fontSize: 16, lineHeight: 16, letterSpacing: 1.2, fontWeight: "500", marginTop: -2, color: disabled ? "#ffffff" : ORANGE }}>+</Text>
                 </View>
               )}
             </ScalePressable>
@@ -261,6 +261,7 @@ export default memo(DishCard);
 const styles = StyleSheet.create({
   center: { alignItems: "center", justifyContent: "center" },
   row8: { flexDirection: "row", alignItems: "center", gap: 8 },
+  price: { fontSize: 16, fontWeight: "600" },
   card: { borderBottomWidth: 1, borderRadius: 16 },
   cardInner: { flexDirection: "row", gap: 16, padding: 16 },
   bar: { height: 6, width: 64, borderRadius: 999, overflow: "hidden" },
@@ -292,5 +293,5 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   stepper: { flexDirection: "row", justifyContent: "space-between", gap: 12, paddingHorizontal: 12 },
-  addText: { fontSize: 12, fontWeight: "900", letterSpacing: 1.2 },
+  addText: { fontSize: 12, lineHeight: 18, fontWeight: "900", letterSpacing: 1.2 },
 });

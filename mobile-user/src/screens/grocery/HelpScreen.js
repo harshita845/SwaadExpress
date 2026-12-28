@@ -21,7 +21,7 @@ function Input({ multiline, style, ...props }) {
       placeholderTextColor="#99a1af"
       multiline={multiline}
       textAlignVertical={multiline ? "top" : "center"}
-      style={[styles.input, inputFont, { borderColor: p.border, backgroundColor: p.input, color: p.text }, multiline && { minHeight: 112 }, style]}
+      style={[styles.input, inputFont, { borderColor: p.border, backgroundColor: p.input, color: p.text }, multiline && styles.lines, style]}
       {...props}
     />
   );
@@ -45,7 +45,7 @@ function Ticket({ ticket, open, onToggle, onChanged }) {
           <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: "700", color: p.text }}>
             {ticket.subject}
           </Text>
-          <Text style={{ fontSize: 12, color: p.soft }}>{formatDateTime(ticket.lastMessageAt)}</Text>
+          <Text style={{ fontSize: 12, lineHeight: 24, color: p.soft }}>{formatDateTime(ticket.lastMessageAt)}</Text>
         </View>
         <View style={styles.ticketStatus}>
           <Text style={{ fontSize: 12, fontWeight: "700", color: p.gold }}>{TICKET_STATUS[ticket.status] || ticket.status}</Text>
@@ -66,7 +66,7 @@ function Ticket({ ticket, open, onToggle, onChanged }) {
                     : { alignSelf: "flex-start", backgroundColor: p.isDark ? "rgba(255,255,255,0.1)" : "#f3f4f6" },
                 ]}
               >
-                {m.image ? <Picture src={m.image} fit="cover" style={{ width: 200, height: 160, borderRadius: 8, marginBottom: 8 }} /> : null}
+                {m.image ? <Picture src={m.image} fit="cover" width={200} style={{ width: 200, height: 160, borderRadius: 8, marginBottom: 8 }} /> : null}
                 <Text style={{ fontSize: 14, color: p.text }}>{m.text}</Text>
                 <Text style={{ marginTop: 4, fontSize: 10, color: p.soft }}>
                   {mine ? "You" : "SwaadExpress"} · {formatDateTime(m.at)}
@@ -118,7 +118,7 @@ function GroceryHelpScreen() {
     <GroceryScreen
       title="Help"
       back={orderId ? `/grocery/orders/${orderId}` : "/grocery/orders"}
-      action={<RoundButton icon={Phone} gold label="Call support" onPress={() => Linking.openURL(supportHref).catch(() => {})} />}
+      action={<RoundButton icon={Phone} size={16} gold label="Call support" onPress={() => Linking.openURL(supportHref).catch(() => {})} />}
     >
       <Card style={{ padding: 16, gap: 12 }}>
         <View style={styles.formTitle}>
@@ -153,7 +153,8 @@ function GroceryHelpScreen() {
 export default withProtected(GroceryHelpScreen);
 
 const styles = StyleSheet.create({
-  input: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 12, fontSize: 14 },
+  input: { minHeight: 50, borderWidth: 1, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 8, fontSize: 16 },
+  lines: { minHeight: 122, paddingVertical: 12, lineHeight: 24, marginBottom: 7 }, // the browser leaves this much under a <textarea>
   ticketHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, padding: 16 },
   ticketStatus: { flexDirection: "row", alignItems: "center", gap: 4 },
   thread: { borderTopWidth: 1, padding: 16, gap: 12 },

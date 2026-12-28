@@ -196,7 +196,8 @@ export default function PageNavbar({ textColor = "white", showProfile = false, s
 }
 
 const styles = StyleSheet.create({
-  nav: { width: "100%", paddingHorizontal: 12, paddingVertical: 8 },
+  // The website's row is only 32 px high plus 8 above and below; the location lines overflow it.
+  nav: { width: "100%", paddingHorizontal: 12 },
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 48 },
   logo: { marginRight: 12, flexShrink: 0 },
   companyName: { fontSize: 16, fontWeight: "700" },
@@ -206,8 +207,8 @@ const styles = StyleSheet.create({
   locationCol: { alignItems: "center", maxWidth: 160 },
   areaRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4 },
   area: { fontSize: 12, fontWeight: "700", maxWidth: 140 },
-  address: { fontSize: 9, fontWeight: "500", maxWidth: 140, textAlign: "center" },
-  city: { fontSize: 9, fontWeight: "900", letterSpacing: 1.8, textAlign: "center" },
+  address: { fontSize: 9, lineHeight: 12.86, fontWeight: "500", maxWidth: 140, textAlign: "center" },
+  city: { fontSize: 9, lineHeight: 12.86, fontWeight: "900", letterSpacing: 1.8, textAlign: "center" },
   actions: { flexDirection: "row", alignItems: "center", gap: 8, marginLeft: "auto", flexShrink: 0 },
   circle: {
     width: 32,
@@ -230,6 +231,6 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: "#ffffff",
   },
-  badgeText: { color: "#ffffff", fontSize: 10, fontWeight: "900", lineHeight: 12 },
+  badgeText: { color: "#ffffff", fontSize: 10, fontWeight: "900", lineHeight: 14.29 },
   profileText: { fontSize: 14, fontWeight: "900" },
 });

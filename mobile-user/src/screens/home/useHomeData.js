@@ -229,16 +229,18 @@ export function useHomeRestaurants({ location, zoneId, zoneLoading }) {
   const [appliedFilters, setAppliedFilters] = useState(EMPTY_FILTERS);
   const [isLoadingFilterResults, setIsLoadingFilterResults] = useState(false);
   const requestSeqRef = useRef(0);
+  const askingKeyRef = useRef(""); // the list that is on its way
 
   const lat = location?.latitude !== undefined ? location.latitude : location?.lat;
   const lng = location?.longitude !== undefined ? location.longitude : location?.lng;
-  const city = location?.city;
+  // Not the city's name itself: it often arrives a moment later, and the same list would be loaded again.
+  const hasPlace = Boolean(zoneId || location?.city);
 
   const fetchRestaurants = useCallback(
     async (filters = {}) => {
       const isDefaultFetch = isDefaultFilterState(filters);
       if (isDefaultFetch && zoneLoading) return;
-      if (!zoneId && !city) {
+      if (!hasPlace) {
         setLoadingRestaurants(false);
         setRestaurantsData([]);
         return;
@@ -255,10 +257,14 @@ export function useHomeRestaurants({ location, zoneId, zoneLoading }) {
         return;
       }
 
+      const params = buildRestaurantParams(filters, { lat, lng, zoneId });
+      // At the start the zone is confirmed a moment later, and a filter is applied twice: ask once.
+      const askingKey = JSON.stringify(params);
+      if (askingKeyRef.current === askingKey) return;
+      askingKeyRef.current = askingKey;
       const requestSeq = ++requestSeqRef.current;
       try {
         setLoadingRestaurants(true);
-        const params = buildRestaurantParams(filters, { lat, lng, zoneId });
         const response = await getRestaurants(params, { noCache: true });
         if (requestSeq !== requestSeqRef.current) return;
         const restaurantsArray = response?.success ? response?.data?.restaurants : null;
@@ -286,10 +292,13 @@ export function useHomeRestaurants({ location, zoneId, zoneLoading }) {
       } catch {
         setRestaurantsData([]);
       } finally {
-        if (requestSeq === requestSeqRef.current) setLoadingRestaurants(false);
+        if (requestSeq === requestSeqRef.current) {
+          askingKeyRef.current = "";
+          setLoadingRestaurants(false);
+        }
       }
     },
-    [lat, lng, city, zoneId, zoneLoading],
+    [lat, lng, hasPlace, zoneId, zoneLoading],
   );
 
   const applyFiltersAndRefetch = useCallback(

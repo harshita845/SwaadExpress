@@ -292,7 +292,7 @@ export default function HelpScreen() {
                   onChangeText={setSearchQuery}
                   style={[
                     styles.searchInput,
-                    { backgroundColor: v.inputBg, borderColor: isDark ? "#27272A" : c.slate200, color: v.foreground },
+                    { backgroundColor: v.inputBg, borderColor: v.input, color: v.foreground },
                   ]}
                   placeholderTextColor={v.mutedForeground}
                 />
