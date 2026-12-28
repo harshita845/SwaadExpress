@@ -320,8 +320,11 @@ export const fontFamilyByWeight = {
   "900": "Sora_700Bold",
 };
 
-// Headings (h1-h4) by weight: Sora 600/700.
+// Headings (h1-h4) by weight: Sora 600/700. Lighter ones are drawn in 600, the nearest the website loads.
 export const headingFontByWeight = {
+  "400": "Sora_600SemiBold",
+  normal: "Sora_600SemiBold",
+  "500": "Sora_600SemiBold",
   "600": "Sora_600SemiBold",
   default: "Sora_700Bold",
 };
@@ -333,12 +336,12 @@ export const nunitoExtraBold = "NunitoSans_800ExtraBold";
 // comes after the theme's Nunito Sans declaration, so the theme root inherits :root's Poppins. Only
 // pages whose root carries font-['Poppins'] / .font-poppins (remapped to Nunito Sans) render Nunito;
 // the rest (feed + its order sheets, orders, bottom nav, notifications, ID card, signup, legal pages,
-// support) render body text in Poppins (index.html loads 300-800). Headings and font-black /
+// support) render body text in Poppins (index.html loads 400-800). Headings and font-black /
 // font-extrabold stay Sora everywhere. Use <FontScope family="poppins"> on those screens.
 export const poppinsByWeight = {
-  "100": "Poppins_300Light",
-  "200": "Poppins_300Light",
-  "300": "Poppins_300Light",
+  "100": "Poppins_400Regular",
+  "200": "Poppins_400Regular",
+  "300": "Poppins_400Regular",
   "400": "Poppins_400Regular",
   normal: "Poppins_400Regular",
   "500": "Poppins_500Medium",
@@ -356,7 +359,6 @@ export const FONT_NAMES = [
   "NunitoSans_800ExtraBold",
   "Sora_600SemiBold",
   "Sora_700Bold",
-  "Poppins_300Light",
   "Poppins_400Regular",
   "Poppins_500Medium",
   "Poppins_600SemiBold",

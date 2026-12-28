@@ -39,7 +39,7 @@ export default function BonusSheet({ visible, onClose, loading, transactions }) 
             <Gift size={24} color={ACCENT} />
           </View>
           <View>
-            <Text style={styles.title}>Incentive Records</Text>
+            <Text heading style={styles.title}>Incentive Records</Text>
             <Text style={styles.subtitle}>Extra bonuses credited by team</Text>
           </View>
         </View>

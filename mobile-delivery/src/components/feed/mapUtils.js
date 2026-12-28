@@ -36,8 +36,37 @@ export function decodePolyline(encoded) {
 
 export const distanceM = (a, b) => getHaversineDistance(a.lat, a.lng, b.lat, b.lng);
 
+// Google's map of the world: 0..1 from north to south.
+const mercatorY = (lat) => {
+  const s = Math.sin((lat * Math.PI) / 180);
+  return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI);
+};
+const latitudeOf = (y) => (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI;
+
+/**
+ * The camera that shows all points in the part of the map that is not covered. The map's own
+ * fitToCoordinates closes the app when the map has no size at that moment (hidden behind a job).
+ */
+export function cameraFor(points, size, covered) {
+  const xs = points.map((point) => point.lng / 360);
+  const ys = points.map((point) => mercatorY(point.lat));
+  const [west, east, north, south] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  // Width of the whole world on this map: 256 at zoom 0, twice as much with every level.
+  const world = Math.min(
+    Math.max(20, size.width - covered.left - covered.right) / (east - west),
+    Math.max(20, size.height - covered.top - covered.bottom) / (south - north),
+  );
+  return {
+    center: {
+      latitude: latitudeOf((north + south) / 2 - (covered.top - covered.bottom) / 2 / world),
+      longitude: ((west + east) / 2 - (covered.left - covered.right) / 2 / world) * 360,
+    },
+    zoom: Math.log2(world / 256),
+  };
+}
+
 // Routes API (computeRoutes): keys created after March 2025 have no legacy Directions API.
-// Resolves {encoded, durationSeconds} or null.
+// Resolves {encoded, metres, seconds} or null.
 async function computeRouteViaRoutesApi(origin, destination, key) {
   try {
     const res = await fetch("https://routes.googleapis.com/directions/v2:computeRoutes", {
@@ -45,7 +74,7 @@ async function computeRouteViaRoutesApi(origin, destination, key) {
       headers: {
         "Content-Type": "application/json",
         "X-Goog-Api-Key": key,
-        "X-Goog-FieldMask": "routes.polyline.encodedPolyline,routes.duration",
+        "X-Goog-FieldMask": "routes.polyline.encodedPolyline,routes.duration,routes.distanceMeters",
       },
       body: JSON.stringify({
         origin: { location: { latLng: { latitude: Number(origin.lat), longitude: Number(origin.lng) } } },
@@ -58,31 +87,24 @@ async function computeRouteViaRoutesApi(origin, destination, key) {
     const route = json?.routes?.[0];
     const encoded = route?.polyline?.encodedPolyline;
     if (!encoded) return null;
-    const durationSeconds = Number(String(route.duration || "0s").replace(/s$/, "")) || 0;
-    return { encoded, durationSeconds };
+    const seconds = Number(String(route.duration || "0s").replace(/s$/, "")) || 0;
+    return { encoded, metres: Number(route.distanceMeters) || 0, seconds };
   } catch {
     return null;
   }
 }
 
-function durationTextOf(seconds) {
-  const mins = Math.max(1, Math.round(seconds / 60));
-  if (mins < 60) return `${mins} min${mins === 1 ? "" : "s"}`;
-  const h = Math.floor(mins / 60);
-  const rest = mins % 60;
-  return `${h} hour${h === 1 ? "" : "s"}${rest ? ` ${rest} min${rest === 1 ? "" : "s"}` : ""}`;
-}
-
 /**
- * DRIVING route (DirectionsService; Routes API first, legacy Directions REST API as fallback). Resolves {path:[{lat,lng}], polyline:"<encoded>"} or null
- * (failure counts as "fetched" for the throttle, as on web).
+ * DRIVING route (DirectionsService; Routes API first, legacy Directions REST API as fallback). Resolves
+ * {path:[{lat,lng}], polyline:"<encoded>", metres, seconds} or null (failure counts as "fetched" for the
+ * throttle, as on web).
  */
 export async function fetchDrivingRoute(origin, destination) {
   if (!GOOGLE_MAPS_API_KEY || !origin || !destination) return null;
   const routed = await computeRouteViaRoutesApi(origin, destination, GOOGLE_MAPS_API_KEY);
   if (routed) {
     const path = decodePolyline(routed.encoded);
-    if (path.length) return { path, polyline: routed.encoded, durationText: durationTextOf(routed.durationSeconds) };
+    if (path.length) return { path, polyline: routed.encoded, metres: routed.metres, seconds: routed.seconds };
   }
   const url =
     "https://maps.googleapis.com/maps/api/directions/json" +
@@ -94,7 +116,10 @@ export async function fetchDrivingRoute(origin, destination) {
     if (json?.status !== "OK") return null;
     const encoded = json.routes?.[0]?.overview_polyline?.points || "";
     const path = decodePolyline(encoded);
-    return path.length ? { path, polyline: encoded } : null;
+    const leg = json.routes?.[0]?.legs?.[0];
+    return path.length
+      ? { path, polyline: encoded, metres: leg?.distance?.value || 0, seconds: leg?.duration?.value || 0 }
+      : null;
   } catch {
     return null;
   }

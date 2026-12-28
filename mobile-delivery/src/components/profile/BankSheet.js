@@ -4,9 +4,10 @@
 // QR, exactly like the web: a saved QR keeps showing and cannot be removed here.
 import { Banknote, Camera, FileText, Image as ImageIcon, MapPin, Shield, Smartphone, User, X } from "lucide-react-native";
 import { useState } from "react";
-import { Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import Spinner from "../content/Spinner";
 import AppImage from "../ui/AppImage";
+import RingInput from "../ui/RingInput";
 import Text from "../ui/Text";
 import { brand, fontFamilyByWeight, mixWithWhite, shadow, tw } from "../../theme/tokens";
 import ProfilePopup from "./ProfilePopup";
@@ -32,7 +33,7 @@ function BankField({ field, value, onChange }) {
         <Icon size={14} color={tw.gray400} />
         <Text style={styles.fieldLabel}>{field.label}</Text>
       </View>
-      <TextInput
+      <RingInput
         value={value}
         onChangeText={(text) => {
           let val = text;
@@ -49,7 +50,9 @@ function BankField({ field, value, onChange }) {
         selectionColor={brand.primary}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
-        style={[styles.input, focused && { borderColor: mixWithWhite(brand.primary, 0.55), boxShadow: FOCUS_RING }]}
+        ring={FOCUS_RING}
+        focusStyle={{ borderColor: mixWithWhite(brand.primary, 0.55) }}
+        style={styles.input}
       />
     </View>
   );
@@ -162,7 +165,7 @@ const styles = StyleSheet.create({
   },
   qrBox: {
     backgroundColor: twp.purple50,
-    padding: 24,
+    padding: 18,
     borderRadius: 24,
     borderWidth: 1,
     ...dvCard,

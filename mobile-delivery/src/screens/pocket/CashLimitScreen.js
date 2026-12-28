@@ -101,7 +101,7 @@ export default function CashLimitScreen() {
 
           <View style={[styles.card, styles.howCard]}>
             <HelpCircle size={32} color={tw.gray200} style={{ marginBottom: 16 }} />
-            <Text style={styles.howTitle}>HOW IT WORKS?</Text>
+            <Text heading style={styles.howTitle}>HOW IT WORKS?</Text>
             <Text style={styles.howText}>
               Your available limit is the maximum cash you can carry in hand. As you receive cash orders, this limit
               decreases. Settling your dues or earning more will increase this limit.
@@ -148,7 +148,7 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(236,253,245,0.5)", // bg-emerald-50/50 is not remapped
     marginHorizontal: -20,
     paddingHorizontal: 20,
-    marginTop: 8,
+    marginTop: 4, // + the list's gap of 4 = the website's 8
   },
   availableLabel: { fontSize: 14, fontWeight: "900", color: twx.emerald900, letterSpacing: -0.35 },
   availableValue: { fontSize: 18, fontWeight: "900", color: dvColor("text-emerald-600", light) },

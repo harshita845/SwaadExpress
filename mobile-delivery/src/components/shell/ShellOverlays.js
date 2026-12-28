@@ -4,6 +4,7 @@
 //     (PICKING_UP / REACHED_PICKUP), the drop card (PICKED_UP) or "VERIFY & COMPLETE" (REACHED_DROP).
 //   - Any shell tab: the minimised "Order Action Pending" bar, DeliveryVerificationModal,
 //     OrderSummaryModal (COMPLETED) and the auto-killed-order reason prompt (web window.prompt).
+//   - Other tabs: "New food order" while an offer rings (pages over the tabs: OfferBar).
 // The panel restores itself whenever the trip phase, the verification state or the offer changes.
 import { router, usePathname } from "expo-router";
 import { Plus } from "lucide-react-native";
@@ -18,6 +19,8 @@ import { DropCard, VerifyCompleteButton } from "../feed/DropCard";
 import NewOrderModal from "../feed/NewOrderModal";
 import OrderSummaryModal from "../feed/OrderSummaryModal";
 import PickupActionModal from "../feed/PickupActionModal";
+import { FoodOfferBanner, WaitingBanner } from "../grocery/GroceryJobs";
+import { useGroceryJobs } from "../grocery/store";
 import Button from "../ui/Button";
 import { Dialog } from "../ui/Sheet";
 import Text, { useScopedFont } from "../ui/Text";
@@ -67,6 +70,7 @@ export default function ShellOverlays() {
   const isFeed = pathname === "/";
   const tabBarHeight = useTabBarHeight();
   const { isModalMinimized, showVerification, bypassOtp } = useShellState();
+  const groceryOpen = Boolean(useGroceryJobs().openKey); // its own screen, with its own map, is up
   const { markDelivered } = useShellActions();
   const {
     visibleOffer,
@@ -79,7 +83,7 @@ export default function ShellOverlays() {
     activeOrder,
     tripStatus,
     isWithinRange,
-    distanceToTarget,
+    tripDistance,
     eta,
     reachPickup,
     pickUpOrder,
@@ -89,10 +93,11 @@ export default function ShellOverlays() {
   const incomingOrder = visibleOffer; // already hidden while orderCapacity.canAcceptMore === false
   const offerKey = incomingOrder ? getOrderMongoId(incomingOrder) || getOrderAcceptId(incomingOrder) : "";
 
-  // Auto-restore the panel when the phase, the verification state or the offer changes.
+  // Auto-restore the panel when the phase, the verification state or the offer changes, or the order is
+  // offered again.
   useEffect(() => {
     setModalMinimized(false);
-  }, [tripStatus, showVerification, offerKey]);
+  }, [tripStatus, showVerification, offerKey, incomingOrder?.offerRound]);
 
   const verificationOpen = showVerification && tripStatus !== TRIP_STATUS.COMPLETED && Boolean(activeOrder);
 
@@ -111,15 +116,21 @@ export default function ShellOverlays() {
   const pickupPhase = tripStatus === TRIP_STATUS.PICKING_UP || tripStatus === TRIP_STATUS.REACHED_PICKUP;
   const dropPhase = tripStatus === TRIP_STATUS.PICKED_UP || tripStatus === TRIP_STATUS.REACHED_DROP;
   const panelBottom = tabBarHeight + NAV_GAP;
+  const minimized = isModalMinimized && !groceryOpen && (activeOrder || incomingOrder || showVerification);
+  // Grocery offers behind this food offer: a bar in the popup, or above the tab bar while the popup is
+  // out of sight. The Orders tab lists them itself.
+  const groceryBar = incomingOrder && !showPanel && !groceryOpen && pathname !== "/orders";
+  // The phone rings on every tab, but the popup is on the Feed: a bar leads to it.
+  const foodBar = groceryBar && !isFeed && !minimized;
 
   return (
     <>
-      {showPanel && pickupPhase && activeOrder ? (
+      {showPanel && !groceryOpen && pickupPhase && activeOrder ? (
         <PickupActionModal
           order={activeOrder}
           status={tripStatus}
           isWithinRange={isWithinRange}
-          distanceToTarget={distanceToTarget}
+          distanceToTarget={tripDistance}
           eta={eta}
           onReachedPickup={reachPickup}
           onPickedUp={(otp) => pickUpOrder(otp)}
@@ -128,13 +139,13 @@ export default function ShellOverlays() {
         />
       ) : null}
 
-      {showPanel && dropPhase && !showVerification ? (
+      {showPanel && !groceryOpen && dropPhase && !showVerification ? (
         <View pointerEvents="box-none" style={[styles.dropLayer, { bottom: panelBottom + 16 }]}>
           {tripStatus === TRIP_STATUS.PICKED_UP ? (
             <DropCard
               order={activeOrder}
               isWithinRange={isWithinRange}
-              distanceToTarget={distanceToTarget}
+              distanceToTarget={tripDistance}
               eta={eta}
               onArrive={reachDrop}
               onMarkDelivered={markDelivered}
@@ -157,30 +168,35 @@ export default function ShellOverlays() {
           onAccept={(order) => acceptOffer(order)}
           onReject={() => passOffer(incomingOrder)}
           onMinimize={minimize}
+          notice={<WaitingBanner style={styles.groceryNotice} />}
         />
       ) : null}
 
-      {isModalMinimized && (activeOrder || incomingOrder || showVerification) ? (
+      {minimized || groceryBar ? (
         <View pointerEvents="box-none" style={[styles.minLayer, { bottom: tabBarHeight + 19 }]}>
-          <Pressable
-            onPress={() => {
-              setModalMinimized(false);
-              if (!isFeed) router.navigate("/");
-            }}
-            style={styles.minBar}
-          >
-            <View style={styles.minTexts}>
-              <Text style={styles.minTop}>
-                {incomingOrders.length > 1 ? `${incomingOrders.length} orders waiting` : "Order Action Pending"}
-              </Text>
-              <Text style={styles.minBottom}>
-                {incomingOrders.length > 1 ? "Tap to choose and accept" : "Tap to open delivery panel"}
-              </Text>
-            </View>
-            <View style={[styles.minPlus, { backgroundColor: colors.primary }]}>
-              <Plus size={20} color="#ffffff" />
-            </View>
-          </Pressable>
+          {groceryBar ? <WaitingBanner /> : null}
+          {foodBar ? <FoodOfferBanner /> : null}
+          {minimized ? (
+            <Pressable
+              onPress={() => {
+                setModalMinimized(false);
+                if (!isFeed) router.navigate("/");
+              }}
+              style={styles.minBar}
+            >
+              <View style={styles.minTexts}>
+                <Text style={styles.minTop}>
+                  {incomingOrders.length > 1 ? `${incomingOrders.length} orders waiting` : "Order Action Pending"}
+                </Text>
+                <Text style={styles.minBottom}>
+                  {incomingOrders.length > 1 ? "Tap to choose and accept" : "Tap to open delivery panel"}
+                </Text>
+              </View>
+              <View style={[styles.minPlus, { backgroundColor: colors.primary }]}>
+                <Plus size={20} color="#ffffff" />
+              </View>
+            </Pressable>
+          ) : null}
         </View>
       ) : null}
 
@@ -205,13 +221,14 @@ export default function ShellOverlays() {
 
 const styles = StyleSheet.create({
   dropLayer: { position: "absolute", left: 0, right: 0, paddingHorizontal: 16, zIndex: 300 },
-  minLayer: { position: "absolute", left: 0, right: 0, paddingHorizontal: 24, zIndex: 300 },
+  minLayer: { position: "absolute", left: 0, right: 0, paddingHorizontal: 18, zIndex: 300, gap: 8 },
+  groceryNotice: { paddingVertical: 8, elevation: 0, shadowOpacity: 0 }, // slim and flat inside the popup
   minBar: {
     width: "100%",
     backgroundColor: "rgba(16,24,40,0.9)",
     borderRadius: 16,
     paddingVertical: 16,
-    paddingHorizontal: 24,
+    paddingHorizontal: 18,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",

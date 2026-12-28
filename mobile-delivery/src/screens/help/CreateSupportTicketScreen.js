@@ -2,11 +2,12 @@
 // and priority -> POST /food/delivery/support-tickets, then back to /help/tickets.
 import { Send } from "lucide-react-native";
 import { useState } from "react";
-import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { createSupportTicket } from "../../api";
 import Spinner from "../../components/content/Spinner";
 import { HelpHeader, OptionSelect } from "../../components/help/HelpParts";
 import { Screen, Text, toast } from "../../components/ui";
+import RingInput from "../../components/ui/RingInput";
 import { useAppBack } from "../../navigation/back";
 import { brand, fontFamilyByWeight, mixWithWhite, tw } from "../../theme/tokens";
 
@@ -32,21 +33,16 @@ function Label({ children }) {
 }
 
 function Field({ multiline, ...props }) {
-  const [focused, setFocused] = useState(false);
   return (
-    <TextInput
+    <RingInput
       {...props}
       multiline={multiline}
       textAlignVertical={multiline ? "top" : "center"}
       placeholderTextColor={tw.gray400}
       selectionColor={brand.primary}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
-      style={[
-        styles.input,
-        multiline && styles.textarea,
-        focused && { borderColor: mixWithWhite(brand.primary, 0.55), boxShadow: FOCUS_RING },
-      ]}
+      ring={FOCUS_RING}
+      focusStyle={{ borderColor: mixWithWhite(brand.primary, 0.55) }}
+      style={[styles.input, multiline && styles.textarea]}
     />
   );
 }
@@ -139,7 +135,7 @@ const styles = StyleSheet.create({
   flex1: { flex: 1 },
   scroll: { paddingTop: 24, paddingHorizontal: 16, paddingBottom: 40, gap: 32 },
   fields: { gap: 24 },
-  group: { gap: 8 },
+  group: { gap: 3, paddingTop: 5 },
   grid: { flexDirection: "row", gap: 16 },
   label: {
     fontSize: 10,
@@ -161,9 +157,10 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontFamily: fontFamilyByWeight["700"],
     color: brand.text,
+    marginBottom: 1,
     ...brand.cardShadow,
   },
-  textarea: { height: 6 * 20 + 32 },
+  textarea: { height: 6 * 20 + 34, marginBottom: 8 },
   submit: {
     width: "100%",
     backgroundColor: "#000000",

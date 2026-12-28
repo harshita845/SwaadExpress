@@ -376,7 +376,7 @@ const styles = StyleSheet.create({
   loading: { flex: 1, alignItems: "center", justifyContent: "center" },
   loadingRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   loadingText: { fontSize: 14, lineHeight: 20, fontWeight: "500", color: tw.gray700 },
-  scroll: { paddingBottom: 24 },
+  scroll: { paddingBottom: 96 },
   hero: { backgroundColor: "#ffffff", padding: 16, ...shadow.sm },
   heroRow: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between" },
   nameRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 },

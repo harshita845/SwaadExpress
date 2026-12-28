@@ -4,10 +4,11 @@
 // 4px rgba(21,73,139,.15) ring.
 import { ArrowLeft, Check, ChevronDown } from "lucide-react-native";
 import { useState } from "react";
-import { FlatList, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { useTheme } from "../../theme/ThemeContext";
 import { brand, mixWithWhite, tw } from "../../theme/tokens";
 import { BottomSheet, SheetHandle, Text, useScopedFont } from "../ui";
+import RingInput from "../ui/RingInput";
 
 const FOCUS_RING = "0px 0px 0px 4px rgba(21,73,139,0.15)";
 
@@ -45,33 +46,20 @@ export function FieldError({ message }) {
   return <Text style={styles.error}>{message}</Text>;
 }
 
-function useFocusStyle() {
-  const { colors } = useTheme();
-  const [focused, setFocused] = useState(false);
-  const style = focused ? { borderColor: mixWithWhite(colors.primary, 0.55), boxShadow: FOCUS_RING } : null;
-  return { focused, setFocused, style, colors };
-}
-
 // w-full px-4 py-3 border rounded-lg (text-base). multiline = textarea rows={rows}.
-export function TextField({ multiline, rows = 3, style, onFocus, onBlur, ...props }) {
-  const { setFocused, style: focusStyle, colors } = useFocusStyle();
+export function TextField({ multiline, rows = 3, style, ...props }) {
+  const { colors } = useTheme();
   const font = useScopedFont("400"); // inputs inherit the page font (Poppins on the signup pages)
   return (
-    <TextInput
+    <RingInput
       placeholderTextColor={tw.gray500}
       selectionColor={colors.primary}
       multiline={multiline}
       numberOfLines={multiline ? rows : undefined}
       textAlignVertical={multiline ? "top" : "center"}
-      onFocus={(e) => {
-        setFocused(true);
-        onFocus?.(e);
-      }}
-      onBlur={(e) => {
-        setFocused(false);
-        onBlur?.(e);
-      }}
-      style={[styles.input, font, multiline && { height: rows * 24 + 26 }, focusStyle, style]}
+      ring={FOCUS_RING}
+      focusStyle={{ borderColor: mixWithWhite(colors.primary, 0.55) }}
+      style={[styles.input, font, multiline && { height: rows * 24 + 26 }, style]}
       {...props}
     />
   );

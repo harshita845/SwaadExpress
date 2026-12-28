@@ -64,20 +64,31 @@ export function getOrderAlertKey(order = {}) {
   return getOrderMongoId(order) || getOrderDisplayId(order);
 }
 
+// The server offers an order nobody took again every minute. offerRound gets a new number with each of
+// these rounds, and when an offer comes back after it left the queue: its 60 s and its ring start again.
+let rounds = 0;
+const SAME_ROUND_MS = 30000; // one round can arrive twice, by socket and by Firebase
+
 export function upsertIncomingOrderInQueue(queue, order) {
   const normalized = normalizeIncomingOrder(order);
   const list = Array.isArray(queue) ? queue : [];
   if (!normalized) return list;
   if (list.some((item) => isSameOrder(item, normalized))) {
-    return list.map((item) => (isSameOrder(item, normalized) ? { ...item, ...normalized } : item));
+    return list.map((item) => {
+      if (!isSameOrder(item, normalized)) return item;
+      const offeredAgain = Number(normalized.offeredAt) - (Number(item.offeredAt) || 0) > SAME_ROUND_MS;
+      return { ...item, ...normalized, offerRound: offeredAgain ? (rounds += 1) : item.offerRound };
+    });
   }
-  return [...list, normalized];
+  return [...list, { ...normalized, offerRound: (rounds += 1) }];
 }
 
+// With offerRound only that round is removed: the next one may have arrived just as its countdown ended.
 export function removeIncomingOrderFromQueue(queue, orderRef) {
   const list = Array.isArray(queue) ? queue : [];
   if (!orderRef) return list;
-  return list.filter((item) => !isSameOrder(item, orderRef));
+  const { offerRound } = orderRef;
+  return list.filter((item) => !isSameOrder(item, orderRef) || (offerRound && item.offerRound !== offerRound));
 }
 
 export function getPrimaryIncomingOrder(queue, selectedId = "") {

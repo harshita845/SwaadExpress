@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Animated, Easing, Image, StyleSheet, useWindowDimensions } from "react-native";
 
 export const SPLASH_BACKGROUND = "#000000";
-const MIN_MS = 1200;
+const MIN_MS = 650; // as on the website
 const logo = require("../../../assets/splash-logo.png");
 const logoSize = Image.resolveAssetSource(logo);
 const LOGO_ASPECT = logoSize?.width && logoSize?.height ? logoSize.width / logoSize.height : 2;

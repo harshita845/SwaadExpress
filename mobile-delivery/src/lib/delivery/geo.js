@@ -20,6 +20,42 @@ export function calculateETA(distanceInMeters, averageSpeedMetersPerSec) {
   return Math.max(1, Math.round(distanceInMeters / speed / 60));
 }
 
+/**
+ * How the rider stands to a road [{lat, lng}, ...]: metres to it (`off`) and the part of it that is still
+ * ahead (`share`, 1 at its start, 0 at its end). null without a road or a position.
+ */
+export function placeOnRoad(path, rider) {
+  const lat = Number(rider?.lat);
+  const lng = Number(rider?.lng);
+  if (!(path?.length > 1) || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  const shrink = Math.cos(toRad(lat));
+  let total = 0;
+  let behind = 0;
+  let nearest = Infinity;
+  for (let i = 1; i < path.length; i += 1) {
+    const [a, b] = [path[i - 1], path[i]];
+    const [dx, dy] = [(b.lng - a.lng) * shrink, b.lat - a.lat];
+    const [px, py] = [(lng - a.lng) * shrink, lat - a.lat];
+    const length = Math.hypot(dx, dy);
+    const along = length ? Math.min(1, Math.max(0, (px * dx + py * dy) / length ** 2)) : 0;
+    const off = Math.hypot(px - along * dx, py - along * dy);
+    if (off < nearest) {
+      nearest = off;
+      behind = total + along * length;
+    }
+    total += length;
+  }
+  return { off: nearest * 111320, share: total ? 1 - behind / total : 0 };
+}
+
+/** What is left of a route {path, metres, seconds} from the rider on: {metres, eta (minutes)} or null. */
+export function roadLeft(road, rider) {
+  const place = road?.metres ? placeOnRoad(road.path, rider) : null;
+  if (!place) return null;
+  const metres = road.metres * place.share;
+  return { metres, eta: metres < 1 ? 0 : Math.max(1, Math.round((road.seconds * place.share) / 60)) };
+}
+
 // Bearing in degrees [0, 360).
 export function calculateHeading(lat1, lon1, lat2, lon2) {
   const y = Math.sin(toRad(lon2 - lon1)) * Math.cos(toRad(lat2));

@@ -179,7 +179,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "rgba(243,244,246,0.5)",
   },
-  emptyTitle: { fontSize: 14, fontWeight: "900", color: tw.gray900, textTransform: "uppercase", letterSpacing: 1.4, marginBottom: 8 },
+  emptyTitle: { fontSize: 14, lineHeight: 14, fontWeight: "900", color: tw.gray900, textTransform: "uppercase", letterSpacing: 1.4, marginBottom: 8 },
   emptyBody: { fontSize: 12, fontWeight: "700", color: tw.gray400, textTransform: "uppercase", letterSpacing: -0.3, textAlign: "center", lineHeight: 19 },
   historyWrap: { marginTop: 32, marginBottom: 8 },
   historyBtn: {

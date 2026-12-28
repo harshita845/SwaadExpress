@@ -467,7 +467,7 @@ const styles = StyleSheet.create({
   instrTitle: { fontSize: 10, fontWeight: "900", color: "#ffffff", textTransform: "uppercase", letterSpacing: 2 },
   instrSub: { fontSize: 11, fontWeight: "600", color: "rgba(255,255,255,0.9)" },
   instrBody: { paddingHorizontal: 20, paddingVertical: 16 },
-  instrText: { fontSize: 14, fontWeight: "700", color: tw.gray950, lineHeight: 22 },
+  instrText: { fontSize: 14, fontWeight: "700", color: tw.gray950, lineHeight: 22.75 },
   otpRow: { flexDirection: "row", justifyContent: "center", gap: 10, marginBottom: 16 },
   otpBox: {
     width: 48,
@@ -559,7 +559,7 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     borderWidth: 2,
     borderColor: tw.gray100,
-    padding: 24,
+    padding: 18,
     marginBottom: 32,
     width: "100%",
   },

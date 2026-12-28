@@ -9,13 +9,15 @@
 // conversion drops (dev/test shortcut); the hint text no longer offers "or Skip".
 import { ChefHat, ChevronDown, ChevronUp, Navigation, Package, Phone } from "lucide-react-native";
 import { useState } from "react";
-import { ActivityIndicator, Dimensions, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { ActivityIndicator, Dimensions, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useDelivery } from "../../context/DeliveryContext";
 import { TRIP_STATUS } from "../../lib/delivery/orders";
 import { useTheme } from "../../theme/ThemeContext";
 import { tw } from "../../theme/tokens";
+import { useCoverHeight, useShellState } from "../shell/shellStore";
 import AppImage from "../ui/AppImage";
+import RingInput from "../ui/RingInput";
 import Text, { useScopedFont } from "../ui/Text";
 import { toast } from "../ui/Toast";
 import ActionSlider from "./ActionSlider";
@@ -40,9 +42,10 @@ export default function PickupActionModal({
   const keyboard = useKeyboardHeight();
   const otpFont = useScopedFont("900");
   const { requestPickupOtp, pickupOtpRequested, actionInFlight } = useDelivery();
+  const onCardLayout = useCoverHeight("cardHeight");
+  const { headerHeight } = useShellState(); // the header stays in front, as on web
   const [showItems, setShowItems] = useState(false);
   const [pickupOtp, setPickupOtp] = useState("");
-  const [otpFocused, setOtpFocused] = useState(false);
   const isRequestingOtp = actionInFlight === "requestPickupOtp";
 
   if (!order) return null;
@@ -62,7 +65,7 @@ export default function PickupActionModal({
     "Address not available";
   const restaurantPhone = order.restaurantPhone || order.restaurant_phone || order.restaurantId?.phone || "";
   const distanceLabel = Number.isFinite(distanceToTarget)
-    ? `${(distanceToTarget / 1000).toFixed(1)} km • ${eta || "--"} min to Store`
+    ? `${(distanceToTarget / 1000).toFixed(1)} km • ${eta ?? "--"} min to Store`
     : "Locating your position...";
   const items = order.items || [];
   const restaurantLogo =
@@ -87,13 +90,15 @@ export default function PickupActionModal({
     }
   };
 
+  const windowHeight = Dimensions.get("window").height;
   return (
-    <View style={styles.scrim}>
+    <View style={[styles.scrim, { top: headerHeight }]}>
       <View
+        onLayout={onCardLayout}
         style={[
           styles.sheet,
           {
-            maxHeight: Dimensions.get("window").height * 0.84 - keyboard,
+            maxHeight: Math.min(windowHeight * 0.84, windowHeight - headerHeight) - keyboard,
             marginBottom: keyboard,
             paddingBottom: 24 + (keyboard ? 0 : insets.bottom),
           },
@@ -183,21 +188,16 @@ export default function PickupActionModal({
                 {pickupOtpRequested ? (
                   <>
                     <View style={styles.otpWrap}>
-                      <TextInput
+                      <RingInput
                         value={pickupOtp}
                         onChangeText={(t) => setPickupOtp(t.replace(/\D/g, "").slice(0, 4))}
                         placeholder="Enter 4-digit Pickup OTP"
                         placeholderTextColor={tw.gray400}
                         keyboardType="number-pad"
                         maxLength={4}
-                        onFocus={() => setOtpFocused(true)}
-                        onBlur={() => setOtpFocused(false)}
-                        style={[
-                          styles.otpInput,
-                          otpFont,
-                          pickupOtp ? styles.otpFilled : null,
-                          otpFocused && { borderColor: colors.primary, boxShadow: `0px 0px 0px 2px ${colors.primary}33` },
-                        ]}
+                        ring={`0px 0px 0px 2px ${colors.primary}33`}
+                        focusStyle={{ borderColor: colors.primary }}
+                        style={[styles.otpInput, otpFont, pickupOtp ? styles.otpFilled : null]}
                       />
                     </View>
                     <ActionSlider
@@ -330,7 +330,7 @@ const styles = StyleSheet.create({
   note: { borderWidth: 1, borderRadius: 16, padding: 14, flexDirection: "row", gap: 12, alignItems: "flex-start" },
   noteIcon: { marginTop: 2 },
   noteLabel: { fontSize: 10, fontWeight: "700", textTransform: "uppercase", letterSpacing: 1, marginBottom: 6 },
-  noteText: { fontSize: 14, fontWeight: "700", color: tw.gray800, lineHeight: 19 },
+  noteText: { fontSize: 14, fontWeight: "700", color: tw.gray800, lineHeight: 19.25 },
   itemsToggle: {
     width: "100%",
     flexDirection: "row",

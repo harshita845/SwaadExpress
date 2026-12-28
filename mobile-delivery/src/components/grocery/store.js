@@ -29,6 +29,7 @@ let state = {
   openKey: "",
   finished: null,
   enabled: false,
+  route: { leg: "", polyline: "", road: null }, // the route on the rider's map, sent on to the customer's (trip.js legKey)
 };
 const listeners = new Set();
 
@@ -91,6 +92,7 @@ export const groceryJobs = {
     }),
   open: (job) => set({ openKey: job ? jobKey(job) : "" }),
   closeFinished: () => set({ finished: null }),
+  setRoute: (leg, polyline, road) => set({ route: { leg, polyline, road } }),
   async accept(job) {
     // Answered: stop a ring the push started while the app was closed.
     cancelNativeOrderAlert(String(job.orderId));

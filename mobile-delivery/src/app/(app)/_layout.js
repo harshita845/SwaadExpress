@@ -5,6 +5,7 @@
 import { Redirect, Stack, usePathname } from "expo-router";
 import { useTheme } from "../../theme/ThemeContext";
 import { useAuth } from "../../context/AuthContext";
+import OfferBar from "../../components/shell/OfferBar";
 import OrderAlertSetup from "../../components/shell/OrderAlertSetup";
 
 // A deep link straight into a stack screen still gets the shell underneath it.
@@ -35,6 +36,7 @@ export default function ProtectedLayout() {
       >
         <Stack.Screen name="(tabs)" />
       </Stack>
+      <OfferBar />
       <OrderAlertSetup />
     </>
   );

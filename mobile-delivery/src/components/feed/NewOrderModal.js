@@ -2,11 +2,11 @@
 // Gradient header with earnings (+ bonus split), payment badge, order value and the countdown pill;
 // queue chips when several offers wait; pickup/drop timeline with "Map" links; bill + payment card;
 // distance/ETA tiles; Slide to Accept; Cancel (minimise) and "Pass this task".
-// The 60 s countdown, its auto-pass at 0 and the ring live in DeliveryContext (offerTimeLeft).
+// The 60 s countdown, its end at 0 and the ring live in DeliveryContext (offerTimeLeft).
 import { LinearGradient } from "expo-linear-gradient";
 import { Banknote, ChefHat, Clock, CreditCard, ExternalLink, MapPin, Store } from "lucide-react-native";
 import { useMemo } from "react";
-import { Dimensions, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getHaversineDistance } from "../../lib/delivery/geo";
 import { getCustomerDisplayInfo, getOrderPaymentInfo, getRestaurantDisplayInfo } from "../../lib/delivery/orderLocation";
@@ -143,6 +143,7 @@ export default function NewOrderModal({
   onAccept,
   onReject,
   onMinimize,
+  notice = null, // first in the scrolling part (grocery offers waiting)
 }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -162,7 +163,7 @@ export default function NewOrderModal({
 
   return (
     <View style={styles.scrim}>
-      <View style={styles.sheet}>
+      <View style={[styles.sheet, { marginTop: insets.top }]}>
         <MinimizeHandle onPress={onMinimize} style={styles.handle} />
 
         <LinearGradient colors={["#8C6914", "#000000"]} {...GRADIENT_33DEG} style={styles.header}>
@@ -214,7 +215,8 @@ export default function NewOrderModal({
           </View>
         ) : null}
 
-        <ScrollView style={{ maxHeight: Dimensions.get("window").height * 0.78 }} contentContainerStyle={[styles.body, { paddingBottom: 24 + insets.bottom }]}>
+        <ScrollView contentContainerStyle={styles.body}>
+          {notice}
           <View style={styles.timeline}>
             <View style={styles.rail}>
               <View style={[styles.dot, { backgroundColor: colors.primary, borderColor: p.green50 }]} />
@@ -302,25 +304,25 @@ export default function NewOrderModal({
               Total trip ~ {total.distanceKm} KM · ~ {total.etaMins} MINS
             </Text>
           ) : null}
-
-          <View style={styles.actions}>
-            <ActionSlider
-              key={orderKey}
-              label="Slide to Accept"
-              onConfirm={() => onAccept(order)}
-              color="#000000"
-              successLabel="Order Accepted ✓"
-            />
-            <View style={styles.actionRow}>
-              <Pressable onPress={onMinimize} hitSlop={8}>
-                <Text style={styles.textBtn}>Cancel</Text>
-              </Pressable>
-              <Pressable onPress={onReject} hitSlop={8}>
-                <Text style={styles.textBtn}>Pass this task</Text>
-              </Pressable>
-            </View>
-          </View>
         </ScrollView>
+
+        <View style={[styles.actions, { paddingBottom: 24 + insets.bottom }]}>
+          <ActionSlider
+            key={orderKey}
+            label="Slide to Accept"
+            onConfirm={() => onAccept(order)}
+            color="#000000"
+            successLabel="Order Accepted ✓"
+          />
+          <View style={styles.actionRow}>
+            <Pressable onPress={onMinimize} hitSlop={8}>
+              <Text style={styles.textBtn}>Cancel</Text>
+            </Pressable>
+            <Pressable onPress={onReject} hitSlop={8}>
+              <Text style={styles.textBtn}>Pass this task</Text>
+            </Pressable>
+          </View>
+        </View>
       </View>
     </View>
   );
@@ -328,8 +330,11 @@ export default function NewOrderModal({
 
 const styles = StyleSheet.create({
   scrim: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "flex-end", zIndex: 1000 },
+  // Never taller than the screen: only the middle scrolls, so the price, the countdown and Slide to
+  // Accept stay in view on small phones too.
   sheet: {
     width: "100%",
+    flexShrink: 1,
     backgroundColor: "#ffffff",
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
@@ -379,7 +384,7 @@ const styles = StyleSheet.create({
   chipRest: { flexShrink: 1, fontSize: 11, fontWeight: "600" },
   chipSub: { fontSize: 10, opacity: 0.7 },
   chipAddr: { flexShrink: 1, fontSize: 11, fontWeight: "500", opacity: 0.9 },
-  body: { padding: 16, paddingBottom: 24, gap: 20 },
+  body: { padding: 16, paddingBottom: 20, gap: 20 },
   timeline: { flexDirection: "row", gap: 12 },
   rail: { alignItems: "center", gap: 6, marginTop: 8, paddingVertical: 4 },
   dot: { width: 20, height: 20, borderRadius: 10, borderWidth: 4 },
@@ -390,7 +395,7 @@ const styles = StyleSheet.create({
   stopTagText: { fontSize: 10, fontWeight: "700", textTransform: "uppercase", letterSpacing: 1 },
   mapLink: { flexDirection: "row", alignItems: "center", gap: 4 },
   stopName: { color: tw.gray950, fontWeight: "700", fontSize: 16, lineHeight: 20 },
-  stopAddr: { color: tw.gray500, fontSize: 14, fontWeight: "500", lineHeight: 22, marginTop: 2 },
+  stopAddr: { color: tw.gray500, fontSize: 14, fontWeight: "500", lineHeight: 22.75, marginTop: 2 },
   payCard: {
     padding: 14,
     borderRadius: 16,
@@ -426,7 +431,7 @@ const styles = StyleSheet.create({
   tileLabel: { fontSize: 10, fontWeight: "700", textTransform: "uppercase", letterSpacing: 1 },
   tileValue: { fontSize: 14, fontWeight: "700", color: tw.gray900 },
   totalTrip: { textAlign: "center", fontSize: 11, fontWeight: "600", color: tw.gray500, marginTop: -8 },
-  actions: { gap: 16, paddingTop: 4 },
+  actions: { gap: 16, paddingTop: 4, paddingHorizontal: 16 },
   actionRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 16, paddingTop: 8 },
   textBtn: { color: tw.gray400, fontWeight: "700", fontSize: 10, textTransform: "uppercase", letterSpacing: 1 },
 });

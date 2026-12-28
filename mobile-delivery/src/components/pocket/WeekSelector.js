@@ -30,7 +30,7 @@ const MIN_DATE = new Date(2020, 0, 1);
 const MAX_DATE = new Date(2030, 11, 31);
 
 // shadcn Button variant="outline" (border-input bg-background text-foreground shadow-xs, rounded-md).
-const OUTLINE = { border: "#e2e8f0", bg: "#FAF8F3", fg: "#17130B" };
+const OUTLINE = { border: "#E6DEC8", bg: "#FAF8F3", fg: "#17130B" };
 
 function Pill({ label, onPress, selected, children }) {
   return (
@@ -38,6 +38,7 @@ function Pill({ label, onPress, selected, children }) {
       onPress={onPress}
       style={({ pressed }) => [
         styles.pill,
+        children && { paddingHorizontal: 12 },
         selected && {
           backgroundColor: dvColor("bg-emerald-50", light),
           borderColor: dvColor("border-emerald-200", light),
@@ -93,7 +94,7 @@ export default function WeekSelector({ weekStartsOn = 0, onChange, style }) {
         <Pill label="This week" onPress={setThisWeek} selected={isThisWeek} />
         <Pill label="Last week" onPress={setLastWeek} />
         <Pill label="Select day" onPress={openPicker}>
-          <ChevronDown size={16} color={OUTLINE.fg} style={{ marginLeft: 8 }} />
+          <ChevronDown size={16} color={OUTLINE.fg} style={{ marginLeft: 16 }} />
         </Pill>
       </View>
 
@@ -141,5 +142,5 @@ const styles = StyleSheet.create({
   pillText: { fontSize: 12, fontWeight: "500", color: OUTLINE.fg },
   rangeRow: { marginTop: 24, flexDirection: "row", alignItems: "center", gap: 16 },
   hairline: { height: 1, flex: 1, backgroundColor: "#f1f5f9" },
-  rangeText: { fontSize: 18, fontWeight: "600", color: "#B8902A" },
+  rangeText: { fontSize: 18, fontWeight: "600", color: "#6B6152" },
 });

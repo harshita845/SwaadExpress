@@ -167,7 +167,7 @@ export default function OrdersScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 16, paddingTop: 20, paddingBottom: 32 },
+  content: { paddingHorizontal: 16, paddingTop: 20, paddingBottom: 112 }, // clear of the floating panel bar
   titleRow: { marginBottom: 20, flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" },
   title: { fontSize: 24, fontWeight: "900", color: tw.gray950 },
   subtitle: { marginTop: 4, fontSize: 14, fontWeight: "500", color: tw.gray500 },

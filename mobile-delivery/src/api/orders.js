@@ -12,7 +12,7 @@ const detailsCache = createInFlightCache({ ttlMs: 1200 });
 
 /**
  * GET /food/delivery/orders/available?page&limit (#15), deduped 2.5 s like the web.
- * data: {docs[] (raw lean orders: offered-to-me unassigned orders + all my non-terminal orders),
+ * data: {data[] (raw lean orders: offered-to-me unassigned orders + all my non-terminal orders),
  * total, page, limit, cashLimit:{blocked(always false), message, totalCashLimit, cashInHand,
  * availableCashLimit}, orderCapacity}. options.noCache bypasses the dedupe.
  */

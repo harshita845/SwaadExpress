@@ -1,8 +1,12 @@
-// Keyboard height while it is open (the trip sheets are absolute overlays, so they lift themselves).
+// How much of the screen's bottom edge the open keyboard covers (the trip sheets are absolute overlays, so
+// they lift themselves). Android's keyboardDidShow leaves out the navigation bar, which these sheets still
+// draw under, so it is added back here, as in ui/Sheet.js. Without it the sliders end up behind the keyboard.
 import { useEffect, useState } from "react";
-import { Keyboard } from "react-native";
+import { Keyboard, Platform } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export default function useKeyboardHeight() {
+  const { bottom } = useSafeAreaInsets();
   const [height, setHeight] = useState(0);
   useEffect(() => {
     const show = Keyboard.addListener("keyboardDidShow", (e) => setHeight(e.endCoordinates?.height || 0));
@@ -12,5 +16,5 @@ export default function useKeyboardHeight() {
       hide.remove();
     };
   }, []);
-  return height;
+  return height > 0 && Platform.OS === "android" ? height + bottom : height;
 }

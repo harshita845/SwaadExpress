@@ -68,6 +68,7 @@ export const KEYS = {
   onlinePref: "delivery-v2-online-pref", // web zustand persist {isOnline}
   fcmToken: "fcm_web_registered_token_delivery", // here: the native FCM token sent to the backend
   notificationPermissionAsked: "delivery_notification_permission_asked",
+  locationConsent: "delivery_location_consent", // native only: {agreedAt}, lib/locationConsent.js
   businessSettings: "settings/business",
   appConfig: "settings/app-config:delivery_app",
   appLogo: "delivery_app_logo",
@@ -82,6 +83,7 @@ export const DELIVERY_SESSION_CACHE_KEYS = [
   KEYS.authData,
   KEYS.onlinePref,
   "app:isOnline",
+  KEYS.locationConsent,
   KEYS.locationQueue,
   KEYS.trackingConfig,
   KEYS.trackingMeta,

@@ -7,6 +7,7 @@ import { CheckCircle2, Clock, MapPin, Navigation, Package, Phone } from "lucide-
 import { Dimensions, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useTheme } from "../../theme/ThemeContext";
 import { tw } from "../../theme/tokens";
+import { useCoverHeight } from "../shell/shellStore";
 import { ScalePressable } from "../ui/primitives";
 import Text from "../ui/Text";
 import ActionSlider from "./ActionSlider";
@@ -19,8 +20,9 @@ export function DropCard({ order, isWithinRange, distanceToTarget, eta, onArrive
   const phone = order?.userPhone || order?.deliveryAddress?.phone || order?.user?.phone;
   const items = Array.isArray(order?.items) ? order.items : [];
   const okColor = isWithinRange ? colors.primary : tw.gray900;
+  const onCardLayout = useCoverHeight("cardHeight");
   return (
-    <View style={[styles.card, { maxHeight: maxHeight || Dimensions.get("window").height * 0.75 }]}>
+    <View onLayout={onCardLayout} style={[styles.card, { maxHeight: maxHeight || Dimensions.get("window").height * 0.75 }]}>
       <ScrollView contentContainerStyle={styles.cardContent} showsVerticalScrollIndicator={false}>
         <MinimizeHandle onPress={onMinimize} style={styles.handle} />
         <View style={styles.block}>
@@ -70,7 +72,7 @@ export function DropCard({ order, isWithinRange, distanceToTarget, eta, onArrive
               <Clock size={20} color={colors.primary} />
               <View>
                 <Text style={styles.smallLabel}>Time</Text>
-                <Text style={[styles.tileValue, { color: okColor }]}>{isWithinRange ? "Ready" : `${eta || "--"} MINS`}</Text>
+                <Text style={[styles.tileValue, { color: okColor }]}>{`${eta ?? "--"} MINS`}</Text>
               </View>
             </View>
             <View style={styles.tile}>
@@ -78,7 +80,7 @@ export function DropCard({ order, isWithinRange, distanceToTarget, eta, onArrive
               <View>
                 <Text style={styles.smallLabel}>Distance</Text>
                 <Text style={[styles.tileValue, { color: okColor }]}>
-                  {isWithinRange ? "0 KM" : `${(distanceToTarget / 1000).toFixed(1)} KM`}
+                  {`${Number.isFinite(distanceToTarget) ? (distanceToTarget / 1000).toFixed(1) : "--"} KM`}
                 </Text>
               </View>
             </View>
@@ -139,13 +141,13 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 16 },
   flexShrink: { flexShrink: 1 },
   name: { color: tw.gray950, fontWeight: "700", fontSize: 16, lineHeight: 20 },
-  addr: { color: tw.gray500, fontSize: 14, fontWeight: "500", lineHeight: 22, marginTop: 4 },
+  addr: { color: tw.gray500, fontSize: 14, fontWeight: "500", lineHeight: 22.75, marginTop: 4 },
   btns: { flexDirection: "row", gap: 8, marginTop: 4 },
   round: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
   navBtn: { backgroundColor: tw.gray900, boxShadow: "0px 10px 15px -3px rgba(0,0,0,0.1)" },
   itemsBox: { marginTop: 16, padding: 12, backgroundColor: tw.gray50, borderRadius: 12, borderWidth: 1, borderColor: tw.gray100 },
   smallLabel: { fontSize: 10, color: tw.gray400, fontWeight: "700", textTransform: "uppercase", letterSpacing: 1, marginBottom: 2 },
-  itemsText: { fontSize: 14, fontWeight: "700", color: tw.gray800, lineHeight: 18, marginTop: 4 },
+  itemsText: { fontSize: 14, fontWeight: "700", color: tw.gray800, lineHeight: 19.25, marginTop: 4 },
   tiles: { flexDirection: "row", gap: 10, marginTop: 16 },
   tile: {
     flex: 1,
@@ -180,7 +182,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   noteLabel: { fontSize: 10, fontWeight: "900", textTransform: "uppercase", letterSpacing: 2, marginBottom: 4, opacity: 0.8 },
-  noteText: { fontSize: 14, fontWeight: "700", color: tw.gray950, lineHeight: 22, textTransform: "capitalize" },
+  noteText: { fontSize: 14, fontWeight: "700", color: tw.gray950, lineHeight: 22.75, textTransform: "capitalize" },
   markWrap: { width: "100%", paddingTop: 12 },
   verifyWrap: { borderRadius: 16, boxShadow: "0px 14px 34px rgba(21,73,139,0.42)" },
   verify: {

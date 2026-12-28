@@ -64,7 +64,7 @@ export default function LimitSettlementScreen() {
 
   return (
     <Screen edges={[]} background={brand.bg}>
-      <SubHeader title="Available limit settlement" onBack={goBack} />
+      <SubHeader title="Available limit settlement" titleLine={28} onBack={goBack} />
       {loading ? (
         <View style={{ paddingHorizontal: 16, paddingVertical: 24 }}>
           <LoadingBlock color={brand.primary} label="Loading transactions..." labelStyle={styles.loadingText} />

@@ -11,6 +11,9 @@ import * as Location from "expo-location";
 import { GOOGLE_MAPS_API_KEY } from "../config";
 
 const GPS_TIMEOUT_MS = 10000;
+// Per address service: "Go Online" waits for the address, and on Android 13+ expo-location never answers
+// when the phone's own address service fails.
+const ADDRESS_TIMEOUT_MS = 5000;
 
 function withTimeout(promise, ms, code) {
   return Promise.race([
@@ -20,7 +23,8 @@ function withTimeout(promise, ms, code) {
 }
 
 /**
- * Step 1. Asks for foreground permission if needed and returns {lat, lng, heading, accuracy}.
+ * Step 1, after the rider agreed to the location text (DeliveryContext.prepareGoOnline). Asks for foreground
+ * permission if needed and returns {lat, lng, heading, accuracy}.
  * Throws Error with code "PERMISSION_DENIED" | "SERVICES_DISABLED" | "TIMEOUT" | "UNAVAILABLE".
  */
 export async function getCurrentFix() {
@@ -72,17 +76,24 @@ export async function captureShiftSelfie() {
 export async function resolveShiftAddress(lat, lng) {
   if (GOOGLE_MAPS_API_KEY) {
     try {
-      const res = await fetch(
-        `https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lng}&key=${GOOGLE_MAPS_API_KEY}`,
+      const data = await withTimeout(
+        fetch(`https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lng}&key=${GOOGLE_MAPS_API_KEY}`).then(
+          (res) => res.json(),
+        ),
+        ADDRESS_TIMEOUT_MS,
+        "TIMEOUT",
       );
-      const data = await res.json();
       if (data?.results?.[0]?.formatted_address) return data.results[0].formatted_address;
     } catch {
       // fall through
     }
   }
   try {
-    const [place] = await Location.reverseGeocodeAsync({ latitude: lat, longitude: lng });
+    const [place] = await withTimeout(
+      Location.reverseGeocodeAsync({ latitude: lat, longitude: lng }),
+      ADDRESS_TIMEOUT_MS,
+      "TIMEOUT",
+    );
     const text =
       place?.formattedAddress ||
       [place?.name, place?.street, place?.district, place?.city, place?.region, place?.postalCode]
@@ -93,11 +104,13 @@ export async function resolveShiftAddress(lat, lng) {
     // fall through
   }
   try {
-    const res = await fetch(
-      `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`,
-      { headers: { "User-Agent": "SwaadExpressDelivery/1.0 (in.swaadexpres.delivery)" } },
+    const data = await withTimeout(
+      fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`, {
+        headers: { "User-Agent": "SwaadExpressDelivery/1.0 (in.swaadexpres.delivery)" },
+      }).then((res) => res.json()),
+      ADDRESS_TIMEOUT_MS,
+      "TIMEOUT",
     );
-    const data = await res.json();
     if (data?.display_name) return data.display_name;
   } catch {
     // fall through

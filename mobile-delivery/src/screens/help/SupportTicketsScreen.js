@@ -209,7 +209,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.35,
   },
   idTag: { backgroundColor: tw.gray100, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 4 },
-  idTagText: { fontSize: 9, lineHeight: 13, fontFamily: "monospace", fontWeight: "700", color: brand.text },
+  idTagText: { fontSize: 9, lineHeight: 13.5, fontWeight: "700", color: brand.text },
   desc: { fontSize: 12, lineHeight: 16, fontWeight: "500", color: tw.gray500 },
   cardBottom: {
     flexDirection: "row",

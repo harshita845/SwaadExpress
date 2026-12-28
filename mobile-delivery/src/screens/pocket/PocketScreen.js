@@ -239,14 +239,14 @@ export default function PocketScreen() {
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={{ paddingBottom: 32 }} style={{ flex: 1 }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: 128 }} style={{ flex: 1 }}>
         {!walletState.bankDetailsFilled && (
           <View style={styles.banner}>
             <View style={styles.bannerIcon}>
               <FileText size={28} color="#ffffff" />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.bannerTitle}>Submit bank details</Text>
+              <Text heading style={styles.bannerTitle}>Submit bank details</Text>
               <Text style={styles.bannerText}>PAN & bank details required for payouts</Text>
             </View>
             <Pressable onPress={() => router.push("/profile/details")} style={styles.bannerBtn}>
@@ -445,7 +445,7 @@ const styles = StyleSheet.create({
   earningsValue: { fontSize: 36, fontWeight: "900", color: tw.black, letterSpacing: -1.8 },
   offerCard: { backgroundColor: "#ffffff", borderRadius: 16, overflow: "hidden", borderWidth: 1, marginBottom: 24 },
   offerHead: { backgroundColor: tw.black, padding: 16, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  offerTitle: { fontSize: 18, fontWeight: "900", color: "#ffffff", lineHeight: 20, marginBottom: 4 },
+  offerTitle: { fontSize: 18, fontWeight: "900", color: "#ffffff", lineHeight: 18, marginBottom: 4 },
   offerMeta: { flexDirection: "row", alignItems: "center", gap: 8 },
   offerValid: { fontSize: 10, fontWeight: "700", color: tw.gray400, letterSpacing: 1 },
   liveWrap: { flexDirection: "row", alignItems: "center", gap: 6 },
@@ -460,13 +460,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.05)",
   },
-  targetAmount: { fontSize: 18, fontWeight: "900", color: "#ffffff", lineHeight: 20, marginBottom: 2 },
+  targetAmount: { fontSize: 18, fontWeight: "900", color: "#ffffff", lineHeight: 18, marginBottom: 2 },
   targetOrders: { fontSize: 9, fontWeight: "700", color: tw.gray400 },
   rings: { padding: 32, paddingBottom: 40, flexDirection: "row", alignItems: "center", justifyContent: "space-around", gap: 32 },
   ringCol: { alignItems: "center" },
-  ringValue: { fontSize: 20, fontWeight: "900", color: tw.black, lineHeight: 22 },
+  ringValue: { fontSize: 20, fontWeight: "900", color: tw.black, lineHeight: 20 },
   ringOf: { fontSize: 9, fontWeight: "700", color: tw.gray400, marginTop: 2 },
-  ringMoney: { fontSize: 16, fontWeight: "900", color: tw.black, lineHeight: 18 },
+  ringMoney: { fontSize: 16, fontWeight: "900", color: tw.black, lineHeight: 16 },
   ringLabel: { fontSize: 10, fontWeight: "700", color: tw.gray500, letterSpacing: 1, marginTop: 16 },
   actionsCard: { backgroundColor: "#ffffff", borderRadius: 16, borderWidth: 1, overflow: "hidden", marginBottom: 24 },
   actionRow: { width: "100%", padding: 20, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
@@ -482,8 +482,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  actionTitle: { fontSize: 14, fontWeight: "700", color: tw.gray800 },
-  actionCaption: { fontSize: 10, color: tw.gray400, fontWeight: "700", letterSpacing: -0.25 },
+  // The row is a <button> on the website, which centres its text.
+  actionTitle: { fontSize: 14, fontWeight: "700", color: tw.gray800, textAlign: "center" },
+  actionCaption: { fontSize: 10, color: tw.gray400, fontWeight: "700", letterSpacing: -0.25, textAlign: "center" },
   actionRight: { flexDirection: "row", alignItems: "center", gap: 8 },
   actionValue: { fontSize: 16, fontWeight: "900", color: tw.black },
   depositBtn: {
@@ -507,7 +508,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   tileCaption: { fontSize: 10, fontWeight: "700", color: tw.gray400, letterSpacing: 1, marginBottom: 6 },
-  tileAmount: { fontSize: 20, fontWeight: "900", color: tw.black, lineHeight: 22, marginBottom: 4 },
+  tileAmount: { fontSize: 20, fontWeight: "900", color: tw.black, lineHeight: 20, marginBottom: 4 },
   tileSub: { fontSize: 9, color: tw.gray400, fontWeight: "700", letterSpacing: -0.2 },
-  tileTitle: { fontSize: 14, fontWeight: "700", color: tw.gray800, lineHeight: 18 },
+  tileTitle: { fontSize: 14, fontWeight: "700", color: tw.gray800, lineHeight: 17.5 },
 });

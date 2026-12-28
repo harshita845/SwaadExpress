@@ -106,7 +106,10 @@ class OrderAlertService : Service() {
   private fun current(): OrderAlert? = alerts.values.firstOrNull()
 
   private fun addAlert(alert: OrderAlert) {
-    if (alerts.containsKey(alert.orderId)) return
+    // The push and the app both report an order: ring once. But riders get an open offer again every round
+    // (food 60 s, grocery 30 s), often just before the old alert ends: then ring on for the new round.
+    val old = alerts[alert.orderId]
+    if (old != null && (!alert.isDelivery || alert.deadline <= old.deadline)) return
     if (alert.deadline <= System.currentTimeMillis()) return
     alerts[alert.orderId] = alert
     render()

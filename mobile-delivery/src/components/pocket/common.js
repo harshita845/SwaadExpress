@@ -72,14 +72,15 @@ export function getStatusInfo(status) {
 }
 
 // "bg-white border-b border-gray-200 px-4 py-4 safe-top" header with an ArrowLeft back button.
-export function SubHeader({ title, onBack, titleSize = 18 }) {
+// titleLine: the title's line height; most of these pages use leading-none, i.e. the font size.
+export function SubHeader({ title, onBack, titleSize = 18, titleLine = titleSize }) {
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.header, { paddingTop: insets.top + 16 }]}>
       <Pressable onPress={onBack} hitSlop={8} style={styles.backBtn} accessibilityLabel="Back">
         <ArrowLeft size={20} color={tw.gray600} />
       </Pressable>
-      <Text style={[styles.title, { fontSize: titleSize }]} numberOfLines={1}>
+      <Text heading style={[styles.title, { fontSize: titleSize, lineHeight: titleLine }]} numberOfLines={1}>
         {title}
       </Text>
     </View>

@@ -1,28 +1,35 @@
 // Feed tab = DeliveryHomeV2 with tab="feed": the coloured top header + status strip, then either the
 // live map (online) with its FABs and the "Location unavailable" card, or the offline hero.
 // Going online follows the web: GPS fix (else "Please enable your GPS for current location") ->
-// "Verify Identity" selfie + address -> PATCH availability (DeliveryContext.goOnline). Native adds the
-// explain-then-ask step for background location before tracking starts (user decision A).
+// "Verify Identity" selfie + address -> PATCH availability (DeliveryContext.goOnline). Native first shows
+// what the location is used for and asks for consent (Google Play; LocationConsentDialog).
 // The order panels (offer, pickup, drop, verification, summary) are shell overlays
 // (components/shell/ShellOverlays). Not ported: the Play/simulation FAB, the SIM button and the
 // "Navigation2" FAB (it only switched the web map to one-finger "greedy" gestures, native default).
+import { router } from "expo-router";
 import { Minus, Plus, Target } from "lucide-react-native";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getProfile } from "../../api/auth";
 import { getEmergencyHelp } from "../../api/profile";
-import BackgroundLocationDialog from "../../components/feed/BackgroundLocationDialog";
+import LocationConsentDialog from "../../components/feed/LocationConsentDialog";
 import FeedHeader from "../../components/feed/FeedHeader";
 import { EmergencySheet, NotificationsSheet } from "../../components/feed/FeedSheets";
 import LiveMap from "../../components/feed/LiveMap";
 import OfflineHero from "../../components/feed/OfflineHero";
 import PhotoUploadModal from "../../components/feed/PhotoUploadModal";
 import useNotificationInbox from "../../components/feed/useNotificationInbox";
-import { setModalMinimized, useShellState } from "../../components/shell/shellStore";
+import { BANNER_TOP } from "../../components/grocery/GroceryJobs";
+import { groceryJobs, useGroceryJobs } from "../../components/grocery/store";
+import { legKey, progressOf, tripOf } from "../../components/grocery/trip";
+import { useTabBarHeight } from "../../components/shell/DeliveryTabBar";
+import { setModalMinimized, useCoverHeight, useShellState } from "../../components/shell/shellStore";
 import Screen from "../../components/ui/Screen";
 import Text from "../../components/ui/Text";
 import { toast } from "../../components/ui/Toast";
 import { useDelivery } from "../../context/DeliveryContext";
+import { TRIP_STATUS } from "../../lib/delivery/orders";
 import { brand, tw } from "../../theme/tokens";
 
 const EMPTY_NUMBERS = { medicalEmergency: "", accidentHelpline: "", contactPolice: "", insurance: "", teamLeader: "" };
@@ -34,17 +41,41 @@ export default function FeedScreen() {
     prepareGoOnline,
     goOnline,
     goOffline,
-    refreshLocationPermission,
-    requestBackgroundLocation,
+    locationConsentOpen,
+    answerLocationConsent,
     locationError,
+    riderLocation,
     activeOrder,
+    tripStatus,
     visibleOffer,
-    distanceToTarget,
+    tripDistance,
     eta,
     cashLimitNotice,
     setActivePolyline,
   } = useDelivery();
-  const { showVerification } = useShellState();
+  const { showVerification, headerHeight, cardHeight, bannerHeight } = useShellState();
+  const insets = useSafeAreaInsets();
+  const tabBarHeight = useTabBarHeight();
+  const onHeaderLayout = useCoverHeight("headerHeight");
+
+  // Without a food order the map and the header show the grocery job, unless its own screen is open.
+  const { active: groceryActive, openKey, route: groceryRoute } = useGroceryJobs();
+  const groceryJob = activeOrder ? null : groceryActive[0];
+  const groceryTrip = useMemo(() => (groceryJob && !openKey ? tripOf(groceryJob) : null), [groceryJob, openKey]);
+  let progress = null;
+  if (activeOrder) progress = { metres: tripDistance, eta };
+  else if (groceryJob) progress = progressOf(groceryJob, riderLocation, groceryRoute);
+
+  // What covers the map: the header (the map begins 120 px above it), the grocery bar below that, and the
+  // trip card, or else the round buttons and the minimised bar. The pickup card reaches over the tab bar,
+  // the hand-over card floats 27 px above it.
+  const isPickup = tripStatus === TRIP_STATUS.PICKING_UP || tripStatus === TRIP_STATUS.REACHED_PICKUP;
+  const edges = {
+    top: 120 + (bannerHeight ? insets.top + BANNER_TOP + bannerHeight : headerHeight),
+    bottom: cardHeight ? cardHeight + (isPickup ? -tabBarHeight : 27) : 90,
+    left: 0,
+    right: cardHeight ? 0 : 72,
+  };
   const inbox = useNotificationInbox({ limit: 20 });
 
   const [profileImage, setProfileImage] = useState(null);
@@ -53,10 +84,8 @@ export default function FeedScreen() {
   const [showNotifications, setShowNotifications] = useState(false);
   const [showPhotoModal, setShowPhotoModal] = useState(false);
   const [checkingGps, setCheckingGps] = useState(false);
-  const [askBackground, setAskBackground] = useState(false);
   const [zoom, setZoom] = useState(14);
   const mapRef = useRef(null);
-  const bgResolver = useRef(null);
 
   // Emergency numbers + profile photo (web "Navbar Data Fetch").
   useEffect(() => {
@@ -74,26 +103,6 @@ export default function FeedScreen() {
     };
   }, []);
 
-  // Resolve a pending background-permission question if the screen goes away.
-  useEffect(() => () => bgResolver.current?.resolve?.(false), []);
-
-  const askForBackground = useCallback(
-    (requestAfter = true) =>
-      new Promise((resolve) => {
-        bgResolver.current = { resolve, requestAfter };
-        setAskBackground(true);
-      }),
-    [],
-  );
-
-  const answerBackground = async (allow) => {
-    setAskBackground(false);
-    const pending = bgResolver.current;
-    bgResolver.current = null;
-    if (allow && pending?.requestAfter) await requestBackgroundLocation().catch(() => false);
-    pending?.resolve?.(allow);
-  };
-
   const handleToggle = async () => {
     if (isOnline) {
       goOffline();
@@ -102,15 +111,11 @@ export default function FeedScreen() {
     if (checkingGps) return;
     setCheckingGps(true);
     try {
-      const perms = await refreshLocationPermission();
-      if (perms?.foreground !== "granted") {
-        const accepted = await askForBackground(false);
-        if (!accepted) return;
-      }
-      await prepareGoOnline();
+      await prepareGoOnline(); // the location text, then Android's question
       setShowPhotoModal(true);
-    } catch {
-      toast.error("Please enable your GPS for current location");
+    } catch (err) {
+      if (err?.code === "NO_CONSENT") toast.info("To get orders, switch online and agree to location use.");
+      else toast.error("Please enable your GPS for current location");
     } finally {
       setCheckingGps(false);
     }
@@ -118,8 +123,6 @@ export default function FeedScreen() {
 
   const handleUpload = async (base64, address, coords) => {
     try {
-      const perms = await refreshLocationPermission();
-      if (perms && perms.background !== "granted") await askForBackground();
       await goOnline({ selfieBase64: base64, address, coords });
       setShowPhotoModal(false);
     } catch {
@@ -136,9 +139,19 @@ export default function FeedScreen() {
       <View style={styles.body}>
         {isOnline ? (
           <>
-            {/* Web: the map sits in `absolute inset-0 top-[-120px]`, under the header. */}
-            <View style={styles.mapLayer}>
-              <LiveMap mapRef={mapRef} onMapClick={handleMapClick} onPolylineReceived={setActivePolyline} zoom={zoom} />
+            {/* Web: the map sits in `absolute inset-0 top-[-120px]`, under the header. Hidden behind the
+                grocery job screen: two maps on top of each other mix on Android. */}
+            <View style={[styles.mapLayer, openKey ? styles.hidden : null]}>
+              <LiveMap
+                mapRef={mapRef}
+                trip={groceryTrip}
+                edges={edges}
+                onMapClick={handleMapClick}
+                onPolylineReceived={(polyline, road) =>
+                  groceryTrip ? groceryJobs.setRoute(legKey(groceryJob), polyline, road) : setActivePolyline(polyline, road)
+                }
+                zoom={zoom}
+              />
             </View>
 
             {locationError ? (
@@ -188,17 +201,21 @@ export default function FeedScreen() {
         onEmergency={() => setShowEmergency(true)}
         onNotifications={() => setShowNotifications(true)}
         activeOrder={activeOrder}
-        distanceToTarget={distanceToTarget}
-        eta={eta}
+        progress={progress}
+        onLayout={onHeaderLayout}
         teamLeader={emergencyNumbers.teamLeader}
         cashLimitNotice={cashLimitNotice}
       />
 
       <PhotoUploadModal isOpen={showPhotoModal} onClose={() => setShowPhotoModal(false)} onUpload={handleUpload} />
-      <BackgroundLocationDialog
-        visible={askBackground}
-        onAllow={() => answerBackground(true)}
-        onSkip={() => answerBackground(false)}
+      <LocationConsentDialog
+        visible={locationConsentOpen}
+        onAgree={() => answerLocationConsent(true)}
+        onDecline={() => answerLocationConsent(false)}
+        onPrivacy={() => {
+          answerLocationConsent(false);
+          router.push("/profile/privacy");
+        }}
       />
       <EmergencySheet isOpen={showEmergency} onClose={() => setShowEmergency(false)} numbers={emergencyNumbers} />
       <NotificationsSheet isOpen={showNotifications} onClose={() => setShowNotifications(false)} inbox={inbox} />
@@ -209,6 +226,7 @@ export default function FeedScreen() {
 const styles = StyleSheet.create({
   body: { ...StyleSheet.absoluteFill },
   mapLayer: { position: "absolute", left: 0, right: 0, top: -120, bottom: 0 },
+  hidden: { display: "none" },
   locError: {
     position: "absolute",
     top: 180,

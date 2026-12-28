@@ -218,7 +218,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     boxShadow: "0px 1px 2px rgba(0,0,0,0.05)",
   },
-  body: { padding: 24, alignItems: "center" },
+  body: { padding: 18, alignItems: "center" },
   center: { width: "100%", alignItems: "center" },
   errorBox: {
     width: "100%",

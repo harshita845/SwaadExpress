@@ -1,9 +1,9 @@
 // ProfileV2's two centered popups (fixed inset-0 bg-black/60, white max-w-sm rounded-2xl shadow-2xl):
 // the logout confirm and the 2-step delete-account confirmation (type DELETE MY ACCOUNT).
 import { AlertTriangle } from "lucide-react-native";
-import { useState } from "react";
-import { Pressable, StyleSheet, TextInput, View } from "react-native";
-import { brand, tw } from "../../theme/tokens";
+import { Pressable, StyleSheet, View } from "react-native";
+import { brand, fontFamilyByWeight, tw } from "../../theme/tokens";
+import RingInput from "../ui/RingInput";
 import { Dialog } from "../ui/Sheet";
 import Text from "../ui/Text";
 import { FOCUS_RING, dvInput } from "./common";
@@ -50,7 +50,6 @@ export function LogoutDialog({ visible, onClose, onConfirm, submitting }) {
 }
 
 export function DeleteAccountDialog({ visible, onClose, step, setStep, captcha, setCaptcha, deleting, onDelete }) {
-  const [focused, setFocused] = useState(false);
   return (
     <Dialog visible={visible} onClose={onClose} style={styles.dialog}>
       {step === 1 ? (
@@ -90,7 +89,7 @@ export function DeleteAccountDialog({ visible, onClose, step, setStep, captcha, 
           <Text style={[styles.body, { marginBottom: 16 }]}>
             Type <Text style={styles.confirmWord}>{CONFIRM_TEXT}</Text> to confirm.
           </Text>
-          <TextInput
+          <RingInput
             value={captcha}
             onChangeText={setCaptcha}
             placeholder="Type here..."
@@ -100,9 +99,8 @@ export function DeleteAccountDialog({ visible, onClose, step, setStep, captcha, 
             autoCapitalize="none"
             autoComplete="off"
             selectionColor={brand.primary}
-            onFocus={() => setFocused(true)}
-            onBlur={() => setFocused(false)}
-            style={[styles.input, focused && { boxShadow: FOCUS_RING }]}
+            ring={FOCUS_RING}
+            style={styles.input}
           />
           <View style={styles.row}>
             <DialogButton
@@ -165,7 +163,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     ...dvInput,
     fontSize: 14,
-    fontFamily: "monospace",
+    fontFamily: fontFamilyByWeight["400"],
     marginBottom: 16,
   },
 });

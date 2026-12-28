@@ -1,100 +1,70 @@
 // Grocery jobs over the HomeShell tabs (web Frontend/src/modules/Grocery/delivery/GroceryJobs.jsx):
 // the new-offer sheet, the job being worked on, the "well done" dialog, a feed banner, and the
 // rider's position for the customer's map. Shows nothing when there is no grocery work; food offers
-// and trips stay in DeliveryContext/ShellOverlays and always come first.
-import { usePathname } from "expo-router";
+// and trips stay in DeliveryContext/ShellOverlays and always come first: a grocery offer behind a food
+// offer shows as a bar (WaitingBanner) that opens the Orders tab.
+import { LinearGradient } from "expo-linear-gradient";
+import { router, usePathname } from "expo-router";
 import {
   CheckCircle2,
   ChevronDown,
   ChevronRight,
   ShoppingBasket,
+  UtensilsCrossed,
 } from "lucide-react-native";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Animated,
   AppState,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
+  BackHandler,
   Pressable,
   ScrollView,
   StyleSheet,
   TextInput,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useDelivery } from "../../context/DeliveryContext";
+import { TRIP_STATUS } from "../../lib/delivery/orders";
 import { emitLocation, subscribeDeliveryEvents } from "../../lib/socket";
 import {
-  getRingingKey,
+  holdRing,
   isRinging,
   OFFER_WINDOW_MS,
   startRing,
   stopRing,
 } from "../../lib/ring";
-import { gold, tw } from "../../theme/tokens";
+import { gold, shadow, tw } from "../../theme/tokens";
 import ActionSlider from "../feed/ActionSlider";
+import LiveMap from "../feed/LiveMap";
 import { p } from "../feed/palette";
+import useKeyboardHeight from "../feed/useKeyboardHeight";
+import { setModalMinimized, useCoverHeight, useShellState } from "../shell/shellStore";
 import { BottomSheet, Dialog } from "../ui/Sheet";
 import Text, { useScopedFont } from "../ui/Text";
 import { toast } from "../ui/Toast";
 import { JobInfo, Stop, Tag } from "./parts";
 import { alertFieldsOf, groceryJobs, isReturn, jobKey, money, useGroceryJobs } from "./store";
+import { goesToShop, legKey, nextStep, progressOf, tripOf } from "./trip";
 
 const SLIDER = "#B8902A";
 const LOCATION_EVERY = 5000;
-const RING_CHECK = 4000;
-
-/** What the rider does next, and the server call for it. */
-export function nextStep(job) {
-  if (isReturn(job)) {
-    if (job.status === "picked_up")
-      return { side: "drop", label: "Handed to the shop", action: "complete" };
-    return job.reachedPickupAt
-      ? {
-          side: "pickup",
-          label: "Items collected",
-          action: "picked-up",
-          needsOtp: true,
-        }
-      : {
-          side: "pickup",
-          label: "Reached the customer",
-          action: "reached-pickup",
-        };
-  }
-  if (job.status === "out_for_delivery") {
-    return job.reachedDropAt
-      ? {
-          side: "drop",
-          label: "Order delivered",
-          action: "complete",
-          needsOtp: true,
-          cash: Number(job.collectCash) || 0,
-        }
-      : { side: "drop", label: "Reached the customer", action: "reached-drop" };
-  }
-  if (!job.reachedPickupAt)
-    return {
-      side: "pickup",
-      label: "Reached the shop",
-      action: "reached-pickup",
-    };
-  return {
-    side: "pickup",
-    label: "Order picked up",
-    action: "picked-up",
-    waitFor:
-      job.status === "accepted" ? "The shop is still packing this order." : "",
-  };
-}
+const RING_CHECK = 1000;
+/** The HomeShell tabs: only there is the job screen in sight. */
+export const TABS = ["/", "/pocket", "/orders", "/profile", "/history"];
+/** Where the feed's grocery bar begins, below the top inset. */
+export const BANNER_TOP = 172;
 
 function OfferSheet({ job, waiting, onLater }) {
   const insets = useSafeAreaInsets();
+  const pathname = usePathname();
   const [busy, setBusy] = useState(false);
   const take = async () => {
     setBusy(true);
     try {
       await groceryJobs.accept(job);
+      if (!TABS.includes(pathname)) router.dismissTo("/");
     } catch (err) {
       toast.error(err?.message || "Could not accept this order");
     } finally {
@@ -150,9 +120,51 @@ function OfferSheet({ job, waiting, onLater }) {
   );
 }
 
-function JobScreen({ job, onClose }) {
+/** The road to the next stop, as on the feed for food. */
+function JobMap({ job }) {
+  const { height } = useWindowDimensions();
+  const { riderLocation } = useDelivery();
+  const { route } = useGroceryJobs();
+  const trip = useMemo(() => tripOf(job), [job]);
+  const { metres, eta } = progressOf(job, riderLocation, route);
+  return (
+    <View style={[styles.map, { height: Math.max(200, height * 0.38) }]}>
+      <LiveMap
+        trip={trip}
+        zoom={15}
+        onPolylineReceived={(polyline, road) => groceryJobs.setRoute(legKey(job), polyline, road)}
+      />
+      {eta != null && (
+        <View style={styles.mapPill} pointerEvents="none">
+          <Text style={styles.mapPillText}>
+            {(metres / 1000).toFixed(1)} km · {eta} min to the {goesToShop(job) ? "shop" : "customer"}
+          </Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
+/**
+ * Drawn in the app's own window, not in a Modal: messages and a new food offer show above it, and the
+ * window hears about the keyboard (see BottomSheet `inWindow`).
+ */
+function JobScreen({ job, onClose, bar }) {
   const insets = useSafeAreaInsets();
   const inputFont = useScopedFont("900");
+  const keyboard = useKeyboardHeight();
+  const { height } = useWindowDimensions();
+  const [slide] = useState(() => new Animated.Value(1));
+  useEffect(() => {
+    Animated.timing(slide, { toValue: 0, duration: 250, useNativeDriver: true }).start();
+  }, [slide]);
+  useEffect(() => {
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      onClose();
+      return true;
+    });
+    return () => sub.remove();
+  }, [onClose]);
   const [otp, setOtp] = useState("");
   const [cash, setCash] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -187,126 +199,125 @@ function JobScreen({ job, onClose }) {
   };
 
   return (
-    <Modal
-      visible
-      animationType="slide"
-      statusBarTranslucent
-      navigationBarTranslucent
-      onRequestClose={onClose}
+    <Animated.View
+      style={[
+        styles.screen,
+        {
+          paddingBottom: keyboard,
+          transform: [{ translateY: Animated.multiply(slide, height) }],
+        },
+      ]}
     >
-      <KeyboardAvoidingView
-        style={styles.screen}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      <View
+        style={[styles.jobHead, { paddingTop: Math.max(insets.top, 16) + 4 }]}
       >
-        <View
-          style={[styles.jobHead, { paddingTop: Math.max(insets.top, 16) + 4 }]}
+        <Pressable
+          accessibilityLabel="Back"
+          onPress={onClose}
+          style={styles.headBtn}
         >
-          <Pressable
-            accessibilityLabel="Back"
-            onPress={onClose}
-            style={styles.headBtn}
-          >
-            <ChevronDown size={20} color="#fff" />
-          </Pressable>
-          <View style={styles.flex}>
-            <Text style={styles.jobTitle} numberOfLines={1}>
-              {job.orderNumber}
-            </Text>
-            <Text style={styles.offerSub}>You earn {money(job.earning)}</Text>
-          </View>
-          <Tag job={job} />
+          <ChevronDown size={20} color="#fff" />
+        </Pressable>
+        <View style={styles.flex}>
+          <Text style={styles.jobTitle} numberOfLines={1}>
+            {job.orderNumber}
+          </Text>
+          <Text style={styles.offerSub}>You earn {money(job.earning)}</Text>
         </View>
-        <ScrollView
-          style={styles.flex}
-          contentContainerStyle={styles.jobBody}
-          keyboardShouldPersistTaps="handled"
-        >
-          <Stop job={job} side="pickup" active={next.side === "pickup"} />
-          <Stop job={job} side="drop" active={next.side === "drop"} />
-          {Boolean(job.instructions) && (
-            <Text style={styles.note}>
-              <Text style={[styles.note, { fontWeight: "700" }]}>Note: </Text>
-              {job.instructions}
-            </Text>
-          )}
-          <View style={styles.items}>
-            <Text style={styles.itemsTitle}>
-              {isReturn(job) ? "Items to collect" : "Items"}
-            </Text>
-            {(job.items || []).map((item, n) => (
-              <View key={n} style={styles.itemRow}>
-                <Text style={styles.itemQty}>{item.quantity} ×</Text>
-                <Text style={styles.flex}>
-                  {item.name}
-                  {Boolean(item.variantName) && (
-                    <Text style={{ color: tw.gray500 }}>
-                      {" "}
-                      ({item.variantName})
-                    </Text>
-                  )}
-                </Text>
-              </View>
-            ))}
-          </View>
-          {!isReturn(job) &&
-            next.side === "drop" &&
-            Number(job.collectCash) > 0 &&
-            !next.needsOtp && (
-              <Text style={[styles.note, { backgroundColor: p.amber50 }]}>
-                Collect {money(job.collectCash)} in cash from the customer.
-              </Text>
-            )}
-          {next.needsOtp && (
-            <View style={styles.otpBox}>
-              <Text style={styles.itemsTitle}>Code from the customer</Text>
-              <TextInput
-                value={otp}
-                onChangeText={(v) => setOtp(v.replace(/\D/g, "").slice(0, 6))}
-                keyboardType="number-pad"
-                autoComplete="one-time-code"
-                placeholder="0000"
-                placeholderTextColor={tw.gray300}
-                accessibilityLabel="Code from the customer"
-                style={[styles.otpInput, inputFont]}
-              />
-              {next.cash > 0 && (
-                <Pressable
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: cash }}
-                  onPress={() => setCash((v) => !v)}
-                  style={styles.cashRow}
-                >
-                  <View style={[styles.check, cash ? styles.checkOn : null]}>
-                    {cash && <Text style={styles.checkMark}>✓</Text>}
-                  </View>
-                  <Text style={styles.cashLabel}>
-                    I have collected {money(next.cash)} in cash
+        <Tag job={job} />
+      </View>
+      {!next.needsOtp && <JobMap job={job} />}
+      <ScrollView
+        style={styles.flex}
+        contentContainerStyle={styles.jobBody}
+        keyboardShouldPersistTaps="handled"
+      >
+        {bar}
+        <Stop job={job} side="pickup" active={next.side === "pickup"} />
+        <Stop job={job} side="drop" active={next.side === "drop"} />
+        {Boolean(job.instructions) && (
+          <Text style={styles.note}>
+            <Text style={[styles.note, { fontWeight: "700" }]}>Note: </Text>
+            {job.instructions}
+          </Text>
+        )}
+        <View style={styles.items}>
+          <Text style={styles.itemsTitle}>
+            {isReturn(job) ? "Items to collect" : "Items"}
+          </Text>
+          {(job.items || []).map((item, n) => (
+            <View key={n} style={styles.itemRow}>
+              <Text style={styles.itemQty}>{item.quantity} ×</Text>
+              <Text style={styles.flex}>
+                {item.name}
+                {Boolean(item.variantName) && (
+                  <Text style={{ color: tw.gray500 }}>
+                    {" "}
+                    ({item.variantName})
                   </Text>
-                </Pressable>
-              )}
+                )}
+              </Text>
             </View>
-          )}
-        </ScrollView>
-        <View
-          style={[
-            styles.jobFoot,
-            { paddingBottom: Math.max(insets.bottom, 20) },
-          ]}
-        >
-          {Boolean(next.waitFor) && (
-            <Text style={styles.waitFor}>{next.waitFor}</Text>
-          )}
-          <ActionSlider
-            key={`${next.action}-${tries}`}
-            label={next.label}
-            color={SLIDER}
-            successLabel="One moment"
-            disabled={blocked}
-            onConfirm={go}
-          />
+          ))}
         </View>
-      </KeyboardAvoidingView>
-    </Modal>
+        {!isReturn(job) &&
+          next.side === "drop" &&
+          Number(job.collectCash) > 0 &&
+          !next.needsOtp && (
+            <Text style={[styles.note, { backgroundColor: p.amber50 }]}>
+              Collect {money(job.collectCash)} in cash from the customer.
+            </Text>
+          )}
+        {next.needsOtp && (
+          <View style={styles.otpBox}>
+            <Text style={styles.itemsTitle}>Code from the customer</Text>
+            <TextInput
+              value={otp}
+              onChangeText={(v) => setOtp(v.replace(/\D/g, "").slice(0, 6))}
+              keyboardType="number-pad"
+              autoComplete="one-time-code"
+              placeholder="0000"
+              placeholderTextColor={tw.gray300}
+              accessibilityLabel="Code from the customer"
+              style={[styles.otpInput, inputFont]}
+            />
+            {next.cash > 0 && (
+              <Pressable
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: cash }}
+                onPress={() => setCash((v) => !v)}
+                style={styles.cashRow}
+              >
+                <View style={[styles.check, cash ? styles.checkOn : null]}>
+                  {cash && <Text style={styles.checkMark}>✓</Text>}
+                </View>
+                <Text style={styles.cashLabel}>
+                  I have collected {money(next.cash)} in cash
+                </Text>
+              </Pressable>
+            )}
+          </View>
+        )}
+      </ScrollView>
+      <View
+        style={[
+          styles.jobFoot,
+          { paddingBottom: keyboard ? 16 : Math.max(insets.bottom, 20) },
+        ]}
+      >
+        {Boolean(next.waitFor) && (
+          <Text style={styles.waitFor}>{next.waitFor}</Text>
+        )}
+        <ActionSlider
+          key={`${next.action}-${tries}`}
+          label={next.label}
+          color={SLIDER}
+          successLabel="One moment"
+          disabled={blocked}
+          onConfirm={go}
+        />
+      </View>
+    </Animated.View>
   );
 }
 
@@ -327,11 +338,89 @@ function Finished({ job, onClose }) {
   );
 }
 
-export default function GroceryJobs() {
-  const { offers, active, openKey, finished, enabled } = useGroceryJobs();
-  const { isOnline, isConnected, riderLocation, visibleOffer, refreshAcceptedOrders } = useDelivery();
+const BANNER_GOLD = ["#FDF1C2", "#F7DF8D", "#EDD06B"]; // the web's --gold-gradient
+function Banner({ icon: Icon = ShoppingBasket, title, sub, onPress, style }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={[styles.banner, style]}
+    >
+      <LinearGradient colors={BANNER_GOLD} locations={[0, 0.45, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.bannerFill} />
+      <Icon size={24} color="#17130B" />
+      <View style={styles.flex}>
+        <Text style={styles.bannerTitle}>{title}</Text>
+        <Text style={styles.bannerSub} numberOfLines={1}>
+          {sub}
+        </Text>
+      </View>
+      <ChevronRight size={20} color="#17130B" />
+    </Pressable>
+  );
+}
+
+/** Grocery offers waiting behind a food offer (shown by ShellOverlays). Nothing when there are none. */
+export function WaitingBanner({ style }) {
+  const { offers, enabled } = useGroceryJobs();
+  const count = enabled ? offers.length : 0;
+  if (!count) return null;
+  return (
+    <Banner
+      title={`${count} grocery order${count === 1 ? "" : "s"} waiting`}
+      sub={`Tap to see ${count === 1 ? "it" : "them"} in Orders`}
+      onPress={() => router.navigate("/orders")}
+      style={style}
+    />
+  );
+}
+
+/** A food offer whose popup is out of sight (it comes up on the Feed only): leads there. */
+export function FoodOfferBanner({ style }) {
   const pathname = usePathname();
+  const showFood = () => {
+    groceryJobs.open(null);
+    setModalMinimized(false);
+    if (TABS.includes(pathname)) router.navigate("/");
+    else router.dismissTo("/"); // navigate would put a second copy of the tabs on top
+  };
+  return <Banner icon={UtensilsCrossed} title="New food order" sub="Tap to see it" onPress={showFood} style={style} />;
+}
+
+/** The job under way, on the feed: opens its screen. */
+function TripBanner({ jobs }) {
   const insets = useSafeAreaInsets();
+  const onLayout = useCoverHeight("bannerHeight");
+  const typing = useKeyboardHeight() > 0; // the pickup card rises with the keyboard; don't cover its title
+  const [lead] = jobs;
+  return (
+    <View
+      onLayout={onLayout}
+      pointerEvents={typing ? "none" : "box-none"}
+      style={[styles.bannerLayer, { top: insets.top + BANNER_TOP, opacity: typing ? 0 : 1 }]}
+    >
+      <Banner
+        title={jobs.length > 1 ? `${jobs.length} grocery orders` : lead.orderNumber}
+        sub={nextStep(lead).side === "pickup" ? lead.pickup?.name : lead.drop?.name}
+        onPress={() => groceryJobs.open(lead)}
+      />
+    </View>
+  );
+}
+
+export default function GroceryJobs() {
+  const { offers, active, openKey, finished, enabled, route } = useGroceryJobs();
+  const {
+    isOnline,
+    isConnected,
+    riderLocation,
+    visibleOffer,
+    acceptedOrders,
+    orderCapacity,
+    tripStatus,
+    refreshAcceptedOrders,
+  } = useDelivery();
+  const { isModalMinimized } = useShellState();
+  const pathname = usePathname();
   const [later, setLater] = useState(() => new Set());
 
   useEffect(() => {
@@ -339,8 +428,10 @@ export default function GroceryJobs() {
     return () => groceryJobs.clear(); // signed out: the next rider starts empty
   }, []);
 
-  // Offers and jobs: on start, on going online, every 45 s (15 s without the live connection)
-  // and when the app comes back to the front.
+  // Offers and jobs: on start, on going online, when a food order is taken or finished (it uses the
+  // same order limit), every 45 s (15 s without the live connection) and when the app comes back to
+  // the front.
+  const foodCount = acceptedOrders.length;
   useEffect(() => {
     if (!enabled) return undefined;
     groceryJobs.load();
@@ -358,7 +449,7 @@ export default function GroceryJobs() {
       clearInterval(timer);
       sub.remove();
     };
-  }, [enabled, isOnline, isConnected]);
+  }, [enabled, isOnline, isConnected, foodCount]);
 
   useEffect(
     () =>
@@ -388,15 +479,15 @@ export default function GroceryJobs() {
     seenCount.current = activeCount;
   }, [activeCount, refreshAcceptedOrders]);
 
-  // The customer's map moves with the rider.
-  const live = useRef({ riderLocation, active });
+  // The customer's map moves with the rider, along the same route the rider sees.
+  const live = useRef({ riderLocation, active, route });
   useEffect(() => {
-    live.current = { riderLocation, active };
+    live.current = { riderLocation, active, route };
   });
   useEffect(() => {
     if (!active.some((job) => !isReturn(job))) return undefined;
     const send = () => {
-      const { riderLocation: at, active: jobs } = live.current;
+      const { riderLocation: at, active: jobs, route: road } = live.current;
       if (!at || at.lat == null || at.lng == null) return;
       jobs
         .filter((job) => !isReturn(job))
@@ -407,6 +498,8 @@ export default function GroceryJobs() {
             lng: at.lng,
             heading: at.heading || 0,
             status: job.status,
+            // Without the road the minutes are a guess: the customer's map works out its own.
+            ...(road.leg === legKey(job) ? { eta: progressOf(job, at, road).eta, polyline: road.polyline } : {}),
           }),
         );
     };
@@ -417,16 +510,39 @@ export default function GroceryJobs() {
 
   const current = active.find((job) => jobKey(job) === openKey);
   const foodOffer = Boolean(visibleOffer);
-  const offer =
-    enabled && isOnline && !current && !finished && !foodOffer
+  // At the shared order limit an offer could only be refused, so none is shown or rung for. A food
+  // order on its "Well Done!" screen no longer counts.
+  const underWay =
+    acceptedOrders.filter((order) => order?.orderStatus !== "delivered")
+      .length + active.length;
+  const hasRoom = underWay < Number(orderCapacity?.effectiveLimit || 1);
+  const waiting =
+    enabled && isOnline && hasRoom && !finished
       ? offers.find((job) => !later.has(jobKey(job)))
       : null;
+  const waitingKey = waiting ? jobKey(waiting) : "";
+  const waitingId = waiting ? String(waiting.orderId) : "";
+  const offer = foodOffer ? null : waiting;
   const offerKey = offer ? jobKey(offer) : "";
   const offerEndsAt = offer?.offerEndsAt;
   const ringOffer = useRef(null);
   useEffect(() => {
     ringOffer.current = offer;
   });
+
+  // The waiting offer's own alert outlives a food offer's, and ends with the offer.
+  const endedAt = useRef(0);
+  useEffect(() => {
+    if (!waitingKey) return undefined;
+    const end = holdRing(`grocery:${waitingKey}`, waitingId);
+    return () => {
+      end();
+      endedAt.current = Date.now();
+    };
+  }, [waitingKey, waitingId]);
+  useEffect(() => {
+    if (enabled && !hasRoom && !foodOffer) stopRing();
+  }, [enabled, hasRoom, foodOffer]);
 
   // Ring while the offer is up, for the rest of its window. A food offer's ring wins.
   useEffect(() => {
@@ -441,54 +557,34 @@ export default function GroceryJobs() {
       const alert = ringOffer.current ? alertFieldsOf(ringOffer.current) : null;
       if (left > 1000 && !isRinging()) startRing(key, { maxMs: left, alert });
     };
-    ring();
+    // Just after another offer's alert ended the phone may still be stopping it, and would stop this one
+    // with it: the first check then starts it.
+    if (Date.now() - endedAt.current >= RING_CHECK) ring();
     const timer = setInterval(ring, RING_CHECK);
-    return () => {
-      clearInterval(timer);
-      if (getRingingKey() === key) stopRing();
-    };
+    return () => clearInterval(timer);
   }, [offerKey, offerEndsAt]);
 
   if (!enabled) return null;
-  const onFeed = pathname === "/";
-  const lead = active[0];
+  const isFeed = pathname === "/";
+  // A food offer comes up above the job screen; minimised or on another tab it shows as a bar in it.
+  const isFoodOutOfSight = foodOffer && (isModalMinimized || !isFeed);
+  const close = () => groceryJobs.open(null);
+  // A grocery offer waits as a bar in the job screen; closing the screen brings it up.
+  let bar = null;
+  if (isFoodOutOfSight) bar = <FoodOfferBanner />;
+  else if (offer) bar = <Banner title={isReturn(offer) ? "Grocery return pickup" : "New grocery order"} sub="Tap to see it" onPress={close} />;
   return (
     <>
-      {onFeed && lead && !current && (
-        <View
-          pointerEvents="box-none"
-          style={[styles.bannerLayer, { top: insets.top + 172 }]}
-        >
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => groceryJobs.open(lead)}
-            style={styles.banner}
-          >
-            <ShoppingBasket size={24} color="#17130B" />
-            <View style={styles.flex}>
-              <Text style={styles.bannerTitle}>
-                {active.length > 1
-                  ? `${active.length} grocery orders`
-                  : lead.orderNumber}
-              </Text>
-              <Text style={styles.bannerSub} numberOfLines={1}>
-                {nextStep(lead).side === "pickup"
-                  ? lead.pickup?.name
-                  : lead.drop?.name}
-              </Text>
-            </View>
-            <ChevronRight size={20} color="#17130B" />
-          </Pressable>
-        </View>
-      )}
+      {isFeed && active.length > 0 && !current && tripStatus !== TRIP_STATUS.COMPLETED && <TripBanner jobs={active} />}
       {current && (
         <JobScreen
           key={openKey}
           job={current}
-          onClose={() => groceryJobs.open(null)}
+          onClose={close}
+          bar={bar}
         />
       )}
-      {offer && (
+      {offer && !current && (
         <OfferSheet
           key={offerKey}
           job={offer}
@@ -527,7 +623,8 @@ const styles = StyleSheet.create({
   offerFoot: { gap: 8, paddingHorizontal: 20 },
   passBtn: { paddingVertical: 8, alignItems: "center" },
   passText: { fontSize: 14, fontWeight: "700", color: tw.gray500 },
-  screen: { flex: 1, backgroundColor: "#fff" },
+  // Above the panels of a food trip (110-300 there are hidden meanwhile), below a new food offer (1000).
+  screen: { ...StyleSheet.absoluteFill, zIndex: 280, backgroundColor: "#fff" },
   jobHead: {
     flexDirection: "row",
     alignItems: "center",
@@ -537,6 +634,19 @@ const styles = StyleSheet.create({
     paddingBottom: 16,
   },
   jobTitle: { fontSize: 16, fontWeight: "900", color: "#fff" },
+  map: { backgroundColor: tw.gray100 },
+  mapPill: {
+    position: "absolute",
+    left: 12,
+    top: 12,
+    borderRadius: 999,
+    backgroundColor: "rgba(11,11,11,0.9)",
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    // Not `elevation`: Android would show that shadow through the see-through background.
+    ...shadow.lg,
+  },
+  mapPillText: { fontSize: 12, fontWeight: "700", color: "#fff" },
   jobBody: { padding: 16, gap: 12 },
   note: {
     borderRadius: 12,
@@ -631,13 +741,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   doneText: { fontSize: 14, fontWeight: "700", color: "#fff" },
-  bannerLayer: { position: "absolute", left: 16, right: 16, zIndex: 20 },
+  bannerLayer: { position: "absolute", left: 16, right: 16, zIndex: 210 }, // over the pickup card's scrim
   banner: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
     borderRadius: 16,
-    backgroundColor: gold[400],
+    backgroundColor: BANNER_GOLD[1],
     paddingHorizontal: 16,
     paddingVertical: 12,
     elevation: 8,
@@ -646,6 +756,7 @@ const styles = StyleSheet.create({
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 },
   },
+  bannerFill: { ...StyleSheet.absoluteFill, borderRadius: 16 },
   bannerTitle: { fontSize: 14, fontWeight: "900", color: "#17130B" },
   bannerSub: { fontSize: 12, fontWeight: "600", color: "#17130B" },
 });

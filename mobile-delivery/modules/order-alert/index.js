@@ -36,6 +36,8 @@ export const startNativeOrderAlert = (data = {}) => {
 /** Stop the native ring, card and notification (accept / reject / mute / dismiss in the app). */
 export const stopNativeOrderAlerts = () => call("stopAll", undefined);
 export const cancelNativeOrderAlert = (orderId) => call("cancel", undefined, String(orderId || ""));
+/** Order ids whose native alert is ringing now. */
+export const nativeOrderAlertIds = () => call("activeOrderIds", []);
 
 /** Phones whose makers stop closed apps from receiving pushes unless "Autostart" is allowed. */
 export const needsAutostart = () =>

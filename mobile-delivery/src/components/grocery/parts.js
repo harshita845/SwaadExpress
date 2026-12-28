@@ -178,11 +178,11 @@ const styles = StyleSheet.create({
   stopLabel: {
     fontSize: 10,
     fontWeight: "700",
-    letterSpacing: 1,
+    letterSpacing: 0.5,
     color: gold[600],
   },
   stopName: { fontSize: 14, fontWeight: "700", color: tw.gray950 },
-  stopAddress: { fontSize: 12, lineHeight: 18, color: tw.gray500 },
+  stopAddress: { fontSize: 12, lineHeight: 19.5, color: tw.gray500 },
   stopActions: { gap: 8 },
   round: {
     height: 36,

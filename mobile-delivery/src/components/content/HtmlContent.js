@@ -19,7 +19,6 @@ const ENGINE_DEFAULTS = {
   emSize: 16,
   ignoredDomTags: [],
   ignoredStyles: [],
-  classesStyles: {},
   // Browser defaults are reset by Tailwind preflight; the few it keeps are listed in TAGS_STYLES.
   enableUserAgentStyles: false,
   enableCSSInlineProcessing: true,
@@ -62,8 +61,9 @@ const TAGS_STYLES = {
   h6: PLAIN,
   strong: { fontFamily: BOLD_FONT, fontWeight: "normal" },
   b: { fontFamily: BOLD_FONT, fontWeight: "normal" },
-  em: { fontStyle: "italic" },
-  i: { fontStyle: "italic" },
+  // No slanted font file on the website and font-synthesis: none, so <em> is upright there.
+  em: { fontStyle: "normal" },
+  i: { fontStyle: "normal" },
   u: { textDecorationLine: "underline" },
   s: { textDecorationLine: "line-through" },
   del: { textDecorationLine: "line-through" },
@@ -79,6 +79,26 @@ const TAGS_STYLES = {
   img: RESET,
 };
 
+// The admin's editor writes a heading as <span class="bg-amber-100/50 px-2 py-0.5 rounded-md inline-block">
+// (a soft yellow label). Text inside text can't have padding or round corners, so it becomes its own box.
+const CLASSES_STYLES = {
+  "inline-block": { alignSelf: "flex-start" },
+  "px-2": { paddingLeft: 8, paddingRight: 8 },
+  "py-0.5": { paddingTop: 2, paddingBottom: 2 },
+  "py-1": { paddingTop: 4, paddingBottom: 4 },
+  "rounded-md": { borderRadius: 8 },
+  "bg-amber-100/70": { backgroundColor: "rgba(254,243,198,0.7)" },
+  "bg-amber-100/50": { backgroundColor: "rgba(254,243,198,0.5)" },
+  "bg-amber-100/30": { backgroundColor: "rgba(254,243,198,0.3)" },
+};
+const DOM_VISITORS = {
+  onElement(element) {
+    if (element.name === "span" && /(^|\s)inline-block(\s|$)/.test(element.attribs?.class || "")) element.name = "div";
+  },
+};
+// <p><br></p> is one empty line on the website; as a line break it would be taller here.
+const oneLineGaps = (html) => String(html || "").replace(/<p>\s*<br\s*\/?>\s*<\/p>/gi, "<p>\u200B</p>");
+
 function HtmlContent({ html, width }) {
   const renderersProps = useMemo(
     () => ({
@@ -88,7 +108,7 @@ function HtmlContent({ html, width }) {
     [],
   );
 
-  const source = useMemo(() => ({ html: String(html || "") }), [html]);
+  const source = useMemo(() => ({ html: oneLineGaps(html) }), [html]);
 
   return (
     <RenderHtml
@@ -97,6 +117,8 @@ function HtmlContent({ html, width }) {
       source={source}
       baseStyle={BASE_STYLE}
       tagsStyles={TAGS_STYLES}
+      classesStyles={CLASSES_STYLES}
+      domVisitors={DOM_VISITORS}
       renderersProps={renderersProps}
       defaultTextProps={{ selectable: false, allowFontScaling: true }}
     />

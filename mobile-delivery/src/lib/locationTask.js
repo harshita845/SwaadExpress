@@ -5,10 +5,10 @@
 // How it works
 // - Going online -> startBackgroundTracking(): Location.startLocationUpdatesAsync(LOCATION_TASK, {...})
 //   with an Android foreground service ("You're online"); killServiceOnDestroy:false keeps it alive
-//   when the app is swiped away. Requires FOREGROUND permission and must be called while the app is in
-//   the foreground (Android forbids starting a foreground service from the background). Background
-//   permission ("Allow all the time") is requested separately after an explanation, see
-//   requestBackgroundLocation(); the foreground service works without it on a while-in-use grant.
+//   when the app is swiped away. Requires the rider's consent (locationConsent.js) and FOREGROUND permission,
+//   and must be called while the app is in the foreground (Android forbids starting a foreground service from
+//   the background). The app does not have ACCESS_BACKGROUND_LOCATION ("Allow all the time"): the service works
+//   on a while-in-use grant, and Google Play rejected 1.0.5 over that permission.
 // - Every fix the OS delivers is queued (persisted, so an offline backlog survives) and POSTed as a
 //   batch to POST /food/delivery/location at most once per config.intervalMs. The response's
 //   config {mode, intervalMs, distanceFilterMeters, stopTracking} is honoured: the update options are
@@ -26,6 +26,7 @@ import { AppState, Linking, Platform } from "react-native";
 import { getAccessToken, loadTokens } from "../api/client";
 import { postLocationBatch } from "../api/duty";
 import { KEYS, store } from "../storage";
+import { hasLocationConsent } from "./locationConsent";
 
 export const LOCATION_TASK = "swaadexpress-delivery-location";
 export const BRAND_COLOR = "#8C6914";
@@ -209,6 +210,11 @@ export async function flushLocationQueue({ force = false } = {}) {
 }
 
 async function handleLocations(locations) {
+  // Android restores the updates of an earlier version of the app: nothing is used before the rider agreed.
+  if (!(await hasLocationConsent())) {
+    await stopLocationUpdates();
+    return;
+  }
   await loadQueue();
   const points = (locations || []).map(toPoint).filter(Boolean);
   if (!points.length) return;
@@ -232,14 +238,13 @@ if (!TaskManager.isTaskDefined(LOCATION_TASK)) {
 
 // ---------- permissions ----------
 
-/** {foreground:"granted"|"denied"|"undetermined", background:..., servicesEnabled:boolean, canAskAgain} */
+/** {foreground:"granted"|"denied"|"undetermined", servicesEnabled:boolean, canAskAgain} */
 export async function getLocationPermissions() {
-  const [fg, bg, servicesEnabled] = await Promise.all([
+  const [fg, servicesEnabled] = await Promise.all([
     Location.getForegroundPermissionsAsync().catch(() => ({ status: "undetermined" })),
-    Location.getBackgroundPermissionsAsync().catch(() => ({ status: "undetermined" })),
     Location.hasServicesEnabledAsync().catch(() => true),
   ]);
-  return { foreground: fg.status, background: bg.status, servicesEnabled, canAskAgain: fg.canAskAgain !== false };
+  return { foreground: fg.status, servicesEnabled, canAskAgain: fg.canAskAgain !== false };
 }
 
 // Step 1: while-in-use permission (system dialog). Resolves true when granted.
@@ -247,21 +252,6 @@ export async function requestForegroundLocation() {
   const current = await Location.getForegroundPermissionsAsync();
   if (current.status === "granted") return true;
   const res = await Location.requestForegroundPermissionsAsync();
-  return res.status === "granted";
-}
-
-/**
- * Step 2, AFTER the UI explained why ("Allow all the time" keeps orders coming while you use Maps):
- * background permission. Android 11+ opens the app's location settings page instead of a dialog, so the
- * result may come back before the rider changes it — re-check with getLocationPermissions() on the next
- * foreground. Requires foreground permission first. Resolves true when granted.
- */
-export async function requestBackgroundLocation() {
-  const fg = await Location.getForegroundPermissionsAsync();
-  if (fg.status !== "granted") return false;
-  const current = await Location.getBackgroundPermissionsAsync();
-  if (current.status === "granted") return true;
-  const res = await Location.requestBackgroundPermissionsAsync().catch(() => ({ status: "denied" }));
   return res.status === "granted";
 }
 
@@ -281,13 +271,13 @@ export async function isBackgroundTrackingActive() {
 
 /**
  * Start (or keep) background tracking. Call while the app is in the foreground after the rider went
- * online. Throws Error("LOCATION_PERMISSION") when foreground permission is missing.
+ * online. Throws Error("LOCATION_PERMISSION") when consent or foreground permission is missing.
  */
 export async function startBackgroundTracking({ activeOrderId } = {}) {
   await loadQueue();
   if (activeOrderId !== undefined) await setTrackingActiveOrder(activeOrderId, { reapply: false });
   const fg = await Location.getForegroundPermissionsAsync();
-  if (fg.status !== "granted") throw new Error("LOCATION_PERMISSION");
+  if (fg.status !== "granted" || !(await hasLocationConsent())) throw new Error("LOCATION_PERMISSION");
   // A stale stopTracking from an earlier offline session must not block a fresh start.
   if (serverConfig?.stopTracking) serverConfig = null;
   const running = await isBackgroundTrackingActive();

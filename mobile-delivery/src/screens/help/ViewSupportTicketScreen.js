@@ -139,7 +139,7 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: "#ffffff",
     borderRadius: 16,
-    padding: 24,
+    padding: 18,
     borderWidth: 1,
     borderColor: brand.dvBorder,
     ...brand.cardShadow,

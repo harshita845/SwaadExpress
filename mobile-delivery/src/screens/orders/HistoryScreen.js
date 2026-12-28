@@ -2,6 +2,7 @@
 // "Trips history"): daily/weekly/monthly tabs, a 30-day date dropdown, a trip-type dropdown, the COD /
 // earnings summary, the trip list and the "Incentive Records" bonus sheet.
 // The web remounts HistoryV2 every time the tab opens, so filters reset on blur and trips reload on focus.
+import { LinearGradient } from "expo-linear-gradient";
 import { useFocusEffect } from "expo-router";
 import dayjs from "dayjs";
 import { ArrowLeft, ChevronDown, Clock, Gift } from "lucide-react-native";
@@ -61,7 +62,7 @@ function TripCard({ trip }) {
     <Pressable style={({ pressed }) => [styles.trip, dvCard, pressed && { transform: [{ scale: 0.99 }] }]}>
       <View style={styles.tripTop}>
         <View style={{ flex: 1, paddingRight: 8 }}>
-          <Text style={styles.tripId}>{trip.orderId || "ORDER-ID"}</Text>
+          <Text heading style={styles.tripId}>{trip.orderId || "ORDER-ID"}</Text>
           <Text style={styles.tripRestaurant}>{trip.restaurant || trip.restaurantName || "Sayaji"}</Text>
           <Text style={styles.tripItems} numberOfLines={1}>
             {extractItems(trip)}
@@ -111,7 +112,7 @@ function DropdownOption({ label, selected, onPress }) {
         pressed && !selected && { backgroundColor: tw.gray50 },
       ]}
     >
-      <Text style={[styles.optionText, selected && { color: ACCENT, fontWeight: "700" }]}>{label}</Text>
+      <Text style={[styles.optionText, selected && { color: ACCENT }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -349,8 +350,17 @@ export default function HistoryScreen() {
                 accessibilityRole="tab"
                 accessibilityState={{ selected: service === key }}
                 onPress={() => setService(key)}
-                style={[styles.serviceTab, service === key && styles.serviceTabOn]}
+                style={styles.serviceTab}
               >
+                {service === key ? (
+                  <LinearGradient
+                    colors={["#FDF1C2", "#F7DF8D", "#EDD06B"]} // the web's --gold-gradient
+                    locations={[0, 0.45, 1]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={[StyleSheet.absoluteFill, { borderRadius: 8 }]}
+                  />
+                ) : null}
                 <Text style={[styles.serviceText, { color: service === key ? "#17130B" : tw.gray500 }]}>{label}</Text>
               </Pressable>
             ))}
@@ -369,11 +379,11 @@ export default function HistoryScreen() {
             <View style={[styles.summary, dvCard]}>
               <View>
                 <Text style={styles.summaryLabel}>COD Collected</Text>
-                <Text style={styles.summaryValue}>₹{metrics.cod.toFixed(2)}</Text>
+                <Text heading style={styles.summaryValue}>₹{metrics.cod.toFixed(2)}</Text>
               </View>
               <View style={{ alignItems: "flex-end" }}>
                 <Text style={styles.summaryLabel}>Earnings</Text>
-                <Text style={styles.summaryValue}>₹{metrics.earnings.toFixed(2)}</Text>
+                <Text heading style={styles.summaryValue}>₹{metrics.earnings.toFixed(2)}</Text>
               </View>
             </View>
           }
@@ -402,7 +412,6 @@ export default function HistoryScreen() {
 const styles = StyleSheet.create({
   serviceRow: { marginHorizontal: 16, marginBottom: 8, flexDirection: "row", borderRadius: 12, backgroundColor: "#f8f9fa", padding: 4 },
   serviceTab: { flex: 1, alignItems: "center", borderRadius: 8, paddingVertical: 10 },
-  serviceTabOn: { backgroundColor: "#D4AF37" },
   serviceText: { fontSize: 14, fontWeight: "700" },
   header: {
     backgroundColor: HEADER_BG,
@@ -493,7 +502,7 @@ const styles = StyleSheet.create({
   },
   option: { width: "100%", padding: 16, borderRadius: 14 },
   optionText: { fontSize: 14, fontWeight: "500", color: tw.gray700 },
-  list: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 32 },
+  list: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 128 },
   summary: {
     backgroundColor: "#E9F9F4",
     borderRadius: 16,
@@ -510,7 +519,7 @@ const styles = StyleSheet.create({
   fetching: { color: tw.gray400, fontSize: 12, fontWeight: "500" },
   emptyText: { fontSize: 14, fontWeight: "700", color: tw.gray400, letterSpacing: 1.4 },
   trip: { backgroundColor: "#ffffff", borderRadius: 16, padding: 20, borderWidth: 1 },
-  tripTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 8 },
+  tripTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
   tripId: { fontSize: 16, fontWeight: "700", color: tw.gray950 },
   tripRestaurant: { fontSize: 14, fontWeight: "500", color: tw.gray500, marginTop: 2 },
   tripItems: { fontSize: 12, color: tw.gray400, fontWeight: "500", marginTop: 2 },

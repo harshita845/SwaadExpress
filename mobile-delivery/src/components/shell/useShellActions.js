@@ -5,7 +5,7 @@ import { useCallback, useMemo } from "react";
 import { toast } from "../ui/Toast";
 import { useDelivery } from "../../context/DeliveryContext";
 import { isSameOrder } from "../../lib/delivery/orders";
-import { openVerification } from "./shellStore";
+import { openVerification, setModalMinimized } from "./shellStore";
 
 export default function useShellActions() {
   const { acceptOffer, passOffer, openAcceptedOrder, activeOrder } = useDelivery();
@@ -21,6 +21,7 @@ export default function useShellActions() {
   const openOrder = useCallback(
     (order) => {
       openAcceptedOrder(order);
+      setModalMinimized(false); // "Open" shows its panel, also when the panel was folded away
       router.navigate("/");
     },
     [openAcceptedOrder],

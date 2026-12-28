@@ -44,7 +44,7 @@ function GroceryAlertRoute({ action, orderId }) {
           await groceryJobs.pass(offer);
         }
       }
-      router.replace("/");
+      router.dismissTo("/");
     })();
   }, [ready, isAuthenticated, action, orderId]);
   return (
@@ -70,7 +70,7 @@ function FoodAlertRoute() {
   const finish = () => {
     if (done.current) return;
     done.current = true;
-    router.replace("/");
+    router.dismissTo("/");
   };
 
   useEffect(() => {
@@ -102,7 +102,7 @@ function FoodAlertRoute() {
       } catch {
         // acceptOffer / passOffer already showed the reason
       }
-      router.replace("/");
+      router.dismissTo("/");
     })();
   }, [ready, isAuthenticated, action, visibleOffer, orderId, acceptOffer, passOffer]);
 

@@ -25,7 +25,7 @@ export default function BottomPopup({ isOpen, onClose, title, children }) {
 
 const styles = StyleSheet.create({
   sheet: { backgroundColor: "#ffffff" },
-  inner: { padding: 24 },
+  inner: { padding: 18 },
   head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 24 },
   title: { fontSize: 20, fontWeight: "900", color: tw.gray900, textTransform: "uppercase", letterSpacing: -0.5 },
   close: { width: 32, height: 32, borderRadius: 16, backgroundColor: tw.gray100, alignItems: "center", justifyContent: "center" },

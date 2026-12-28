@@ -741,7 +741,7 @@ const styles = StyleSheet.create({
     ...dvCard,
   },
   identity: { alignItems: "center", paddingTop: 24 },
-  name: { fontSize: 24, lineHeight: 26, fontWeight: "900", color: tw.gray900, textAlign: "center" },
+  name: { fontSize: 24, lineHeight: 24, fontWeight: "900", color: tw.gray900, textAlign: "center" },
   subline: {
     fontSize: 11,
     lineHeight: 16,
@@ -833,7 +833,7 @@ const styles = StyleSheet.create({
   bankCard: {
     backgroundColor: brand.primary, // bg-[#121212] is repainted with the primary
     borderRadius: 24,
-    padding: 24,
+    padding: 18,
     overflow: "hidden",
     ...brand.cardShadow,
   },
@@ -861,7 +861,7 @@ const styles = StyleSheet.create({
   accountNo: {
     fontSize: 12,
     lineHeight: 16,
-    fontFamily: "monospace",
+    fontWeight: "500", // the theme overrides font-mono
     color: "rgba(255,255,255,0.6)",
     letterSpacing: 2.4,
   },
@@ -879,7 +879,7 @@ const styles = StyleSheet.create({
   upiCard: {
     backgroundColor: "#ffffff",
     borderRadius: 24,
-    padding: 24,
+    padding: 18,
     borderWidth: 1,
     ...dvCard,
     flexDirection: "row",

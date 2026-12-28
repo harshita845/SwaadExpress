@@ -17,8 +17,9 @@ import { brand, dvColor, light, shadow, tw } from "../../theme/tokens";
 
 const YELLOW_500 = "#f0b100";
 
+// PNG: Android draws the letters of the service's SVG too high.
 const avatarFallback = (name) =>
-  `https://ui-avatars.com/api/?name=${encodeURIComponent(name || "Delivery Partner")}&background=ff8100&color=fff&size=128`;
+  `https://ui-avatars.com/api/?name=${encodeURIComponent(name || "Delivery Partner")}&background=ff8100&color=fff&size=128&format=png`;
 
 function statusOf(profile) {
   return profile?.status?.toLowerCase() || (profile?.isActive ? "active" : "inactive");
@@ -226,7 +227,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     backgroundColor: "#ffffff",
     paddingTop: 80,
-    paddingHorizontal: 24,
+    paddingHorizontal: 18,
     paddingBottom: 48,
     alignItems: "center",
   },
@@ -255,7 +256,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 32,
     paddingVertical: 10,
     borderRadius: 9999,
-    marginBottom: 32,
+    marginTop: -6, // an inline <span>: its padding takes no height on the website
+    marginBottom: 26,
     // shadow-lg shadow-green-500/20: the theme tints it with the primary at 35 %
     boxShadow: "0px 10px 15px -3px rgba(140,105,20,0.35), 0px 4px 6px -4px rgba(140,105,20,0.35)",
   },

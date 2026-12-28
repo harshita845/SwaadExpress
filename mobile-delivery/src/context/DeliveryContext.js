@@ -5,7 +5,7 @@
 //   - DeliveryV2/hooks/useOrderManager.js + useProximityCheck.js
 //   - the data logic of DeliveryV2/pages/DeliveryHomeV2.jsx (offer queue + ghost-assign lock, poll,
 //     claimed/cancel handling, duty toggle, location throttles, heartbeat, 100 m auto-arrival)
-//   - the API logic of NewOrderModal (60 s countdown -> auto-pass), PickupActionModal and
+//   - the API logic of NewOrderModal (60 s countdown per offer round), PickupActionModal and
 //     DeliveryVerificationModal (drop OTP + resend cooldown, COD cash / Razorpay QR polling every 4 s).
 // UI comes later; screens read state and call actions from useDelivery().
 //
@@ -23,8 +23,6 @@
 //   - order_status_update cancellations are detected on `orderStatus` too (web read only `status`, so a
 //     socket cancel never reset the trip); order_deleted removes the order; an admin-assigned order
 //     (dispatch accepted) triggers a GET /orders/active refresh.
-//   - recoverDeliveryState looks at data.activeOrder (web always took the `{activeOrder:null}` wrapper as
-//     "a current trip" and never recovered available offers).
 //   - On launch the server's availabilityStatus wins over the persisted preference (web re-sent "online"
 //     without a selfie, F4).
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -49,7 +47,7 @@ import {
   verifyDropOtp as apiVerifyDropOtp,
 } from "../api/orders";
 import { toast } from "../components/ui/Toast";
-import { calculateDistance, calculateETA, calculateHeading, getHaversineDistance } from "../lib/delivery/geo";
+import { calculateDistance, calculateETA, calculateHeading, getHaversineDistance, roadLeft } from "../lib/delivery/geo";
 import {
   TRIP_STATUS,
   getOrderAcceptId,
@@ -65,11 +63,11 @@ import {
   upsertIncomingOrderInQueue,
 } from "../lib/delivery/orders";
 import { subscribeDeliveryPartnerOffers, writeDeliveryLocation } from "../lib/firebase";
+import { hasLocationConsent, saveLocationConsent } from "../lib/locationConsent";
 import {
   applyPendingTrackingConfig,
   getLocationPermissions,
   isBackgroundTrackingActive,
-  requestBackgroundLocation as requestBgLocation,
   setTrackingActiveOrder,
   startBackgroundTracking,
   stopBackgroundTracking,
@@ -77,7 +75,7 @@ import {
   subscribeTrackingConfig,
 } from "../lib/locationTask";
 import { dismissLocalOfferNotification, setForegroundPushHandler, showLocalOfferNotification } from "../lib/push";
-import { OFFER_WINDOW_MS, prepareRing, pulseAlert, startRing, stopRing, subscribeRing } from "../lib/ring";
+import { OFFER_WINDOW_MS, prepareRing, pulseAlert, startRing, stopFoodRing, stopRing, subscribeRing } from "../lib/ring";
 import { captureShiftSelfie, getCurrentFix, resolveShiftAddress } from "../lib/shift";
 import {
   connectDeliverySocket,
@@ -118,6 +116,8 @@ const DeliveryContext = createContext(null);
 
 const errMessage = (err, fallback) => err?.data?.error || err?.data?.message || err?.message || fallback;
 const keyOf = (o) => getOrderMongoId(o) || getOrderAcceptId(o) || "";
+/** The route, if it is the one of this part of this trip (LiveMap routeKey). */
+const roadOf = (road, order, tripStatus) => (road?.key === `${tripStatus}:${order?._id || ""}` ? road : null);
 
 function isOfferable(order) {
   const dispatchStatus = String(order?.dispatch?.status || "").toLowerCase();
@@ -125,11 +125,8 @@ function isOfferable(order) {
   return ["unassigned", "assigned"].includes(dispatchStatus) && ["confirmed", "preparing", "ready_for_pickup"].includes(orderStatus);
 }
 
-function docsOf(payload) {
-  if (Array.isArray(payload?.docs)) return payload.docs;
-  if (Array.isArray(payload?.items)) return payload.items;
-  return Array.isArray(payload) ? payload : [];
-}
+/** The orders of a paged answer: { data: [...], meta }. */
+const docsOf = (payload) => (Array.isArray(payload?.data) ? payload.data : []);
 
 export function DeliveryProvider({ children }) {
   const { isAuthenticated, riderId, onLogout, refreshProfile } = useAuth();
@@ -141,6 +138,8 @@ export function DeliveryProvider({ children }) {
   const [riderLocation, setRiderLocation] = useState(null);
   const [locationError, setLocationError] = useState("");
   const [locationPermission, setLocationPermission] = useState(null);
+  const [locationConsent, setLocationConsent] = useState(false);
+  const [locationConsentOpen, setLocationConsentOpen] = useState(false); // the location text is on screen
   const [trackingConfig, setTrackingConfig] = useState(null);
   const [isTracking, setIsTracking] = useState(false);
 
@@ -161,7 +160,7 @@ export function DeliveryProvider({ children }) {
   const [pickupOtpRequested, setPickupOtpRequested] = useState(false);
   const [dropOtpResendAt, setDropOtpResendAt] = useState(0);
   const [payment, setPayment] = useState({ status: "idle", qr: null, loading: false });
-  const [activePolyline, setActivePolylineState] = useState(null);
+  const [activeRoad, setActiveRoad] = useState(null); // the route on the map: {key, polyline, path, metres, seconds}
 
   // ---- realtime misc ----
   const [isConnected, setIsConnected] = useState(false);
@@ -173,7 +172,7 @@ export function DeliveryProvider({ children }) {
 
   // ---- refs (latest values for listeners) ----
   const listenersRef = useRef(new Set());
-  const offerFirstShownRef = useRef(new Map()); // key -> deadline (ms)
+  const offerFirstShownRef = useRef(new Map()); // offerRound -> deadline (ms)
   const lockedIncomingIdRef = useRef(null); // GhostAssignFix
   const acceptInFlightRef = useRef(false);
   const lastFirebaseOfferAtRef = useRef(new Map());
@@ -196,7 +195,7 @@ export function DeliveryProvider({ children }) {
   const tripStatusRef = useLatest(tripStatus);
   const incomingRef = useLatest(incomingOrders);
   const selectedIdRef = useLatest(selectedIncomingId);
-  const polylineRef = useLatest(activePolyline);
+  const roadRef = useLatest(activeRoad);
   const appActiveRef = useLatest(appActive);
   const riderLocationRef = useLatest(riderLocation);
 
@@ -228,11 +227,13 @@ export function DeliveryProvider({ children }) {
   const setAcceptedOrders = useCallback((orders = []) => {
     const list = Array.isArray(orders) ? orders : [];
     setAcceptedOrdersState(list);
+    // The "Well Done!" screen keeps its order: the server no longer lists it.
+    if (tripStatusRef.current === TRIP_STATUS.COMPLETED) return;
     setActiveOrderState((current) => {
       const selectedId = String(current?._id || current?.orderId || "");
       return list.find((item) => String(item?._id || item?.orderId || "") === selectedId) || list[0] || null;
     });
-  }, []);
+  }, [tripStatusRef]);
 
   const removeAcceptedOrder = useCallback(
     (orderId) => {
@@ -294,17 +295,20 @@ export function DeliveryProvider({ children }) {
       const normalized = normalizeIncomingOrder(order);
       const id = keyOf(normalized);
       if (!id) return false;
+      const isNew = !incomingRef.current.some((item) => isSameOrder(item, normalized));
+      // Known at once: with the app in the background the next render is seconds away, and "taken" may come first.
+      if (isNew) incomingRef.current = [...incomingRef.current, normalized];
       setIncomingOrders((prev) => upsertIncomingOrderInQueue(prev, normalized));
       setSelectedIncomingId((prev) => {
         if (prev) return prev;
         lockedIncomingIdRef.current = id;
         return id;
       });
-      if (!appActiveRef.current) showLocalOfferNotification(normalized);
+      if (isNew && !appActiveRef.current) showLocalOfferNotification(normalized);
       emit({ type: "offer_received", order: normalized });
       return true;
     },
-    [appActiveRef, emit, onlineRef],
+    [appActiveRef, emit, incomingRef, onlineRef],
   );
 
   const selectIncomingOrder = useCallback((order) => {
@@ -315,24 +319,32 @@ export function DeliveryProvider({ children }) {
   }, []);
 
   // DeliveryHomeV2 removeClaimedOrderFromQueue
+  const offerLeftAtRef = useRef(0); // when an offer was last answered or taken
   const removeOfferFromQueue = useCallback(
-    (claimedRef, { notify = true } = {}) => {
+    (claimedRef, { notify = true, offerRound } = {}) => {
+      offerLeftAtRef.current = Date.now();
       const target = {
         orderMongoId: claimedRef?.orderMongoId || claimedRef?.orderId || claimedRef?._id,
         orderId: claimedRef?.orderId,
         _id: claimedRef?._id,
+        offerRound,
       };
       const queue = incomingRef.current;
       const visible = getPrimaryIncomingOrder(queue, selectedIdRef.current);
       const wasVisible = Boolean(visible && isSameOrder(visible, target));
       const wasQueued = queue.some((item) => isSameOrder(item, target) && visible && !isSameOrder(item, visible));
+      // The server announces a taken order several times at once; the next announcement must see it gone.
+      incomingRef.current = removeIncomingOrderFromQueue(queue, target);
       setIncomingOrders((prev) => {
         const next = removeIncomingOrderFromQueue(prev, target);
         syncSelectionAfterQueueChange(next);
         return next;
       });
       dismissLocalOfferNotification(keyOf(target));
-      if (notify && wasVisible) {
+      if (notify && (wasVisible || wasQueued) && claimedRef?.claimedBy === "shared") {
+        // The server gives a busy rider's other offers to riders without an order.
+        toast.info("You have an order now, so the others go to free riders first.", { id: "shared", duration: 4000 });
+      } else if (notify && wasVisible) {
         if (claimedRef?.claimedBy === "cancelled") toast.error("Order was cancelled.", { duration: 4000 });
         else toast.info("Order was taken by another delivery partner.", { duration: 4000 });
       } else if (notify && wasQueued) {
@@ -379,6 +391,12 @@ export function DeliveryProvider({ children }) {
     return orders;
   }, [setAcceptedOrders, setOrderCapacity]);
 
+  // After an order is finished or cancelled the rider goes on with the next one they accepted.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (activeOrder && tripStatus === TRIP_STATUS.IDLE) setTripStatus(getTripStatusForOrder(activeOrder));
+  }, [activeOrder, tripStatus]);
+
   // Initial sync (DeliveryHomeV2 effect 1): pick the first active order and derive the trip phase.
   const syncWithServer = useCallback(async () => {
     try {
@@ -417,12 +435,14 @@ export function DeliveryProvider({ children }) {
   const hydrateAvailableOrders = useCallback(async () => {
     try {
       await refreshAcceptedOrders();
+      const askedAt = Date.now();
       const res = await getOrders({ limit: 20, page: 1 });
       const payload = res?.data || {};
       setCashLimitNotice(payload?.cashLimit?.blocked ? payload.cashLimit : null);
       if (payload?.orderCapacity && typeof payload.orderCapacity === "object") setOrderCapacity(payload.orderCapacity);
       const offers = docsOf(payload).map(normalizeIncomingOrder).filter(isOfferable);
-      if (offers.length) {
+      // A list asked for before an offer was answered may still hold that offer.
+      if (offers.length && askedAt > offerLeftAtRef.current) {
         setCashLimitNotice(null);
         offers.forEach((o) => enqueueOffer(o));
       }
@@ -432,19 +452,22 @@ export function DeliveryProvider({ children }) {
   }, [enqueueOffer, refreshAcceptedOrders, setOrderCapacity]);
 
   // useDeliveryNotifications.recoverDeliveryState (on connect, foreground, FCM alert).
+  // Resolves to false when the offers could not be read.
   const recoverDeliveryState = useCallback(async () => {
-    if (!riderIdRef.current) return;
+    if (!riderIdRef.current) return false;
     const [availableResult, currentResult] = await Promise.allSettled([
       getOrders({ limit: 20, page: 1 }),
       getCurrentDelivery(),
     ]);
     const currentTrip = currentResult.status === "fulfilled" ? currentResult.value?.data?.activeOrder || null : null;
     if (currentTrip) applyRecoveredOrder(currentTrip);
-    if (availableResult.status !== "fulfilled" || !onlineRef.current) return;
+    if (availableResult.status !== "fulfilled") return false;
+    if (!onlineRef.current) return true;
     docsOf(availableResult.value?.data)
       .map(normalizeIncomingOrder)
       .filter(isOfferable)
       .forEach((o) => enqueueOffer(o));
+    return true;
   }, [applyRecoveredOrder, enqueueOffer, onlineRef, riderIdRef]);
 
   // ======================= location =======================
@@ -472,6 +495,25 @@ export function DeliveryProvider({ children }) {
 
   const reachPickupRef = useRef(null);
   const reachDropRef = useRef(null);
+
+  // The rider's position goes to the customers of all their food orders, the route and minutes to the
+  // customer of the trip under way.
+  const sendPosition = useCallback(
+    ({ lat, lng, heading = 0, speed = 0, accuracy = null }) => {
+      const position = { lat, lng, heading, speed, accuracy, status: "on_the_way" };
+      const order = activeOrderRef.current;
+      const phase = tripStatusRef.current;
+      if (order && phase !== TRIP_STATUS.COMPLETED) {
+        const polyline = roadOf(roadRef.current, order, phase)?.polyline || null;
+        const eta = polyline ? etaRef.current : null; // without the road it is a guess
+        emitLocation({ ...position, ...resolveActiveOrderMeta(order), polyline, eta });
+      }
+      acceptedOrdersRef.current
+        .filter((other) => !isSameOrder(other, order) && other?.orderStatus !== "delivered")
+        .forEach((other) => emitLocation({ ...position, ...resolveActiveOrderMeta(other) }));
+    },
+    [acceptedOrdersRef, activeOrderRef, roadRef, tripStatusRef],
+  );
 
   // One GPS fix from the task listener or the foreground watch (DeliveryHomeV2 watchPosition callback).
   const handleFix = useCallback(
@@ -520,26 +562,24 @@ export function DeliveryProvider({ children }) {
       if (moved >= EMIT_MIN_DISTANCE_M || now - lastEmitAtRef.current >= EMIT_MIN_INTERVAL_MS) {
         lastEmitAtRef.current = now;
         lastEmitCoordRef.current = { lat, lng };
-        const meta = resolveActiveOrderMeta(order);
-        const poly = polylineRef.current;
-        if (meta?.orderId) {
-          emitLocation({
-            lat,
-            lng,
-            heading: resolvedHeading,
-            speed: pos.speed,
-            accuracy: pos.accuracy,
-            ...meta,
-            status: "on_the_way",
-            polyline: typeof poly === "string" ? poly : poly?.points || null,
-            eta: etaRef.current,
-          });
-        }
-        writeRtdb(pos, { isOnline: true, status: "online", activeOrderId: meta?.orderId || null });
+        sendPosition(pos);
+        const activeOrderId = phase === TRIP_STATUS.COMPLETED ? null : resolveActiveOrderMeta(order)?.orderId;
+        writeRtdb(pos, { isOnline: true, status: "online", activeOrderId: activeOrderId || null });
       }
     },
-    [activeOrderRef, onlineRef, polylineRef, tripStatusRef, writeRtdb],
+    [activeOrderRef, onlineRef, sendPosition, tripStatusRef, writeRtdb],
   );
+
+  // A rider who stands still gets no new GPS fix: a customer who opens the map meanwhile sees them too.
+  useEffect(() => {
+    if (!isOnline || !isAuthenticated) return undefined;
+    const timer = setInterval(() => {
+      if (!lastCoordRef.current || Date.now() - lastEmitAtRef.current < EMIT_MIN_INTERVAL_MS) return;
+      lastEmitAtRef.current = Date.now();
+      sendPosition(lastCoordRef.current);
+    }, EMIT_MIN_INTERVAL_MS / 2);
+    return () => clearInterval(timer);
+  }, [isAuthenticated, isOnline, sendPosition]);
 
   // Task fixes (foreground service). Subscribed for the provider's lifetime.
   useEffect(() => subscribeLocationFixes(handleFix), [handleFix]);
@@ -565,7 +605,7 @@ export function DeliveryProvider({ children }) {
 
   // Foreground watch while online + app active (live map, socket cadence).
   useEffect(() => {
-    if (!isOnline || !appActive || !isAuthenticated) return undefined;
+    if (!isOnline || !appActive || !isAuthenticated || !locationConsent) return undefined;
     let sub = null;
     let cancelled = false;
     Location.watchPositionAsync(
@@ -582,7 +622,7 @@ export function DeliveryProvider({ children }) {
       cancelled = true;
       sub?.remove();
     };
-  }, [appActive, handleFix, isAuthenticated, isOnline]);
+  }, [appActive, handleFix, isAuthenticated, isOnline, locationConsent]);
 
   // 15 s heartbeat: PATCH /availability {online, lat, lng} + RTDB (web ping interval).
   useEffect(() => {
@@ -630,27 +670,64 @@ export function DeliveryProvider({ children }) {
     }
   }, [activeOrderRef]);
 
+  // ======================= consent to location use (Google Play) =======================
+
+  const consentQuestionRef = useRef(null); // {promise, resolve} while the location text is on screen
+
+  /**
+   * Resolves true once the rider has agreed to the location text. It is shown the first time, and again
+   * whenever Android is about to ask for the permission.
+   */
+  const askLocationConsent = useCallback(async () => {
+    const [agreed, permission] = await Promise.all([hasLocationConsent(), refreshLocationPermission()]);
+    if (agreed && permission?.foreground === "granted") {
+      setLocationConsent(true);
+      return true;
+    }
+    if (!consentQuestionRef.current) {
+      const question = {};
+      question.promise = new Promise((resolve) => {
+        question.resolve = resolve;
+      });
+      consentQuestionRef.current = question;
+      setLocationConsentOpen(true);
+    }
+    return consentQuestionRef.current.promise;
+  }, [refreshLocationPermission]);
+
+  const answerLocationConsent = useCallback(async (agreed) => {
+    const question = consentQuestionRef.current;
+    consentQuestionRef.current = null;
+    setLocationConsentOpen(false);
+    if (agreed) {
+      await saveLocationConsent();
+      setLocationConsent(true);
+    }
+    question?.resolve(agreed);
+  }, []);
+
   // ======================= duty =======================
 
   /**
-   * Go-online step 1 (web toggle): GPS fix (asks foreground permission). Sets riderLocation.
-   * Resolves {lat,lng,...}; throws with code PERMISSION_DENIED | SERVICES_DISABLED | TIMEOUT | UNAVAILABLE
-   * (web toast: "Please enable your GPS for current location").
+   * Go-online step 1 (web toggle): the location text, then a GPS fix (asks foreground permission). Sets
+   * riderLocation. Resolves {lat,lng,...}; throws with code NO_CONSENT | PERMISSION_DENIED | SERVICES_DISABLED |
+   * TIMEOUT | UNAVAILABLE (web toast: "Please enable your GPS for current location").
    */
   const prepareGoOnline = useCallback(async () => {
+    if (!(await askLocationConsent())) throw Object.assign(new Error("NO_CONSENT"), { code: "NO_CONSENT" });
     const fix = await getCurrentFix();
     setRiderLocation(fix);
     lastCoordRef.current = fix;
     setLocationError("");
     refreshLocationPermission();
     return fix;
-  }, [refreshLocationPermission]);
+  }, [askLocationConsent, refreshLocationPermission]);
 
   /**
    * Go-online step 3: PATCH /availability {status:"online", shiftStartPicBase64, shiftStartAddress},
    * set online (persisted), immediate location sync, start background tracking.
    * selfieBase64 = raw base64 JPEG from captureShiftSelfie(); address from resolveShiftAddress().
-   * Resolves {backgroundPermission}. Throws on API failure (web toast "Failed to start shift. Please try again.").
+   * Throws on API failure (web toast "Failed to start shift. Please try again.").
    */
   const goOnline = useCallback(
     async ({ selfieBase64, address, coords } = {}) => {
@@ -665,9 +742,9 @@ export function DeliveryProvider({ children }) {
           updateLocation(c.lat, c.lng, true).catch(() => {});
         }
         await ensureTracking();
-        const perms = await refreshLocationPermission();
+        refreshLocationPermission();
         toast.success("Shift started successfully!");
-        return { backgroundPermission: perms?.background || "undetermined" };
+        return true;
       } finally {
         setGoingOnline(false);
       }
@@ -698,11 +775,19 @@ export function DeliveryProvider({ children }) {
     [clearOffers, onlineRef, persistOnline, writeRtdb],
   );
 
-  const requestBackgroundLocation = useCallback(async () => {
-    const granted = await requestBgLocation();
-    await refreshLocationPermission();
-    return granted;
-  }, [refreshLocationPermission]);
+  // Online already (app opened again, or marked online by the admin). A rider who has not agreed to the
+  // location text yet, because they come from an older version, is asked first; without consent they go offline.
+  const resumeTracking = useCallback(async () => {
+    if (!(await hasLocationConsent())) {
+      await stopBackgroundTracking({ flush: false }).catch(() => {});
+      if (!(await askLocationConsent())) {
+        await goOffline();
+        return;
+      }
+    }
+    setLocationConsent(true);
+    await ensureTracking();
+  }, [askLocationConsent, ensureTracking, goOffline]);
 
   // ======================= order lifecycle (useOrderManager) =======================
 
@@ -744,7 +829,7 @@ export function DeliveryProvider({ children }) {
         toast.error("Invalid order data");
         return null;
       }
-      acceptInFlightRef.current = true;
+      acceptInFlightRef.current = keyOf(target) || true;
       stopRing();
       try {
         const res = await runAction("accept", () => apiAcceptOrder(orderId));
@@ -775,13 +860,13 @@ export function DeliveryProvider({ children }) {
     [emit, incomingRef, refreshAcceptedOrders, removeOfferFromQueue, runAction, selectedIdRef, setActiveOrder],
   );
 
-  // passOffer(order) — "Pass" button and the 60 s auto-pass. Always removes the offer locally.
+  // passOffer(order) — "Pass" button and "Reject" on the ringing card. Always removes the offer locally.
   const passOffer = useCallback(
-    async (orderArg, { auto = false } = {}) => {
+    async (orderArg) => {
       const order = orderArg || getPrimaryIncomingOrder(incomingRef.current, selectedIdRef.current);
       const orderId = keyOf(order);
       if (!orderId) return;
-      stopRing();
+      stopFoodRing(); // a grocery offer may be waiting with its own ring
       try {
         await apiPassOrder(orderId);
         removeOfferFromQueue(order, { notify: false });
@@ -790,7 +875,7 @@ export function DeliveryProvider({ children }) {
         removeOfferFromQueue(order, { notify: false });
         toast.error(errMessage(err, "This offer is no longer available"));
       }
-      emit({ type: "offer_passed", order, auto });
+      emit({ type: "offer_passed", order });
     },
     [emit, incomingRef, removeOfferFromQueue, selectedIdRef],
   );
@@ -1079,17 +1164,24 @@ export function DeliveryProvider({ children }) {
     }
   }, [autoKilledOrder]);
 
-  // Route polyline from the map (Directions): kept for update-location and pushed once per change.
+  // Route from the map (Directions): kept for update-location and pushed once per change.
   const setActivePolyline = useCallback(
-    (polyline) => {
-      setActivePolylineState(polyline || null);
-      const encoded = typeof polyline === "string" ? polyline : polyline?.points || "";
-      if (!encoded || encoded === lastPolylineRef.current) return;
+    (polyline, road) => {
+      setActiveRoad(polyline ? { ...road, polyline } : null);
+      if (!polyline || polyline === lastPolylineRef.current) return;
       const meta = resolveActiveOrderMeta(activeOrderRef.current);
       const c = lastCoordRef.current || riderLocationRef.current;
       if (!meta?.orderId || c?.lat == null) return;
-      lastPolylineRef.current = encoded;
-      emitLocation({ ...meta, lat: c.lat, lng: c.lng, heading: c.heading || 0, polyline: encoded, status: tripStatusRef.current, eta: etaRef.current });
+      lastPolylineRef.current = polyline;
+      emitLocation({
+        ...meta,
+        lat: c.lat,
+        lng: c.lng,
+        heading: c.heading || 0,
+        polyline,
+        status: tripStatusRef.current,
+        eta: roadLeft(road, c)?.eta ?? etaRef.current,
+      });
     },
     [activeOrderRef, riderLocationRef, tripStatusRef],
   );
@@ -1112,7 +1204,7 @@ export function DeliveryProvider({ children }) {
         ? settings.deliveryRangeLimit || DEFAULT_RANGE_M
         : DEFAULT_RANGE_M;
   const isWithinRange = RANGE_BYPASS ? true : !proximityTarget ? true : distanceToTarget <= actionLimit;
-  const [eta, setEta] = useState(null);
+  const [straightEta, setStraightEta] = useState(null);
   useEffect(() => {
     let next = null;
     if (distanceToTarget != null && distanceToTarget !== Infinity) {
@@ -1120,9 +1212,17 @@ export function DeliveryProvider({ children }) {
       const avg = speeds.length ? speeds.reduce((a, b) => a + b, 0) / speeds.length : 8;
       next = calculateETA(distanceToTarget, avg);
     }
-    etaRef.current = next;
-    setEta(next);
+    setStraightEta(next);
   }, [distanceToTarget]);
+  // Distance and minutes as shown and sent to the customer: along the route on the map, until it is there in
+  // a straight line. The range check above always goes by the straight line.
+  const road = roadOf(activeRoad, activeOrder, tripStatus);
+  const left = useMemo(() => roadLeft(road, riderLocation), [road, riderLocation]);
+  const tripDistance = left ? left.metres : distanceToTarget;
+  const eta = left ? left.eta : straightEta;
+  useEffect(() => {
+    etaRef.current = eta;
+  }, [eta]);
 
   // ======================= offer countdown + ring (NewOrderModal, decision B) =======================
 
@@ -1131,6 +1231,7 @@ export function DeliveryProvider({ children }) {
     [incomingOrders, orderCapacity.canAcceptMore, selectedIncomingId],
   );
   const visibleKey = visibleOffer ? keyOf(visibleOffer) : null;
+  const visibleRound = visibleOffer?.offerRound; // the server offers an open order again every minute
   const visibleOfferRef = useLatest(visibleOffer);
 
   useEffect(() => subscribeRing((ringing) => setIsRinging(ringing)), []);
@@ -1141,41 +1242,49 @@ export function DeliveryProvider({ children }) {
   useEffect(() => {
     if (!visibleKey || !isOnline) {
       setOfferDeadline(null);
-      stopRing();
+      stopFoodRing();
       return undefined;
     }
-    let deadline = offerFirstShownRef.current.get(visibleKey);
+    let deadline = offerFirstShownRef.current.get(visibleRound);
     if (!deadline) {
       deadline = Date.now() + OFFER_WINDOW_MS;
-      offerFirstShownRef.current.set(visibleKey, deadline);
+      offerFirstShownRef.current.set(visibleRound, deadline);
     }
     setOfferDeadline(deadline);
-    startRing(visibleKey, { maxMs: deadline - Date.now(), order: visibleOfferRef.current });
+    // "Accept" on the ringing card answers before this runs: that order does not ring again.
+    if (acceptInFlightRef.current !== visibleKey) {
+      startRing(`${visibleKey}:${visibleRound}`, { maxMs: deadline - Date.now(), order: visibleOfferRef.current });
+    }
     return undefined;
-  }, [isOnline, visibleKey, visibleOfferRef]);
+  }, [isOnline, visibleKey, visibleRound, visibleOfferRef]);
 
-  // 1 s tick; at 0 the offer is auto-passed (web NewOrderModal onReject).
+  // 1 s tick; at 0 the offer leaves the screen, unless "accept" is on its way. The server ends the round by
+  // itself. No pass is sent: it would hit the next round when the app wakes up with an old countdown, just
+  // as the rider accepts.
   useEffect(() => {
     if (!offerDeadline) return undefined;
     const tick = () => {
       const left = Math.max(0, Math.ceil((offerDeadline - Date.now()) / 1000));
       setOfferTimeLeft(left);
-      if (left <= 0) {
-        clearInterval(timer);
-        const o = visibleOfferRef.current;
-        if (o) passOffer(o, { auto: true });
-      }
+      if (left > 0 || acceptInFlightRef.current) return;
+      clearInterval(timer);
+      const offer = visibleOfferRef.current;
+      // The next round often arrives in this very second, with its own countdown and ring: that one stays.
+      if (!offer || offerFirstShownRef.current.get(offer.offerRound) !== offerDeadline) return;
+      stopFoodRing();
+      removeOfferFromQueue(offer, { notify: false, offerRound: offer.offerRound });
+      if (Date.now() - offerDeadline < 2000) toast.success("Order passed"); // not after the app slept
     };
     const timer = setInterval(tick, 1000);
     tick();
     return () => clearInterval(timer);
-  }, [offerDeadline, passOffer, visibleOfferRef]);
+  }, [offerDeadline, removeOfferFromQueue, visibleOfferRef]);
 
   // Forget deadlines of offers no longer queued.
   useEffect(() => {
-    const keys = new Set(incomingOrders.map(keyOf));
-    offerFirstShownRef.current.forEach((_, k) => {
-      if (!keys.has(k)) offerFirstShownRef.current.delete(k);
+    const queued = new Set(incomingOrders.map((o) => o.offerRound));
+    offerFirstShownRef.current.forEach((_, round) => {
+      if (!queued.has(round)) offerFirstShownRef.current.delete(round);
     });
   }, [incomingOrders]);
 
@@ -1274,7 +1383,7 @@ export function DeliveryProvider({ children }) {
         if (online) {
           persistOnline(true);
           onlineRef.current = true;
-          if (appActiveRef.current) ensureTracking();
+          if (appActiveRef.current) resumeTracking();
           toast.success(payload?.message || "You have been marked online by the Admin.", { duration: 5000 });
         } else {
           goOffline({ notifyServer: false });
@@ -1291,7 +1400,6 @@ export function DeliveryProvider({ children }) {
     applyRecoveredOrder,
     emit,
     enqueueOffer,
-    ensureTracking,
     goOffline,
     handleClaimed,
     incomingRef,
@@ -1304,6 +1412,7 @@ export function DeliveryProvider({ children }) {
     removeOfferFromQueue,
     resetTrip,
     riderId,
+    resumeTracking,
   ]);
 
   // ======================= Firebase RTDB offers =======================
@@ -1351,8 +1460,11 @@ export function DeliveryProvider({ children }) {
             orderId: data?.orderId || data?.orderMongoId,
             orderMongoId: data?.orderMongoId || data?.orderId,
           });
-          if (hinted && (hinted.orderId || hinted.orderMongoId)) enqueueOffer(hinted);
-          recoverDeliveryState();
+          // Only an offer the server lists for this rider opens the card: a push can be late, or be meant for a
+          // rider who used this phone before. Without a connection its number is all there is.
+          recoverDeliveryState().then((isRead) => {
+            if (!isRead && hinted && (hinted.orderId || hinted.orderMongoId)) enqueueOffer(hinted);
+          });
         } else if (type === "order_claimed") {
           const id = data?.orderMongoId || data?.orderId;
           if (id) handleClaimed({ orderId: id, orderMongoId: id, claimedBy: data?.claimedBy });
@@ -1399,14 +1511,14 @@ export function DeliveryProvider({ children }) {
       onlineRef.current = localOnline;
       setOnlineHydrated(true);
       await refreshLocationPermission();
-      if (localOnline) await ensureTracking();
+      if (localOnline) resumeTracking();
       else if (await isBackgroundTrackingActive()) await stopBackgroundTracking({ flush: true });
       syncWithServer();
     })();
     return () => {
       cancelled = true;
     };
-  }, [ensureTracking, isAuthenticated, onlineRef, persistOnline, refreshLocationPermission, syncWithServer]);
+  }, [isAuthenticated, onlineRef, persistOnline, refreshLocationPermission, resumeTracking, syncWithServer]);
 
   useEffect(() => {
     const sub = AppState.addEventListener("change", (state) => {
@@ -1426,18 +1538,20 @@ export function DeliveryProvider({ children }) {
           goOffline();
         } else {
           isBackgroundTrackingActive().then((running) => {
-            if (!running) ensureTracking();
+            if (!running) resumeTracking();
           });
         }
       });
     });
     return () => sub.remove();
-  }, [ensureTracking, goOffline, onlineRef, recoverDeliveryState, refreshLocationPermission, riderIdRef]);
+  }, [goOffline, onlineRef, recoverDeliveryState, refreshLocationPermission, resumeTracking, riderIdRef]);
 
   useEffect(
     () =>
       onLogout(() => {
         disconnectDeliverySocket();
+        answerLocationConsent(false);
+        setLocationConsent(false);
         stopQrPolling();
         stopRing();
         setIsOnline(false);
@@ -1456,7 +1570,7 @@ export function DeliveryProvider({ children }) {
         lastFirebaseOfferAtRef.current = new Map();
         offerFirstShownRef.current = new Map();
       }),
-    [onLogout, stopQrPolling],
+    [answerLocationConsent, onLogout, stopQrPolling],
   );
 
   useEffect(() => () => stopQrPolling(), [stopQrPolling]);
@@ -1483,7 +1597,8 @@ export function DeliveryProvider({ children }) {
       goOnline,
       startShift,
       goOffline,
-      requestBackgroundLocation,
+      locationConsentOpen,
+      answerLocationConsent,
       refreshLocationPermission,
       // offers
       incomingOrders,
@@ -1505,6 +1620,7 @@ export function DeliveryProvider({ children }) {
       setSettings,
       actionInFlight,
       distanceToTarget,
+      tripDistance,
       isWithinRange,
       actionLimit,
       eta,
@@ -1551,7 +1667,8 @@ export function DeliveryProvider({ children }) {
       goOnline,
       startShift,
       goOffline,
-      requestBackgroundLocation,
+      locationConsentOpen,
+      answerLocationConsent,
       refreshLocationPermission,
       incomingOrders,
       visibleOffer,
@@ -1571,6 +1688,7 @@ export function DeliveryProvider({ children }) {
       setSettings,
       actionInFlight,
       distanceToTarget,
+      tripDistance,
       isWithinRange,
       actionLimit,
       eta,

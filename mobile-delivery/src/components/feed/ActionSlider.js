@@ -150,7 +150,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  label: { fontSize: 11, fontWeight: "700", textTransform: "uppercase", letterSpacing: 11 * 0.14, textAlign: "center" },
+  label: { fontSize: 11, lineHeight: 11, fontWeight: "700", textTransform: "uppercase", letterSpacing: 11 * 0.14, textAlign: "center" },
   fill: { position: "absolute", left: 0, top: 0, bottom: 0, borderRadius: 9999 },
   successBox: { zIndex: 30 },
   success: { color: "#ffffff", fontSize: 14, fontWeight: "700", textTransform: "uppercase", letterSpacing: 14 * 0.14 },

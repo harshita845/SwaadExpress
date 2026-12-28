@@ -154,7 +154,7 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: "#ffffff",
     borderRadius: 20,
-    padding: 24,
+    padding: 18,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -187,5 +187,5 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
     gap: 16,
   },
-  hoursTitle: { fontSize: 12, lineHeight: 16, fontWeight: "700", color: NAVY, letterSpacing: 0.6, marginBottom: 6 },
+  hoursTitle: { fontSize: 12, lineHeight: 18, fontWeight: "700", color: NAVY, letterSpacing: 0.6, marginBottom: 6 },
 });

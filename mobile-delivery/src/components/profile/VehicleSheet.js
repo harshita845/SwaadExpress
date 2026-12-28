@@ -4,8 +4,9 @@
 // bottom border shows) and a 55 % primary border + ring on focus.
 import { Bike, Car, Check, ChevronDown, Plus, QrCode, Truck } from "lucide-react-native";
 import { useState } from "react";
-import { Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { alpha } from "../feed/palette";
+import RingInput from "../ui/RingInput";
 import Text from "../ui/Text";
 import { brand, headingFontByWeight, mixWithWhite, shadow, tw } from "../../theme/tokens";
 import ProfilePopup from "./ProfilePopup";
@@ -33,9 +34,8 @@ function Label({ children }) {
 }
 
 function LineInput({ value, onChangeText, placeholder, autoCapitalize }) {
-  const [focused, setFocused] = useState(false);
   return (
-    <TextInput
+    <RingInput
       value={value}
       onChangeText={onChangeText}
       placeholder={placeholder}
@@ -43,9 +43,9 @@ function LineInput({ value, onChangeText, placeholder, autoCapitalize }) {
       autoCapitalize={autoCapitalize}
       autoCorrect={false}
       selectionColor={brand.primary}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
-      style={[styles.lineInput, focused && { borderBottomColor: FOCUS_BORDER, boxShadow: FOCUS_RING }]}
+      ring={FOCUS_RING}
+      focusStyle={{ borderBottomColor: FOCUS_BORDER }}
+      style={styles.lineInput}
     />
   );
 }
@@ -144,7 +144,7 @@ const styles = StyleSheet.create({
   wrap: { gap: 16, paddingBottom: 40 },
   box: {
     backgroundColor: tw.gray50,
-    padding: 24,
+    padding: 18,
     borderRadius: 24,
     borderWidth: 1,
     ...dvCard,
@@ -168,6 +168,7 @@ const styles = StyleSheet.create({
     borderBottomColor: brand.inputBorder,
     fontSize: 18,
     fontFamily: headingFontByWeight.default,
+    letterSpacing: 0.18,
     color: brand.text,
     paddingVertical: 2,
     paddingHorizontal: 0,

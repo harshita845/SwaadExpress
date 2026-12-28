@@ -1,10 +1,12 @@
 // Port of DeliveryV2/components/map/LiveMap.jsx on react-native-maps (PROVIDER_GOOGLE):
 //   - light custom style, no default UI; zoom comes from the parent (+/- FABs);
-//   - follows the rider (web `center` prop) and fits rider + restaurant + customer every 12 s
-//     (padding 70/70/120/70);
+//   - on a trip it keeps the rider, the next stop and the road between them in the part of the map that is
+//     not covered (`edges`), checked every 12 s; without a trip it follows the rider;
 //   - DRIVING route rider -> target (restaurant while picking up, customer after pickup) through the
-//     Directions REST API, refetched after 5 s (<500 m) / 20 s (<2 km) / 60 s, or at once when the rider
-//     is >100 m off the route; the encoded polyline goes to the parent (pushed to the customer);
+//     Directions REST API, refetched after 5 s (<500 m) / 20 s (<2 km) / 60 s, or after 10 s when the
+//     request failed or the rider is >100 m off the road; the encoded polyline, with its length and driving
+//     time, goes to the parent (pushed to the customer);
+//   - `trip` {activeOrder, tripStatus} draws a grocery job in place of the food order (grocery/trip.js);
 //   - travelled part grey dashed (#9ca3af), remaining part blue (#A67C1A, 8 px);
 //   - rider marker MapRider.png 72x72 rotated by heading (GPS, else the route direction);
 //   - restaurant / customer markers 44x44 from their images (bundled icons replace the flaticon PNGs);
@@ -18,12 +20,12 @@ import MapView, { Marker, Polygon, Polyline, PROVIDER_GOOGLE } from "react-nativ
 import { getPublicZones } from "../../api/zones";
 import { GOOGLE_MAPS_API_KEY } from "../../config";
 import { useDelivery } from "../../context/DeliveryContext";
-import { calculateHeading } from "../../lib/delivery/geo";
+import { calculateHeading, placeOnRoad } from "../../lib/delivery/geo";
 import { TRIP_STATUS } from "../../lib/delivery/orders";
 import { brand, tw } from "../../theme/tokens";
 import { resolveMediaUrl } from "../ui/AppImage";
 import Text from "../ui/Text";
-import { distanceM, fetchDrivingRoute, parsePoint } from "./mapUtils";
+import { cameraFor, distanceM, fetchDrivingRoute, parsePoint } from "./mapUtils";
 
 const RIDER_IMAGE = require("../../../assets/images/MapRider.png");
 
@@ -41,7 +43,19 @@ const MAP_STYLE = [
 
 const FIT_EVERY_MS = 12000;
 const OFF_ROUTE_M = 100;
+const RETRY_MS = 10000;
+const STILL_M = 20;
+const MIN_VIEW_DEGREES = 0.0012; // about 130 m: any closer and no street is visible
+const MIN_ROOM = 60;
+const EDGES = { top: 44, right: 0, bottom: 0, left: 0 };
+// The marker pictures the web shows for a stop without a photo.
+const RESTAURANT_PICTURE = "https://cdn-icons-png.flaticon.com/512/3170/3170733.png";
+const CUSTOMER_PICTURE = "https://cdn-icons-png.flaticon.com/512/1275/1275302.png";
 const toLatLng = (p) => ({ latitude: p.lat, longitude: p.lng });
+
+// The route in use outlives the map, which is built again with every job screen: Google is not asked twice.
+let lastRoute = { key: "", route: null, at: 0 };
+const knownRoute = (key) => (lastRoute.key === key ? lastRoute : { key, route: null, at: 0 });
 
 function closestIndex(path, point) {
   let min = Infinity;
@@ -59,15 +73,23 @@ function closestIndex(path, point) {
 function ImageMarker({ coordinate, uri, Fallback }) {
   const [failed, setFailed] = useState(false);
   const [settled, setSettled] = useState(!uri);
+  const [frozen, setFrozen] = useState(false);
+  // The map draws a marker from a snapshot: taken too early, the circle stays empty.
+  useEffect(() => {
+    if (!settled) return undefined;
+    const t = setTimeout(() => setFrozen(true), 400);
+    return () => clearTimeout(t);
+  }, [settled]);
   const showImage = uri && !failed;
   return (
-    <Marker coordinate={coordinate} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={!settled} zIndex={15}>
+    <Marker coordinate={coordinate} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={!frozen} zIndex={15}>
       <View style={styles.pin}>
         {showImage ? (
           <Image
             source={{ uri }}
             style={styles.pinImage}
             resizeMode="cover"
+            fadeDuration={0}
             onLoad={() => setSettled(true)}
             onError={() => {
               setFailed(true);
@@ -111,30 +133,37 @@ function Message({ title, body }) {
 
 /**
  * mapRef: a ref that receives {centerOnRider()} for the recentre FAB.
- * onMapClick(lat, lng), onPolylineReceived(encoded), zoom (8..22).
+ * onMapClick(lat, lng), onPolylineReceived(encoded, {key, path, metres, seconds}), zoom (8..22).
+ * trip: {activeOrder, tripStatus} to draw in place of the food order.
+ * edges: how much of the map is covered at each side (header, open trip card); a trip is shown in the rest.
  */
-export default function LiveMap({ mapRef, onMapClick, onPolylineReceived, zoom = 14 }) {
+export default function LiveMap(props) {
   if (!GOOGLE_MAPS_API_KEY) {
     return <Message title="Map is not configured" body="Set EXPO_PUBLIC_GOOGLE_MAPS_API_KEY in the app environment." />;
   }
-  return <LiveMapView mapRef={mapRef} onMapClick={onMapClick} onPolylineReceived={onPolylineReceived} zoom={zoom} />;
+  return <LiveMapView {...props} />;
 }
 
-function LiveMapView({ mapRef, onMapClick, onPolylineReceived, zoom }) {
-  const { riderLocation, activeOrder, tripStatus } = useDelivery();
+function LiveMapView({ mapRef, trip, edges = EDGES, onMapClick, onPolylineReceived, zoom = 14 }) {
+  const { riderLocation, ...food } = useDelivery();
+  const { activeOrder, tripStatus } = trip || food;
   const viewRef = useRef(null);
   const [zones, setZones] = useState([]);
-  const [route, setRoute] = useState(null); // {path, polyline}
-  const routeRef = useRef(null);
-  const lastDirectionsAtRef = useRef(0);
-  const fetchingRef = useRef(false);
   const lastFitRef = useRef(0);
-  const phaseRef = useRef("");
   const polylineCb = useRef(onPolylineReceived);
-
   useEffect(() => {
     polylineCb.current = onPolylineReceived;
-  }, [onPolylineReceived]);
+  });
+
+  // The route belongs to one part of one trip.
+  const routeKey = `${tripStatus}:${activeOrder?._id || ""}`;
+  const [found, setFound] = useState(() => knownRoute(routeKey)); // {key, route: {path, polyline, metres, seconds, from}, at}
+  if (found.key !== routeKey) setFound(knownRoute(routeKey));
+  const route = found.key === routeKey ? found.route : null;
+  const routeKeyRef = useRef(routeKey);
+  useEffect(() => {
+    routeKeyRef.current = routeKey;
+  }, [routeKey]);
 
   const restaurantPoint = useMemo(
     () =>
@@ -202,55 +231,90 @@ function LiveMapView({ mapRef, onMapClick, onPolylineReceived, zoom }) {
     };
   }, []);
 
-  // New phase / order: drop the old route.
+  // The route goes to the parent, which shows its distance and time and sends it to the customer's map.
   useEffect(() => {
-    phaseRef.current = `${tripStatus}:${activeOrder?._id || ""}`;
-    lastDirectionsAtRef.current = 0;
-    routeRef.current = null;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setRoute(null);
-  }, [tripStatus, activeOrder?._id]);
+    if (route?.polyline) {
+      polylineCb.current?.(route.polyline, {
+        key: routeKeyRef.current,
+        path: route.path,
+        metres: route.metres,
+        seconds: route.seconds,
+      });
+    }
+  }, [route]);
 
-  // Directions refresh throttle (web shouldUpdateRoute).
+  // Directions refresh throttle (web shouldUpdateRoute), one request at a time. The road from the same
+  // place is the same: a rider who waits at a stop needs no new one.
+  const requestRef = useRef({ key: "", at: 0 });
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
-    if (!rider || !targetLocation || fetchingRef.current) return;
-    const current = routeRef.current;
-    let should = !current;
-    if (!should && current?.path?.length) {
-      should = closestIndex(current.path, rider).min > OFF_ROUTE_M;
-    }
-    if (!should) {
-      const dist = distanceM(rider, targetLocation);
-      const throttle = dist > 2000 ? 60000 : dist > 500 ? 20000 : 5000;
-      should = Date.now() - lastDirectionsAtRef.current >= throttle;
-    }
-    if (!should) return;
-    fetchingRef.current = true;
-    const phaseKey = phaseRef.current;
+    if (!rider || !targetLocation || (route && distanceM(rider, route.from) < STILL_M)) return;
+    const now = Date.now();
+    const place = route && placeOnRoad(route.path, rider); // a route of one point has no road to leave
+    const left = distanceM(rider, targetLocation);
+    const wait = !route || place?.off > OFF_ROUTE_M ? RETRY_MS : left > 2000 ? 60000 : left > 500 ? 20000 : 5000;
+    if (now - found.at < wait) return;
+    const pending = requestRef.current;
+    if (pending.key === routeKey && now - pending.at < RETRY_MS) return;
+    requestRef.current = { key: routeKey, at: now };
     fetchDrivingRoute(rider, targetLocation).then((result) => {
-      fetchingRef.current = false;
-      lastDirectionsAtRef.current = Date.now();
-      if (!result || phaseKey !== phaseRef.current) return;
-      routeRef.current = result;
-      setRoute(result);
-      if (result.polyline) polylineCb.current?.(result.polyline);
+      if (requestRef.current.key === routeKey) requestRef.current = { key: "", at: 0 };
+      if (routeKeyRef.current !== routeKey) return; // the trip has moved on
+      // After a failure the old route stays, and the next request waits.
+      lastRoute = { key: routeKey, route: result ? { ...result, from: { lat: rider.lat, lng: rider.lng } } : route, at: Date.now() };
+      lastFitRef.current = 0;
+      setFound(lastRoute);
     });
-  }, [rider, targetLocation]);
+  }, [rider, targetLocation, route, found.at, routeKey, retry]);
+  // No route yet: asked again after a while, also when the rider stands still.
+  const isMissing = Boolean(targetLocation) && !route;
+  useEffect(() => {
+    if (!isMissing) return undefined;
+    const timer = setInterval(() => setRetry((n) => n + 1), RETRY_MS);
+    return () => clearInterval(timer);
+  }, [isMissing]);
 
-  // Follow the rider, and fit the trip into view at most every 12 s.
+  // On a trip: the rider, the next stop and the road between them, in the part of the map that is not
+  // covered. Without one the map follows the rider at the usual zoom.
+  const [{ width, height }, setSize] = useState({ width: 0, height: 0 });
+  const [isReady, setIsReady] = useState(false); // the native map ignores every camera call before that
+  const isFramedRef = useRef(false);
+  const { top, right, bottom, left } = edges;
+  useEffect(() => {
+    lastFitRef.current = 0;
+  }, [routeKey, width, height, top, right, bottom, left]);
   useEffect(() => {
     const map = viewRef.current;
-    if (!map) return;
-    const hasAnchors = restaurantPoint || customerPoint;
-    const now = Date.now();
-    if (hasAnchors && now - lastFitRef.current >= FIT_EVERY_MS) {
-      lastFitRef.current = now;
-      const pts = [restaurantPoint, customerPoint, rider].filter(Boolean).map(toLatLng);
-      map.fitToCoordinates(pts, { edgePadding: { top: 70, right: 70, bottom: 120, left: 70 }, animated: true });
+    if (!map || !height || !isReady) return;
+    if (!targetLocation) {
+      if (rider) map.animateCamera({ center: toLatLng(rider), ...(isFramedRef.current ? { zoom } : {}) }, { duration: 500 });
+      isFramedRef.current = false;
       return;
     }
-    if (rider) map.animateCamera({ center: toLatLng(rider) }, { duration: 500 });
-  }, [rider, restaurantPoint, customerPoint]);
+    const now = Date.now();
+    if (now - lastFitRef.current < FIT_EVERY_MS) return;
+
+    const room = height - top - bottom;
+    const margin = Math.min(36, Math.max(12, room / 6)); // for the rider's and the stop's picture
+    const under = Math.max(0, MIN_ROOM - room); // low screens: a part goes under the card
+    const covered = {
+      top: top + margin,
+      right: right + 36,
+      bottom: Math.max(0, bottom - under) + margin,
+      left: left + 36,
+    };
+    lastFitRef.current = now;
+    isFramedRef.current = true;
+
+    const points = [targetLocation, rider, ...(route?.path || [])].filter(Boolean);
+    const [lats, lngs] = [points.map((point) => point.lat), points.map((point) => point.lng)];
+    const [lat, lng] = [lats, lngs].map((all) => (Math.min(...all) + Math.max(...all)) / 2);
+    const corners = [-1, 1].map((side) => ({
+      lat: lat + (side * MIN_VIEW_DEGREES) / 2,
+      lng: lng + (side * MIN_VIEW_DEGREES) / 2,
+    }));
+    map.animateCamera(cameraFor([...points, ...corners], { width, height }, covered), { duration: 500 });
+  }, [rider, targetLocation, route, zoom, width, height, isReady, top, right, bottom, left]);
 
   // Zoom from the parent's +/- buttons.
   useEffect(() => {
@@ -288,11 +352,15 @@ function LiveMapView({ mapRef, onMapClick, onPolylineReceived, zoom }) {
     };
   }, [route, rider]);
 
+  // A grocery job has no photo of its shop: the shop icon below.
   const restaurantImage = resolveMediaUrl(
-    activeOrder?.restaurantImage || activeOrder?.restaurant?.logo || activeOrder?.restaurant?.profileImage || "",
+    activeOrder?.restaurantImage ||
+      activeOrder?.restaurant?.logo ||
+      activeOrder?.restaurant?.profileImage ||
+      (trip ? "" : RESTAURANT_PICTURE),
   );
   const customerImage = resolveMediaUrl(
-    activeOrder?.customerImage || activeOrder?.user?.logo || activeOrder?.user?.profileImage || "",
+    activeOrder?.customerImage || activeOrder?.user?.logo || activeOrder?.user?.profileImage || CUSTOMER_PICTURE,
   );
 
   // The camera is set once, from the first known centre; later moves are imperative.
@@ -306,13 +374,14 @@ function LiveMapView({ mapRef, onMapClick, onPolylineReceived, zoom }) {
   }
 
   return (
-    <View style={StyleSheet.absoluteFill}>
+    <View style={StyleSheet.absoluteFill} onLayout={(e) => setSize(e.nativeEvent.layout)}>
       <MapView
         ref={viewRef}
         provider={PROVIDER_GOOGLE}
         style={StyleSheet.absoluteFill}
         customMapStyle={MAP_STYLE}
         initialCamera={initialCamera}
+        onMapReady={() => setIsReady(true)}
         toolbarEnabled={false}
         showsCompass={false}
         showsMyLocationButton={false}

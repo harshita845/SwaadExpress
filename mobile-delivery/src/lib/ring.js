@@ -15,7 +15,13 @@
 // Older builds keep the expo-audio loop below.
 import { createAudioPlayer, setAudioModeAsync } from "expo-audio";
 import { Vibration } from "react-native";
-import { isOrderAlertSupported, startNativeOrderAlert, stopNativeOrderAlerts } from "../../modules/order-alert";
+import {
+  cancelNativeOrderAlert,
+  isOrderAlertSupported,
+  nativeOrderAlertIds,
+  startNativeOrderAlert,
+  stopNativeOrderAlerts,
+} from "../../modules/order-alert";
 import { getHaversineDistance } from "./delivery/geo";
 import { getCustomerDisplayInfo, getOrderPaymentInfo, getRestaurantDisplayInfo } from "./delivery/orderLocation";
 import { getOrderDisplayId, getOrderMongoId } from "./delivery/orders";
@@ -32,6 +38,9 @@ let modeSet = null;
 let stopTimer = null;
 let ringingKey = null;
 let ringing = false;
+// The grocery offer waiting for an answer: {key, alertId}. Food and grocery offers can wait together
+// and natively each order has its own alert, so stopFoodRing() leaves this one ringing.
+let held = null;
 const listeners = new Set();
 
 function notify() {
@@ -122,6 +131,8 @@ export async function startRing(key = null, { maxMs = ALERT_MAX_MS, order = null
   ringingKey = key;
   ringing = true;
   const windowMs = Math.max(1000, Math.min(maxMs, ALERT_MAX_MS));
+  // The window is over. A held grocery alert ends by itself natively.
+  const timeUp = () => (key === held?.key ? silence() : stopFoodRing());
   if (nativeRingAvailable() && (order || alert)) {
     const fields = alert
       ? { ...alert, ringSeconds: String(Math.max(10, Math.round(windowMs / 1000))) }
@@ -129,13 +140,13 @@ export async function startRing(key = null, { maxMs = ALERT_MAX_MS, order = null
     if (!fields.orderMongoId) fields.orderMongoId = String(key || "");
     if (fields.orderMongoId && startNativeOrderAlert(fields)) {
       // The native service rings; this timer only keeps isRinging() / subscribers in step.
-      stopTimer = setTimeout(stopRing, windowMs);
+      stopTimer = setTimeout(timeUp, windowMs);
       notify();
       return;
     }
   }
   Vibration.vibrate(VIBRATION_PATTERN, true);
-  stopTimer = setTimeout(stopRing, Math.max(1000, Math.min(maxMs, ALERT_MAX_MS)));
+  stopTimer = setTimeout(timeUp, windowMs);
   notify();
   try {
     await ensureMode();
@@ -155,13 +166,13 @@ export function pulseAlert() {
   Vibration.vibrate([0, 200, 100, 200, 100, 300]);
 }
 
-export function stopRing() {
+// The app's own ring state, loop and vibration; native alerts are left alone.
+function silence() {
   const was = ringing;
   clearTimeout(stopTimer);
   stopTimer = null;
   ringing = false;
   ringingKey = null;
-  if (nativeRingAvailable()) stopNativeOrderAlerts();
   Vibration.cancel();
   if (player) {
     try {
@@ -172,6 +183,40 @@ export function stopRing() {
     }
   }
   if (was) notify();
+}
+
+/** Stop everything: accepting an offer, offline, logged out, or at the order limit. */
+export function stopRing() {
+  if (nativeRingAvailable()) stopNativeOrderAlerts();
+  silence();
+}
+
+/** A food offer was passed, taken or ran out: stop every ring except a waiting grocery offer's. */
+export function stopFoodRing() {
+  if (!held) {
+    stopRing();
+    return;
+  }
+  if (nativeRingAvailable()) {
+    nativeOrderAlertIds()
+      .filter((id) => id !== held.alertId)
+      .forEach((id) => cancelNativeOrderAlert(id));
+  }
+  if (ringingKey !== held.key) silence();
+}
+
+/**
+ * A grocery offer is waiting for an answer: stopFoodRing() leaves its ring on. Returns the function
+ * that ends it (answered, taken, put off, or the rider can take no more orders).
+ */
+export function holdRing(key, alertId) {
+  const mine = { key, alertId };
+  held = mine;
+  return () => {
+    if (held === mine) held = null;
+    if (nativeRingAvailable()) cancelNativeOrderAlert(alertId);
+    if (ringingKey === key) silence();
+  };
 }
 
 export function isRinging() {

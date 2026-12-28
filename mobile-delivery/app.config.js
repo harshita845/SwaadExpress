@@ -28,13 +28,13 @@ module.exports = {
     slug: "swaadexpress-delivery",
     owner: "harshita412",
     scheme: "swaadexpress-delivery",
-    version: "1.0.6",
+    version: "1.0.9",
     orientation: "portrait",
     icon: "./assets/icon.png",
     userInterfaceStyle: "automatic",
     android: {
       package: ANDROID_PACKAGE,
-      versionCode: 7,
+      versionCode: 10,
       adaptiveIcon: {
         foregroundImage: "./assets/android-icon-foreground.png",
         backgroundImage: "./assets/android-icon-background.png",
@@ -44,14 +44,15 @@ module.exports = {
       permissions: [
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_FINE_LOCATION",
-        "android.permission.ACCESS_BACKGROUND_LOCATION",
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_LOCATION",
         "android.permission.CAMERA",
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.VIBRATE",
       ],
-      blockedPermissions: ["android.permission.RECORD_AUDIO"],
+      // No background location: Google Play rejected the app over it. A shift runs in the foreground service that
+      // starts when the rider goes online, and that works with "While using the app".
+      blockedPermissions: ["android.permission.RECORD_AUDIO", "android.permission.ACCESS_BACKGROUND_LOCATION"],
     },
     plugins: [
       [
@@ -66,6 +67,8 @@ module.exports = {
           },
         },
       ],
+      // Android 15+: labels must not lose their last word (see the file).
+      "./plugins/withMeasuredTextWidth.js",
       "expo-router",
       "expo-status-bar",
       "expo-secure-store",
@@ -88,7 +91,7 @@ module.exports = {
       [
         "expo-location",
         {
-          isAndroidBackgroundLocationEnabled: true,
+          isAndroidBackgroundLocationEnabled: false,
           isAndroidForegroundServiceEnabled: true,
           androidForegroundServiceIcon: "./assets/notification-icon.png",
           locationWhenInUsePermission:

@@ -5,14 +5,14 @@ import { Linking, Pressable, StyleSheet, View } from "react-native";
 import Text from "../ui/Text";
 import { twx } from "../pocket/common";
 import { getCustomerDisplayInfo, getOrderPaymentInfo, getRestaurantDisplayInfo } from "../../lib/delivery/orderLocation";
-import { getOrderAcceptId } from "../../lib/delivery/orders";
+import { getOrderDisplayId } from "../../lib/delivery/orders";
 import { dvColor, light, tw } from "../../theme/tokens";
 
 const PRIMARY = dvColor("text-blue-600", light);
 
 const money = (value) => `₹${Number(value || 0).toFixed(0)}`;
 
-export const displayOrderId = (order) => order?.order_id || order?.displayOrderId || getOrderAcceptId(order) || "Order";
+export const displayOrderId = (order) => order?.order_id || order?.displayOrderId || getOrderDisplayId(order) || "Order";
 
 function MapLink({ url }) {
   if (!url) return null;

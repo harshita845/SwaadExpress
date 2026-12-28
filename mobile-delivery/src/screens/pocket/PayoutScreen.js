@@ -65,7 +65,7 @@ export default function PayoutScreen() {
 
   return (
     <Screen edges={[]} background={brand.bg}>
-      <SubHeader title="Withdrawal History" onBack={goBack} />
+      <SubHeader title="Withdrawal History" titleLine={28} onBack={goBack} />
       {loading ? (
         <View style={{ paddingHorizontal: 16, paddingVertical: 24 }}>
           <LoadingBlock color={tw.gray400} label="Loading withdrawal history..." labelStyle={styles.loadingText} />

@@ -113,7 +113,7 @@ const styles = StyleSheet.create({
     fontSize: 20,
     color: brand.text,
   },
-  hint: { fontSize: 10, fontWeight: "700", color: tw.gray400, marginTop: 12, textAlign: "center" },
+  hint: { fontSize: 10, fontWeight: "700", color: tw.gray400, letterSpacing: -0.25, marginTop: 12, textAlign: "center" },
   payBtn: {
     width: "100%",
     paddingVertical: 18,

@@ -1,7 +1,8 @@
-import { createContext, useContext } from "react";
+import { Children, createContext, useContext } from "react";
 import { Text as RNText, StyleSheet } from "react-native";
 import { useTheme } from "../../theme/ThemeContext";
-import { fontFamilyByWeight, fontSize, headingFontByWeight, poppinsByWeight } from "../../theme/tokens";
+import { fontFamilyByWeight, fontSize, headingFontByWeight, nunitoExtraBold, poppinsByWeight } from "../../theme/tokens";
+import LowLineText, { missingBelow } from "./LowLineText";
 
 // Delivery fonts, as the live web app renders them:
 // - Body text is Poppins. deliveryTheme.css sets Nunito Sans on .delivery-v2-theme, but its later
@@ -14,6 +15,16 @@ import { fontFamilyByWeight, fontSize, headingFontByWeight, poppinsByWeight } fr
 // Only the weights the web loads exist (see theme/tokens), so weights resolve to the nearest face.
 // FontScope family: "poppins" (default), "nunito", or "heading" (renders a subtree as headings).
 const FontScopeContext = createContext("poppins");
+// True inside a Text: nested spans take the paragraph's line height instead of getting their own.
+const InsideTextContext = createContext(false);
+
+// Tailwind's line height for each text size; other sizes take the page's 1.5. Used when a style gives no
+// lineHeight, so a line is as high as on the website (each font's own line height differs from it).
+const TW_LINE_HEIGHT = { 12: 16, 14: 20, 16: 24, 18: 28, 20: 28, 24: 32, 30: 36, 36: 40, 48: 48, 60: 60, 72: 72 };
+export function defaultLineHeight(size) {
+  const n = Number(size) || 14;
+  return TW_LINE_HEIGHT[n] ?? n * 1.5;
+}
 
 export function FontScope({ family, children }) {
   return <FontScopeContext.Provider value={family}>{children}</FontScopeContext.Provider>;
@@ -46,6 +57,17 @@ function familyFor(weight, heading, scope) {
 
 const SORA_SPACING = 0.01; // em
 
+// Sora has no ₹. The website's theme then takes its next font, Nunito Sans; Android would take its own
+// thin system font.
+function withRupeeSign(children, weight) {
+  const fontFamily = weight === "800" || weight === "900" ? nunitoExtraBold : fontFamilyByWeight[weight] || fontFamilyByWeight["700"];
+  return Children.map(children, (child) =>
+    typeof child === "string" && child.includes("₹")
+      ? child.split(/(₹)/).map((part, i) => (part === "₹" ? <RNText key={i} style={{ fontFamily }}>₹</RNText> : part))
+      : child,
+  );
+}
+
 // Font style for TextInputs and other non-Text elements in the current scope.
 export function useScopedFont(weight = "400") {
   const scope = useContext(FontScopeContext);
@@ -60,6 +82,7 @@ export function useScopedFont(weight = "400") {
 export default function Text({ style, heading = false, children, ...props }) {
   const { colors } = useTheme();
   const scope = useContext(FontScopeContext);
+  const nested = useContext(InsideTextContext);
   const flat = StyleSheet.flatten(style) || {};
   const weight = String(flat.fontWeight || (heading ? "700" : "400"));
   const isHeading = heading || scope === "heading";
@@ -68,14 +91,33 @@ export default function Text({ style, heading = false, children, ...props }) {
     font = { fontFamily: flat.fontFamily, fontWeight: undefined };
   } else {
     const family = familyFor(weight, isHeading, scope);
-    font = { fontFamily: family, fontWeight: undefined };
-    if (family.startsWith("Sora") && flat.letterSpacing === undefined) {
+    // The website has no slanted font file and sets font-synthesis: none, so `italic` text is upright
+    // there. Android would slant it.
+    font = { fontFamily: family, fontWeight: undefined, fontStyle: "normal" };
+    // The theme's rule wins over the tracking classes on the website, so it does here.
+    if (family.startsWith("Sora")) {
       font.letterSpacing = (flat.fontSize || fontSize.sm) * SORA_SPACING;
     }
   }
+  const size = flat.fontSize ?? fontSize.sm;
+  const base = nested
+    ? { color: colors.text, fontSize: fontSize.sm }
+    : { color: colors.text, fontSize: fontSize.sm, lineHeight: defaultLineHeight(size) };
+  const letters = font.fontFamily.startsWith("Sora") ? withRupeeSign(children, weight) : children;
+  const plain = nested || typeof children === "string" || typeof children === "number";
+  const content = plain ? letters : <InsideTextContext.Provider value>{letters}</InsideTextContext.Provider>;
+  const line = flat.lineHeight ?? base.lineHeight;
+  const missing = nested ? 0 : missingBelow(children, flat, size, line);
+  if (missing) {
+    return (
+      <LowLineText {...props} missing={missing} line={line} flat={flat} style={[base, flat, font]}>
+        {content}
+      </LowLineText>
+    );
+  }
   return (
-    <RNText {...props} style={[{ color: colors.text, fontSize: fontSize.sm }, flat, font]}>
-      {children}
+    <RNText {...props} style={[base, flat, font]}>
+      {content}
     </RNText>
   );
 }

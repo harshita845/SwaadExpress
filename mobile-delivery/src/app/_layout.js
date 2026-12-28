@@ -15,7 +15,6 @@ import {
   NunitoSans_800ExtraBold,
 } from "@expo-google-fonts/nunito-sans";
 import {
-  Poppins_300Light,
   Poppins_400Regular,
   Poppins_500Medium,
   Poppins_600SemiBold,
@@ -91,7 +90,6 @@ export default function RootLayout() {
     Sora_600SemiBold,
     Sora_700Bold,
     // The live web app renders body text in Poppins on several screens (theme/tokens poppinsByWeight).
-    Poppins_300Light,
     Poppins_400Regular,
     Poppins_500Medium,
     Poppins_600SemiBold,

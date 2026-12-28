@@ -4,7 +4,7 @@
 // avatar -> /profile, the online/offline pill (92x32; deliveryTheme.css: online = 135deg #D4AF37 ->
 // primary gold gradient with an inset highlight, offline = red #ef4444),
 // Emergency (red triangle), ID card -> /help/id-card, Bell with the unread badge; then the status strip:
-// DISTANCE / ARRIVAL cards with an active order, else "System Online/Offline" (+ Team Leader call),
+// DISTANCE / ARRIVAL cards with an active food or grocery order, else "System Online/Offline" (+ Team Leader call),
 // and the "Cash Limit Alert" banner.
 // Not ported: the DEV "SIM" button.
 import { LinearGradient } from "expo-linear-gradient";
@@ -125,17 +125,17 @@ export default function FeedHeader({
   onEmergency,
   onNotifications,
   activeOrder,
-  distanceToTarget,
-  eta,
+  progress, // {metres, eta} to the next stop of the food or grocery trip, null without one
   teamLeader,
   cashLimitNotice,
+  onLayout,
 }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const pulse = usePulse(isOnline && !activeOrder);
+  const pulse = usePulse(isOnline && !progress);
 
   return (
-    <View style={[styles.header, { paddingTop: insets.top }]}>
+    <View onLayout={onLayout} style={[styles.header, { paddingTop: insets.top }]}>
       <InkBackground />
       <View style={styles.row}>
         <View style={styles.left}>
@@ -187,16 +187,16 @@ export default function FeedHeader({
       </View>
 
       <View style={styles.strip}>
-        {activeOrder ? (
+        {progress ? (
           <View style={styles.cards}>
             <StatCard
               label="Distance"
-              value={distanceToTarget && distanceToTarget !== Infinity ? (distanceToTarget / 1000).toFixed(1) : "--"}
+              value={Number.isFinite(progress.metres) ? (progress.metres / 1000).toFixed(1) : "--"}
               unit="KM"
               Icon={Navigation2}
               iconStyle={{ transform: [{ rotate: "45deg" }] }}
             />
-            <StatCard label="Arrival" value={eta ? String(eta) : "--"} unit="MIN" Icon={Clock} />
+            <StatCard label="Arrival" value={String(progress.eta ?? "--")} unit="MIN" Icon={Clock} />
           </View>
         ) : (
           <View style={styles.statusCard}>
@@ -345,7 +345,7 @@ const styles = StyleSheet.create({
   statusDotWrap: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
   statusDot: { width: 8, height: 8, borderRadius: 4 },
   flex1: { flex: 1 },
-  statusTitle: { color: "#ffffff", fontWeight: "900", fontSize: 11, lineHeight: 12, textTransform: "uppercase", letterSpacing: 1.1, marginBottom: 4 },
+  statusTitle: { color: "#ffffff", fontWeight: "900", fontSize: 11, lineHeight: 11, textTransform: "uppercase", letterSpacing: 1.1, marginBottom: 4 },
   statusSub: { color: tw.gray400, fontSize: 10, fontWeight: "700", textTransform: "uppercase", letterSpacing: -0.25 },
   leader: { alignItems: "center", justifyContent: "center", marginLeft: 12 },
   leaderBtn: {

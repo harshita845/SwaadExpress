@@ -261,6 +261,7 @@ The `/orders/...` paths are under `/food/delivery`.
 
 **`ring.js`** (decision B)
 - `startRing(key, {maxMs})`, `stopRing()`, `pulseAlert()`, `prepareRing()`, `releaseRing()`
+- `holdRing(key, alertId)`: a grocery offer is waiting; `stopFoodRing()` then stops every ring but that one
 - `isRinging()`, `getRingingKey()`, `subscribeRing(fn)`, `OFFER_WINDOW_MS`
 
 **`shift.js`**
