@@ -11,6 +11,9 @@ export const green = { 50: "#F0FDF4", 200: "#BBF7D0", 600: "#16A34A", 700: "#158
 export const amber = { 50: "#FFFBEB", 200: "#FDE68A", 800: "#92400E", 900: "#78350F" };
 export const bronze = { 100: "#EDE3D1", 200: "#DCC8A6", 700: "#5A421F" };
 
+/** --gold-gradient, as the props of a LinearGradient. */
+export const goldGradient = { colors: ["#FDF1C2", "#F7DF8D", "#EDD06B"], locations: [0, 0.45, 1], start: { x: 0, y: 0 }, end: { x: 1, y: 1 } };
+
 export const colors = {
   primary: "#8C6914",
   primaryText: "#FFFFFF",
@@ -31,14 +34,16 @@ export const colors = {
 /** --radius: 0.625rem; rounded-lg = 10, rounded-xl = 14, rounded-md = 8. */
 export const radius = { md: 8, lg: 10, xl: 14, full: 999 };
 
+// The website loads Poppins 400-800 and Outfit up to 800 only (index.html), so font-black (900) is drawn
+// in 800 there.
 export const fonts = {
   400: "Poppins_400Regular",
   500: "Poppins_500Medium",
   600: "Poppins_600SemiBold",
   700: "Poppins_700Bold",
   800: "Poppins_800ExtraBold",
-  900: "Poppins_900Black",
-  outfit: "Outfit_900Black",
+  900: "Poppins_800ExtraBold",
+  outfit: "Outfit_800ExtraBold",
 };
 
 /** shadow-sm */

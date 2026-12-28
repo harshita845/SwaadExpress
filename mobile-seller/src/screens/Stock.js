@@ -26,12 +26,12 @@ function Levels() {
         filters={(
           <>
             <SearchBox value={f.q} onChange={(q) => setFilters({ q })} placeholder="Name, SKU or barcode" />
-            <Field label="Show"><Select accessibilityLabel="Show" value={f.stock} onChange={(stock) => setFilters({ stock })} options={[["", "Everything"], ["low", "Running low"], ["out", "Out of stock"]]} /></Field>
+            <Field label="Show" style={{ width: 160 }}><Select accessibilityLabel="Show" value={f.stock} onChange={(stock) => setFilters({ stock })} options={[["", "Everything"], ["low", "Running low"], ["out", "Out of stock"]]} /></Field>
           </>
         )}
         columns={[
-          { title: "Product", w: 170, cell: (p) => <Text size={14} weight={600}>{p.name}</Text> },
-          { title: "Sizes", w: 190, cell: (p) => (
+          { title: "Product", w: 140, cell: (p) => <Text size={14} weight={600}>{p.name}</Text> },
+          { title: "Sizes", w: 110, cell: (p) => (
             <View style={{ gap: 2 }}>
               {p.variants.map((v) => (
                 <Text key={v._id} size={12} weight={v.stock <= v.lowStockAt ? 600 : 400} color={v.stock <= 0 ? red[700] : v.stock <= v.lowStockAt ? amber[800] : slate[700]}>
@@ -40,7 +40,7 @@ function Levels() {
               ))}
             </View>
           ) },
-          { title: "", right: true, w: 90, cell: (p) => <Button size="sm" variant="outline" onPress={() => setCounting(p)}>Change</Button> },
+          { title: "", right: true, w: 112, cell: (p) => <Button size="sm" variant="outline" onPress={() => setCounting(p)}>Change</Button> },
         ]}
       />
       {counting ? <StockModal product={counting} api={sellerApi} onClose={() => setCounting(null)} onSaved={() => { setCounting(null); refresh(); }} /> : null}
@@ -54,18 +54,18 @@ function History() {
   return (
     <ListCard
       query={query} onPage={(page) => setFilters({ page })} empty={<Empty title="No stock changes yet" />}
-      filters={<Field label="Reason"><Select accessibilityLabel="Reason" value={f.reason} onChange={(reason) => setFilters({ reason })} options={[["", "All"], ...Object.entries(REASONS)]} /></Field>}
+      filters={<Field label="Reason" style={{ width: 208 }}><Select accessibilityLabel="Reason" value={f.reason} onChange={(reason) => setFilters({ reason })} options={[["", "All"], ...Object.entries(REASONS)]} /></Field>}
       columns={[
-        { title: "When", w: 170, cell: (m) => formatDateTime(m.createdAt) },
-        { title: "Product", w: 170, cell: (m) => m.productName || "-" },
-        { title: "Change", right: true, w: 80, cell: (m) => <Text size={14} weight={700} color={m.change < 0 ? red[700] : green[700]}>{m.change > 0 ? "+" : ""}{count(m.change)}</Text> },
-        { title: "Reason", w: 170, cell: (m) => (
+        { title: "When", w: 120, cell: (m) => formatDateTime(m.createdAt) },
+        { title: "Product", w: 140, cell: (m) => m.productName || "-" },
+        { title: "Change", right: true, cell: (m) => <Text size={14} weight={700} color={m.change < 0 ? red[700] : green[700]}>{m.change > 0 ? "+" : ""}{count(m.change)}</Text> },
+        { title: "Reason", w: 130, cell: (m) => (
           <View>
             <Text size={14} color={slate[700]}>{REASONS[m.reason] || m.reason}</Text>
             {m.note ? <Text size={12} color={slate[500]}>{m.note}</Text> : null}
           </View>
         ) },
-        { title: "By", cell: (m) => m.byName || "-" },
+        { title: "By", w: 104, cell: (m) => m.byName || "-" },
       ]}
     />
   );

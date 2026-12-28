@@ -31,14 +31,14 @@ export function Parties({ kind }) {
         filters={(
           <>
             <SearchBox value={f.q} onChange={(q) => setFilters({ q })} placeholder="Name or phone" />
-            <Field label="Show"><Select accessibilityLabel="Show" value={f.due} onChange={(due) => setFilters({ due })} options={[["", "Everyone"], ["true", "With a balance"]]} /></Field>
+            <Field label="Show" style={{ width: 160 }}><Select accessibilityLabel="Show" value={f.due} onChange={(due) => setFilters({ due })} options={[["", "Everyone"], ["true", "With a balance"]]} /></Field>
           </>
         )}
         columns={[
-          { title: "Name", w: 170, cell: (p) => <Text size={14} weight={600}>{p.name}</Text> },
-          { title: "Phone", w: 130, cell: (p) => p.phone || "-" },
-          { title: words.due, right: true, w: 130, cell: (p) => <Text size={14} weight={700} color={p.balance > 0 ? amber[800] : slate[700]}>{money(p.balance)}</Text> },
-          ...(kind === "customer" ? [{ title: "Credit limit", right: true, w: 120, cell: (p) => (p.creditLimit ? money(p.creditLimit) : "None") }] : []),
+          { title: "Name", w: 110, cell: (p) => <Text size={14} weight={600}>{p.name}</Text> },
+          { title: "Phone", w: 124, cell: (p) => p.phone || "-" },
+          { title: words.due, right: true, cell: (p) => <Text size={14} weight={700} color={p.balance > 0 ? amber[800] : slate[700]}>{money(p.balance)}</Text> },
+          ...(kind === "customer" ? [{ title: "Credit limit", right: true, cell: (p) => (p.creditLimit ? money(p.creditLimit) : "None") }] : []),
         ]}
       />
       {adding ? <PartyForm kind={kind} onClose={() => setAdding(false)} onSaved={(party) => { setAdding(false); open(party); }} /> : null}
@@ -129,8 +129,8 @@ export function PartyDetail({ kind }) {
               <Table
                 rows={ledger.items} empty={<Empty title="No entries yet" />}
                 columns={[
-                  { title: "Date", w: 170, cell: (e) => formatDateTime(e.createdAt) },
-                  { title: "Entry", w: 180, cell: (e) => (
+                  { title: "Date", w: 120, cell: (e) => formatDateTime(e.createdAt) },
+                  { title: "Entry", w: 130, cell: (e) => (
                     <View>
                       {linkOf(e) ? <Text size={14} weight={500} color={gold[700]} onPress={() => router.push(linkOf(e))}>{ENTRY[e.type]}</Text> : <Text size={14} color={slate[700]}>{ENTRY[e.type]}</Text>}
                       <Text size={12} color={slate[500]}>{[MODES[e.mode], e.note].filter(Boolean).join(" · ")}</Text>

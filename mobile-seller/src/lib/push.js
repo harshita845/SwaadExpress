@@ -84,11 +84,13 @@ export function onTokenChange() {
   return () => sub.remove();
 }
 
-/** Log out: this phone no longer gets the shop's messages. */
+/** Log out: this phone no longer gets the shop's messages. Fails without a connection, or they would keep coming. */
 export async function unregisterPush() {
   const token = await store.get(KEYS.pushToken);
   if (!token) return;
-  await sellerApi.del("/push-token", { token, platform: "mobile", deviceId: deviceId(token) }).catch(() => {});
+  await sellerApi.del("/push-token", { token, platform: "mobile", deviceId: deviceId(token) }).catch((err) => {
+    if (err.isNetworkError) throw err;
+  });
   await store.remove(KEYS.pushToken);
 }
 
@@ -109,6 +111,7 @@ export function onNotificationTap(open) {
     const request = response?.notification?.request;
     if (!request || request.identifier === last) return;
     last = request.identifier;
+    Notifications.clearLastNotificationResponse(); // or it would open again after the next login
     open(targetOf(request.content?.data || request.trigger?.remoteMessage?.data || {}));
   };
   handle(Notifications.getLastNotificationResponse());

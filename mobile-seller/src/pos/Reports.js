@@ -20,7 +20,7 @@ function Sales({ f, setFilters }) {
   const download = () => downloadCsv(`counter-sales-${f.from}-to-${f.to}`, [["Product", "Quantity", "Sales", "Cost", "Profit"], ...query.data.products.map((p) => [nameOf(p), p.quantity, p.sales, p.cost, p.profit])]);
   return (
     <>
-      <Card><View style={{ gap: 12 }}><Period from={f.from} to={f.to} onChange={setFilters} /></View></Card>
+      <Card><View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "flex-end", gap: 12 }}><Period from={f.from} to={f.to} onChange={setFilters} /></View></Card>
       <Loaded query={query}>
         {(d) => (
           <>
@@ -32,11 +32,11 @@ function Sales({ f, setFilters }) {
             </Grid>
             <Card title="Sales per day"><SalesChart days={d.days} from={d.from} to={d.to} unit="bill" empty="No bills in these days" /></Card>
             <Card title="Paid with">{d.payments.length ? <Facts rows={d.payments.map((p) => [MODES[p.mode], money(p.amount)])} /> : <Empty title="No payments" />}</Card>
-            <Card title="Billed by" flush><Table rowKey={(s) => s.name} rows={d.staff} columns={[{ title: "Name", w: 150, cell: (s) => s.name }, { title: "Bills", right: true, w: 80, cell: (s) => count(s.bills) }, { title: "Sales", right: true, cell: (s) => money(s.sales) }]} /></Card>
+            <Card title="Billed by" flush><Table rowKey={(s) => s.name} rows={d.staff} columns={[{ title: "Name", cell: (s) => s.name }, { title: "Bills", right: true, cell: (s) => count(s.bills) }, { title: "Sales", right: true, cell: (s) => money(s.sales) }]} /></Card>
             <Card title="Products sold" flush actions={<Save disabled={!d.products.length} onPress={download} />}>
               <Table
                 rows={d.products} rowKey={(p) => `${p.productId}-${p.name}-${p.variant}`}
-                columns={[{ title: "Product", w: 180, cell: nameOf }, { title: "Quantity", right: true, w: 90, cell: (p) => count(p.quantity) }, { title: "Sales", right: true, cell: (p) => money(p.sales) }, { title: "Cost", right: true, cell: (p) => money(p.cost) }, { title: "Profit", right: true, cell: (p) => <Text size={14} weight={700} color={p.profit < 0 ? red[700] : slate[700]}>{money(p.profit)}</Text> }]}
+                columns={[{ title: "Product", w: 140, cell: nameOf }, { title: "Quantity", right: true, cell: (p) => count(p.quantity) }, { title: "Sales", right: true, cell: (p) => money(p.sales) }, { title: "Cost", right: true, cell: (p) => money(p.cost) }, { title: "Profit", right: true, cell: (p) => <Text size={14} weight={700} color={p.profit < 0 ? red[700] : slate[700]}>{money(p.profit)}</Text> }]}
               />
             </Card>
           </>
@@ -50,7 +50,7 @@ function Gst({ f, setFilters }) {
   const { api } = usePos();
   const query = useQuery(() => api.get("/reports/gst", { from: f.from, to: f.to }), [f.from, f.to]);
   const columns = (hsn) => [
-    { title: "GST rate", w: 90, cell: (r) => `${r.rate}%` }, ...(hsn ? [{ title: "HSN", w: 90, cell: (r) => r.hsnCode || "-" }] : []), { title: "Without GST", right: true, cell: (r) => money(r.taxable) },
+    { title: "GST rate", w: 96, cell: (r) => `${r.rate}%` }, ...(hsn ? [{ title: "HSN", w: 90, cell: (r) => r.hsnCode || "-" }] : []), { title: "Without GST", right: true, cell: (r) => money(r.taxable) },
     { title: "CGST", right: true, cell: (r) => money(r.cgst) }, { title: "SGST", right: true, cell: (r) => money(r.sgst) }, { title: "With GST", right: true, cell: (r) => money(r.amount) },
   ];
   const download = () => downloadCsv(`counter-gst-${f.from}-to-${f.to}`, [
@@ -59,13 +59,15 @@ function Gst({ f, setFilters }) {
   ]);
   return (
     <>
-      <Card><View style={{ gap: 12 }}><Period from={f.from} to={f.to} onChange={setFilters} /></View></Card>
+      <Card><View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "flex-end", gap: 12 }}><Period from={f.from} to={f.to} onChange={setFilters} /></View></Card>
       <Loaded query={query}>
         {(d) => (
           <>
-            <Stat label="GST in sales" value={money(d.collected)} />
-            <Stat label="GST in purchases" value={money(d.paid)} />
-            <Stat label="Difference" value={money(d.payable)} />
+            <View style={{ gap: 12 }}>
+              <Stat label="GST in sales" value={money(d.collected)} />
+              <Stat label="GST in purchases" value={money(d.paid)} />
+              <Stat label="Difference" value={money(d.payable)} />
+            </View>
             <Card title="Counter sales" flush actions={<Save disabled={!d.sales.length && !d.purchases.length} onPress={download} />}><Table rows={d.sales} rowKey={(r) => `${r.rate}-${r.hsnCode}`} columns={columns(true)} /></Card>
             <Card title="Purchases" flush><Table rows={d.purchases} rowKey={(r) => String(r.rate)} columns={columns(false)} /></Card>
             <Text size={12} color={slate[500]}>Only counter bills and purchases are counted here. Online orders are not included.</Text>
@@ -79,16 +81,16 @@ function Gst({ f, setFilters }) {
 function Stock({ f, setFilters }) {
   const { api } = usePos();
   const query = useQuery(() => api.get("/reports/stock", { expiryDays: f.expiryDays }), [f.expiryDays]);
-  const shared = [{ title: "Product", w: 180, cell: nameOf }, { title: "Rack", w: 80, cell: (r) => r.rackCode || "-" }, { title: "In stock", right: true, w: 90, cell: (r) => <Text size={14} weight={700} color={r.stock <= 0 ? red[700] : slate[700]}>{count(r.stock)}</Text> }];
+  const shared = [{ title: "Product", w: 140, cell: nameOf }, { title: "Rack", w: 80, cell: (r) => r.rackCode || "-" }, { title: "In stock", right: true, cell: (r) => <Text size={14} weight={700} color={r.stock <= 0 ? red[700] : slate[700]}>{count(r.stock)}</Text> }];
   return (
     <Loaded query={query}>
       {(d) => (
         <>
-          <Stat label="Products" value={count(d.productCount)} />
-          <Grid>
+          <View style={{ gap: 12 }}>
+            <Stat label="Products" value={count(d.productCount)} />
             <Stat label="Stock at buying price" value={money(d.costValue)} />
             <Stat label="Stock at selling price" value={money(d.saleValue)} />
-          </Grid>
+          </View>
           <Card title={`To order again (${d.reorder.length})`} flush actions={<Save disabled={!d.reorder.length} onPress={() => downloadCsv(`reorder-${dayKey()}`, [["Product", "Rack", "In stock", "Warn below"], ...d.reorder.map((r) => [nameOf(r), r.rackCode, r.stock, r.lowStockAt])])} />}>
             <Table rows={d.reorder} rowKey={(r) => r.variantId} empty={<Empty title="Everything is well stocked" />} columns={[...shared, { title: "Warn below", right: true, cell: (r) => count(r.lowStockAt) }]} />
           </Card>
@@ -114,15 +116,15 @@ function DayClose({ f, setFilters }) {
   const modes = (amounts) => Object.keys(MODES).filter((m) => amounts[m]).map((m) => [MODES[m], money(amounts[m])]);
   return (
     <>
-      <Card><Field label="Day"><DateInput accessibilityLabel="Day" max={dayKey()} value={f.date} onChange={(date) => date && setFilters({ date })} /></Field></Card>
+      <Card><Field label="Day" style={{ width: 192 }}><DateInput accessibilityLabel="Day" max={dayKey()} value={f.date} onChange={(date) => date && setFilters({ date })} /></Field></Card>
       <Loaded query={query}>
         {(d) => (
           <>
-            <Stat label="Cash taken" value={money(d.cashIn)} hint="Cash bills and cash from credit customers" />
-            <Grid>
+            <View style={{ gap: 12 }}>
+              <Stat label="Cash taken" value={money(d.cashIn)} hint="Cash bills and cash from credit customers" />
               <Stat label="Paid for purchases" value={money(d.purchasesPaid)} />
               <Stat label="Paid to suppliers" value={money(Object.values(d.toSuppliers).reduce((a, b) => a + b, 0))} />
-            </Grid>
+            </View>
             <Part title="Bills paid with" rows={modes(d.payments)} />
             <Part title="Received from credit customers" rows={modes(d.fromCustomers)} />
             <Part title="Paid to suppliers" rows={modes(d.toSuppliers)} />

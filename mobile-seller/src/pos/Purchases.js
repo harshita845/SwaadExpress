@@ -20,20 +20,20 @@ export function Purchases() {
   const [f, setFilters] = useFilters({ from: daysAgo(29), to: dayKey() });
   const query = useQuery(() => api.get("/purchases", f), [JSON.stringify(f)]);
   return (
-    <Page title="Purchases" subtitle="Stock bought from suppliers" actions={<Button icon={Plus} onPress={() => router.push(`${base}/purchases/new`)}>Add purchase</Button>}>
+    <Page title="Purchases" subtitle="Stock bought from suppliers" actions={<Button variant="primary" icon={Plus} onPress={() => router.push(`${base}/purchases/new`)}>Add purchase</Button>}>
       <ListCard
         query={query} onPage={(page) => setFilters({ page })} onRow={(p) => router.push(`${base}/purchases/${p._id}`)} empty={<Empty title="No purchases in these days" />}
         filters={(
           <>
             <Period from={f.from} to={f.to} onChange={setFilters} />
-            <Field label="Status"><Select accessibilityLabel="Status" value={f.status} onChange={(status) => setFilters({ status })} options={[["", "All"], ["draft", "Draft"], ["completed", "Received"], ["cancelled", "Cancelled"]]} /></Field>
+            <Field label="Status" style={{ width: 144 }}><Select accessibilityLabel="Status" value={f.status} onChange={(status) => setFilters({ status })} options={[["", "All"], ["draft", "Draft"], ["completed", "Received"], ["cancelled", "Cancelled"]]} /></Field>
           </>
         )}
         columns={[
-          { title: "Date", w: 120, cell: (p) => formatDate(p.purchasedAt) },
-          { title: "Supplier", w: 170, cell: (p) => <Text size={14} weight={600}>{p.supplierName || "No supplier"}</Text> },
+          { title: "Date", w: 104, cell: (p) => formatDate(p.purchasedAt) },
+          { title: "Supplier", w: 130, cell: (p) => <Text size={14} weight={600}>{p.supplierName || "No supplier"}</Text> },
           { title: "Invoice", cell: (p) => p.invoiceNumber || "-" },
-          { title: "Items", right: true, w: 70, cell: (p) => p.items.length },
+          { title: "Items", right: true, cell: (p) => p.items.length },
           { title: "Total", right: true, cell: (p) => <Text size={14} weight={700}>{money(p.total)}</Text> },
           { title: "Paid", right: true, cell: (p) => money(p.paid) },
           { title: "Status", cell: (p) => <PurchasePill status={p.status} /> },
@@ -128,7 +128,7 @@ const PurchaseView = ({ purchase: p }) => {
       <Card title="Products" flush>
         <Table
           rows={p.items} rowKey={(i) => i.variantId}
-          columns={[{ title: "Product", w: 180, cell: (i) => i.name }, { title: "Qty", right: true, w: 60, cell: (i) => count(i.quantity) }, { title: "Price", right: true, w: 90, cell: (i) => money(i.rate) }, { title: "GST", right: true, w: 60, cell: (i) => `${i.gstRate}%` }, { title: "Amount", right: true, w: 100, cell: (i) => money(i.lineTotal) }]}
+          columns={[{ title: "Product", w: 104, cell: (i) => i.name }, { title: "Qty", right: true, cell: (i) => count(i.quantity) }, { title: "Price", right: true, cell: (i) => money(i.rate) }, { title: "GST", right: true, cell: (i) => `${i.gstRate}%` }, { title: "Amount", right: true, cell: (i) => money(i.lineTotal) }]}
         />
       </Card>
       <Card title="Purchase">

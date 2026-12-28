@@ -22,8 +22,8 @@ export const mediaUrl = (src) => {
 
 /* ---------- select ---------- */
 
-/** options: [[value, label], ...]. Opens a list, like the phone's own select menu. */
-export function Select({ value, onChange, options, disabled, required, style, accessibilityLabel }) {
+/** options: [[value, label], ...]. Opens a list, like the phone's own select menu. `small` fits three in a row. */
+export function Select({ value, onChange, options, disabled, required, small, style, accessibilityLabel }) {
   useCheck({ value, required, disabled, kind: "select" });
   const [open, setOpen] = useState(false);
   const current = options.find(([key]) => String(key) === String(value ?? ""));
@@ -35,9 +35,9 @@ export function Select({ value, onChange, options, disabled, required, style, ac
         accessibilityState={{ disabled, expanded: open }}
         disabled={disabled}
         onPress={() => setOpen(true)}
-        style={[ui.input, ui.inputRow, { justifyContent: "space-between" }, disabled && ui.inputOff, style]}
+        style={[ui.input, ui.inputRow, { justifyContent: "space-between" }, small && { paddingHorizontal: 8 }, disabled && ui.inputOff, style]}
       >
-        <Text size={14} color={disabled ? slate[500] : slate[900]} numberOfLines={1} style={{ flex: 1, paddingVertical: 8 }}>{current ? current[1].trim() : ""}</Text>
+        <Text size={small ? 12 : 14} color={disabled ? slate[500] : slate[900]} numberOfLines={1} style={{ flex: 1, paddingVertical: 8 }}>{current ? current[1].trim() : ""}</Text>
         <ChevronDown size={16} color={slate[500]} />
       </Pressable>
       <Modal open={open} onClose={() => setOpen(false)} title={accessibilityLabel || "Choose"}>
@@ -158,11 +158,11 @@ export function DateInput({ type = "date", value, onChange, min, max, required, 
 
 /* ---------- pictures and files ---------- */
 
-export function Picture({ src, size = 44, style }) {
+export function Picture({ src, size = 44, fit = "cover", style }) {
   const [failed, setFailed] = useState("");
   const box = [{ width: size, height: size }, styles.picture, style];
   if (src && failed !== src) {
-    return <Image source={{ uri: mediaUrl(src) }} style={box} contentFit="cover" onError={() => setFailed(src)} recyclingKey={String(src)} />;
+    return <Image source={{ uri: mediaUrl(src) }} style={box} contentFit={fit} onError={() => setFailed(src)} recyclingKey={String(src)} />;
   }
   return (
     <View style={[box, { backgroundColor: gold[50], alignItems: "center", justifyContent: "center" }]}>

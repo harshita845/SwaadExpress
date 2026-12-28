@@ -63,11 +63,11 @@ export function TicketList() {
       <ListCard
         query={query} onPage={(page) => setFilters({ page })} onRow={(t) => router.push(`/help/${t._id}`)}
         empty={<Empty title="You have not asked anything yet" />}
-        filters={<Field label="Status"><Select accessibilityLabel="Status" value={f.status} onChange={(status) => setFilters({ status })} options={[["", "All"], ["open", "Open"], ["in_progress", "In progress"], ["closed", "Closed"]]} /></Field>}
+        filters={<Field label="Status" style={{ width: 160 }}><Select accessibilityLabel="Status" value={f.status} onChange={(status) => setFilters({ status })} options={[["", "All"], ["open", "Open"], ["in_progress", "In progress"], ["closed", "Closed"]]} /></Field>}
         columns={[
-          { title: "Subject", w: 200, cell: (t) => <Text size={14} weight={700}>{t.subject}</Text> },
-          { title: "Last message", w: 170, cell: (t) => formatDateTime(t.lastMessageAt) },
-          { title: "Status", cell: (t) => <Pill status={t.status} /> },
+          { title: "Subject", w: 130, cell: (t) => <Text size={14} weight={700}>{t.subject}</Text> },
+          { title: "Last message", w: 124, cell: (t) => formatDateTime(t.lastMessageAt) },
+          { title: "Status", w: 124, cell: (t) => <Pill status={t.status} /> },
         ]}
       />
       {writing ? <NewTicket orderId={params.orderId || ""} number={params.number || ""} onClose={close} /> : null}

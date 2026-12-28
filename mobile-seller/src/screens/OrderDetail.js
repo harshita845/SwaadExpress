@@ -106,13 +106,13 @@ export default function OrderDetail() {
       <Loaded query={query}>
         {(order) => (
           <>
-            {order.return ? <ReturnCard order={order} act={act} onReceived={() => setReceiving(true)} /> : null}
             <Card title={`Items (${count(order.items.reduce((n, i) => n + i.quantity, 0))})`} flush>
               <Table
                 rows={order.items}
                 columns={[
-                  { title: "Item", w: 220, cell: (i) => (
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                  { title: "Item", w: 150, cell: (i) => (
+                    // The name may use part of the cell's side space, so that a long word stays whole.
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginRight: -8 }}>
                       <Picture src={i.image} />
                       <View style={{ flex: 1 }}>
                         <Text size={14} weight={500}>{i.name}</Text>
@@ -120,15 +120,29 @@ export default function OrderDetail() {
                       </View>
                     </View>
                   ) },
-                  { title: "Qty", right: true, w: 60, cell: (i) => <Text size={14} weight={700}>{i.quantity}</Text> },
-                  { title: "Price", right: true, w: 90, cell: (i) => money(i.price) },
-                  { title: "Amount", right: true, w: 100, cell: (i) => money(i.lineTotal) },
+                  { title: "Qty", right: true, cell: (i) => <Text size={14} weight={700}>{i.quantity}</Text> },
+                  { title: "Price", right: true, cell: (i) => money(i.price) },
+                  { title: "Amount", right: true, cell: (i) => money(i.lineTotal) },
                 ]}
               />
               <View style={{ borderTopWidth: 1, borderColor: colors.border, padding: 16 }}>
                 <Facts rows={[["Items total", money(order.subtotal)], ["Commission", `-${money(order.commission)}`], ["You earn", money(order.earning), true], order.reversal > 0 && ["Taken back for returns", `-${money(order.reversal)}`], ["Paid out after", order.payoutAt && formatDateTime(order.payoutAt)]]} />
               </View>
             </Card>
+            <Card title="Timeline">
+              <View style={{ marginLeft: 6, borderLeftWidth: 1, borderColor: gold[200], gap: 16 }}>
+                {order.statusHistory.map((s, index) => (
+                  <View key={`${s.status}-${s.at}`} style={{ paddingLeft: 20 }}>
+                    <View style={{ position: "absolute", left: -5, top: 6, width: 10, height: 10, borderRadius: 5, backgroundColor: index === order.statusHistory.length - 1 ? gold[600] : gold[300] }} />
+                    <Text size={14} weight={600}>{s.status === "placed" ? "Order placed" : STATUS[s.status]?.[0] || s.status}</Text>
+                    <Text size={12} color={slate[500]}>{formatDateTime(s.at)} · {BY[s.byRole] || s.byRole}</Text>
+                    {s.note ? <Text size={14} color={slate[600]}>{s.note}</Text> : null}
+                  </View>
+                ))}
+              </View>
+              {order.cancelReason ? <Text size={14} color={red[700]} style={{ marginTop: 16, backgroundColor: red[50], borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 }}>Cancelled: {order.cancelReason}</Text> : null}
+            </Card>
+            {order.return ? <ReturnCard order={order} act={act} onReceived={() => setReceiving(true)} /> : null}
             <Card title="Customer">
               <Text size={14} weight={600}>{order.customer.name}</Text>
               <Text size={14} color={slate[600]}>{order.customer.area} · {order.distanceKm} km away</Text>
@@ -149,19 +163,6 @@ export default function OrderDetail() {
                   {order.riderArrivedAt ? <Text size={14} weight={500} color={green[700]}>At your shop since {formatDateTime(order.riderArrivedAt)}</Text> : null}
                 </View>
               ) : <Text size={14} color={slate[500]}>{order.status === "placed" ? "A rider is called when you accept." : ["accepted", "packed"].includes(order.status) ? "Looking for a rider." : "No rider."}</Text>}
-            </Card>
-            <Card title="Timeline">
-              <View style={{ marginLeft: 6, borderLeftWidth: 1, borderColor: gold[200], gap: 16 }}>
-                {order.statusHistory.map((s, index) => (
-                  <View key={`${s.status}-${s.at}`} style={{ paddingLeft: 20 }}>
-                    <View style={{ position: "absolute", left: -5, top: 6, width: 10, height: 10, borderRadius: 5, backgroundColor: index === order.statusHistory.length - 1 ? gold[600] : gold[300] }} />
-                    <Text size={14} weight={600}>{s.status === "placed" ? "Order placed" : STATUS[s.status]?.[0] || s.status}</Text>
-                    <Text size={12} color={slate[500]}>{formatDateTime(s.at)} · {BY[s.byRole] || s.byRole}</Text>
-                    {s.note ? <Text size={14} color={slate[600]}>{s.note}</Text> : null}
-                  </View>
-                ))}
-              </View>
-              {order.cancelReason ? <Text size={14} color={red[700]} style={{ marginTop: 16, backgroundColor: red[50], borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 }}>Cancelled: {order.cancelReason}</Text> : null}
             </Card>
           </>
         )}

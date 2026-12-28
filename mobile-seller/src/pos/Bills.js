@@ -30,19 +30,19 @@ export function Bills() {
           <>
             <SearchBox value={f.q} onChange={(q) => setFilters({ q })} placeholder="Bill number, name or phone" />
             {!f.q ? <Period from={f.from} to={f.to} onChange={setFilters} /> : null}
-            <Field label="Status"><Select accessibilityLabel="Status" value={f.status} onChange={(status) => setFilters({ status })} options={[["", "All"], ["completed", "Paid"], ["cancelled", "Cancelled"]]} /></Field>
+            <Field label="Status" style={{ width: 144 }}><Select accessibilityLabel="Status" value={f.status} onChange={(status) => setFilters({ status })} options={[["", "All"], ["completed", "Paid"], ["cancelled", "Cancelled"]]} /></Field>
           </>
         )}
         columns={[
           { title: "Bill", w: 150, cell: (b) => <Text size={14} weight={600}>{b.invoiceNumber}</Text> },
-          { title: "Time", w: 170, cell: (b) => formatDateTime(b.billedAt) },
-          { title: "Customer", w: 160, cell: (b) => (
+          { title: "Time", w: 120, cell: (b) => formatDateTime(b.billedAt) },
+          { title: "Customer", w: 130, cell: (b) => (
             <View>
               <Text size={14} color={slate[700]}>{b.customerName}</Text>
               {b.customerPhone ? <Text size={12} color={slate[500]}>{b.customerPhone}</Text> : null}
             </View>
           ) },
-          { title: "Items", right: true, w: 70, cell: (b) => b.items.length },
+          { title: "Items", right: true, cell: (b) => b.items.length },
           { title: "Paid with", cell: paidWith },
           { title: "Total", right: true, cell: (b) => <Text size={14} weight={700}>{money(b.total)}</Text> },
           { title: "Billed by", cell: (b) => b.byName },
@@ -123,16 +123,16 @@ export function BillDetail() {
               <Table
                 rows={b.items} empty={<Empty title="Nothing new was sold"><Text size={14} color={slate[500]} align="center">Only goods were taken back on this bill.</Text></Empty>}
                 columns={[
-                  { title: "Item", w: 180, cell: (i) => (
+                  { title: "Item", w: 120, cell: (i) => (
                     <View>
                       <Text size={14} color={slate[700]}>{sizeName(i)}</Text>
                       {i.returnedQuantity > 0 ? <Text size={12} color={slate[500]}>{count(i.returnedQuantity)} came back</Text> : null}
                     </View>
                   ) },
-                  { title: "Price", right: true, w: 90, cell: (i) => money(i.price) },
-                  { title: "Qty", right: true, w: 60, cell: (i) => count(i.quantity) },
-                  { title: "Discount", right: true, w: 90, cell: (i) => (i.discount ? `-${money(i.discount)}` : "-") },
-                  { title: "Amount", right: true, w: 100, cell: (i) => money(i.lineTotal) },
+                  { title: "Price", right: true, cell: (i) => money(i.price) },
+                  { title: "Qty", right: true, cell: (i) => count(i.quantity) },
+                  { title: "Discount", right: true, cell: (i) => (i.discount ? `-${money(i.discount)}` : "-") },
+                  { title: "Amount", right: true, cell: (i) => money(i.lineTotal) },
                 ]}
               />
             </Card>

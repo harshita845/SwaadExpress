@@ -42,7 +42,7 @@ function OptionFields({ option, onChange, onRemove, number }) {
   const bind = (field) => ({ value: option[field], onChange: (value) => onChange({ ...option, [field]: value }) });
   return (
     <View style={{ borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: 12, gap: 12 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: -4 }}>
         <Text size={14} weight={600}>{option.name || `Option ${number}`}</Text>
         {onRemove ? (
           <Pressable accessibilityLabel={`Remove option ${number}`} onPress={onRemove} hitSlop={6} style={({ pressed }) => [{ padding: 6, borderRadius: 6 }, pressed && { backgroundColor: red[50] }]}>

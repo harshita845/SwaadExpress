@@ -37,7 +37,7 @@ export default function Notifications() {
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text size={14} weight={n.isRead ? 400 : 600}>{n.title}</Text>
                     {n.body ? <Text size={14} color={slate[600]}>{n.body}</Text> : null}
-                    <Text size={12} color={slate[500]}>{formatDateTime(n.createdAt)}</Text>
+                    <Text size={12} color={slate[500]} style={{ lineHeight: 24 }}>{formatDateTime(n.createdAt)}</Text>
                   </View>
                 </Pressable>
               ))}

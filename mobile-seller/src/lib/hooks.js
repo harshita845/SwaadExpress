@@ -2,7 +2,7 @@
 // "the app is in front and this screen is the one shown", and URL filters become route params.
 import { router, useIsFocused, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState } from "react-native";
+import { AppState, Keyboard } from "react-native";
 import { toast } from "../ui/Toast";
 import { on } from "./events";
 
@@ -41,11 +41,12 @@ export function useQuery(load, deps = [], { every = 0, event = "" } = {}) {
     if (focused && !shown.current) run(true);
     shown.current = focused;
   }, [focused, run]);
+  const pause = typeof every === "function" ? every(state.data) : every; // a function decides by what is on screen
   useEffect(() => {
     const refresh = () => {
       if (AppState.currentState === "active" && shown.current) run(true);
     };
-    const timer = every && focused ? setInterval(refresh, every) : null;
+    const timer = pause && focused ? setInterval(refresh, pause) : null;
     const offEvent = event ? on(event, refresh) : null;
     const sub = AppState.addEventListener("change", (next) => {
       if (next === "active") refresh();
@@ -55,7 +56,7 @@ export function useQuery(load, deps = [], { every = 0, event = "" } = {}) {
       offEvent?.();
       sub.remove();
     };
-  }, [every, event, run, focused]);
+  }, [pause, event, run, focused]);
 
   return { ...state, reload: () => run(true), setData: (data) => setState({ data, loading: false, error: "" }) };
 }
@@ -125,8 +126,24 @@ export function useNow(on) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!on) return undefined;
-    const timer = setInterval(() => setNow(Date.now()), 1000);
+    const tick = () => setNow(Date.now());
+    tick(); // the clock stood still until now
+    const timer = setInterval(tick, 1000);
     return () => clearInterval(timer);
   }, [on]);
   return now;
+}
+
+/** True while the keyboard covers the bottom of the screen. */
+export function useKeyboardOpen() {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const show = Keyboard.addListener("keyboardDidShow", () => setOpen(true));
+    const hide = Keyboard.addListener("keyboardDidHide", () => setOpen(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  return open;
 }

@@ -20,3 +20,14 @@ export function emit(name, detail) {
 /** Fired when something changed on the server, so open pages load again (web SELLER_EVENT). */
 export const SELLER_EVENT = "sellerDataChanged";
 export const refresh = () => emit(SELLER_EVENT);
+
+/** Orders answered on this phone: their new-order window closes at once, whatever an older list says. */
+const answered = new Set();
+export const isAnswered = (id) => answered.has(id);
+export function setAnswered(id, yes) {
+  if (yes) answered.add(id);
+  else answered.delete(id);
+  refresh();
+}
+/** The server says this order is not waiting for the shop any more. */
+export const isGone = (err) => err?.status === 404 || err?.status === 409;

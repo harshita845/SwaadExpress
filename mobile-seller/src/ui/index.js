@@ -1,23 +1,25 @@
 // Native Grocery/shared/ui.jsx: the same pieces with the same props, drawn with React Native.
+import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { ArrowLeft, ChevronLeft, ChevronRight, Inbox, Search, X } from "lucide-react-native";
 import { createContext, isValidElement, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Animated,
   Modal as RNModal,
   KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   TextInput as RNTextInput,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { STATUS, count } from "../lib/format";
 import Text from "./Text";
 import { toast } from "./Toast";
-import { amber, bronze, colors, gold, green, radius, red, shadow, slate } from "./theme";
+import { amber, bronze, colors, gold, goldGradient, green, radius, red, shadow, slate } from "./theme";
 
 export { default as Text } from "./Text";
 export { toast } from "./Toast";
@@ -34,15 +36,15 @@ export function goBack(to) {
 
 export function Page({ title, subtitle, back, actions, children, scroll = true, footer }) {
   const head = (
-    <View style={{ gap: 12 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+    <View style={styles.head}>
+      <View style={{ flexShrink: 1, flexDirection: "row", alignItems: "center", gap: 10 }}>
         {back ? (
           <Pressable accessibilityLabel="Back" onPress={() => goBack(back)} style={({ pressed }) => [styles.back, pressed && { backgroundColor: gold[50] }]}>
             <ArrowLeft size={16} color={slate[600]} />
           </Pressable>
         ) : null}
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text size={18} weight={700} style={{ lineHeight: 24 }}>{title}</Text>
+        <View style={{ flexShrink: 1 }}>
+          <Text size={18} weight={700} style={{ lineHeight: 22.5 }}>{title}</Text>
           {subtitle ? <Text size={12} color={slate[500]}>{subtitle}</Text> : null}
         </View>
       </View>
@@ -86,16 +88,24 @@ export function Card({ title, actions, style, children, flush = false }) {
 /* ---------- buttons ---------- */
 
 const BUTTON = {
-  default: { bg: colors.primary, fg: "#FFFFFF", border: colors.primary, pressed: gold[700] },
+  default: { bg: "#F7DF8D", fg: "#17130B", border: "rgba(212,175,55,0.4)", pressed: "#EDD06B", weight: 700, gradient: true },
+  primary: { bg: colors.primary, fg: "#FFFFFF", border: colors.primary, pressed: gold[700] },
   destructive: { bg: red[600], fg: "#FFFFFF", border: red[600], pressed: red[700] },
-  outline: { bg: "#FFFFFF", fg: colors.text, border: colors.border, pressed: gold[50] },
+  outline: { bg: "#FAF8F3", fg: "#17130B", border: colors.input, pressed: gold[100] },
   ghost: { bg: "transparent", fg: colors.text, border: "transparent", pressed: gold[50] },
   link: { bg: "transparent", fg: colors.primary, border: "transparent", pressed: "transparent" },
 };
-const SIZE = { default: { h: 36, px: 16 }, sm: { h: 32, px: 12 }, lg: { h: 44, px: 24 }, icon: { h: 36, px: 0, w: 36 } };
+// px: padding without and with an icon
+const SIZE = {
+  default: { h: 36, px: [16, 12] },
+  xs: { h: 28, px: [10, 10], gap: 6, text: 12 },
+  sm: { h: 32, px: [12, 10], gap: 6 },
+  lg: { h: 40, px: [24, 16] },
+  icon: { h: 36, px: [0, 0], w: 36 },
+};
 
 /**
- * variant: default | outline | ghost | destructive | link; size: default | sm | lg | icon.
+ * variant: default | primary (the web's links) | outline | ghost | destructive | link; size: default | xs | sm | lg | icon.
  * `icon` is a lucide component drawn before the label. `submit` sends the surrounding <Form>.
  */
 export function Button({ variant = "default", size = "default", busy, disabled, onPress, icon: Icon, iconAfter: After, children, style, color, submit, full, accessibilityLabel }) {
@@ -115,9 +125,10 @@ export function Button({ variant = "default", size = "default", busy, disabled, 
       accessibilityState={{ disabled: off, busy: Boolean(busy) }}
       disabled={off}
       onPress={press}
+      hitSlop={{ top: Math.max(0, 40 - s.h) / 2, bottom: Math.max(0, 40 - s.h) / 2 }}
       style={({ pressed }) => [
         styles.button,
-        { minHeight: s.h, paddingHorizontal: s.px, backgroundColor: pressed ? v.pressed : v.bg, borderColor: v.border },
+        { minHeight: s.h, gap: s.gap || 8, paddingHorizontal: s.px[Icon || After || busy ? 1 : 0], backgroundColor: pressed ? v.pressed : v.bg, borderColor: v.border },
         s.w && { width: s.w },
         variant === "outline" && shadow,
         full && { alignSelf: "stretch" },
@@ -125,10 +136,11 @@ export function Button({ variant = "default", size = "default", busy, disabled, 
         style,
       ]}
     >
-      {busy ? <ActivityIndicator size="small" color={fg} /> : Icon ? <Icon size={size === "lg" ? 18 : 16} color={fg} /> : null}
+      {v.gradient ? <LinearGradient {...goldGradient} pointerEvents="none" style={styles.buttonGold} /> : null}
+      {busy ? <ActivityIndicator size="small" color={fg} /> : Icon ? <Icon size={16} color={fg} /> : null}
       {children !== undefined && children !== null && children !== false ? (
         typeof children === "string" || typeof children === "number" || Array.isArray(children)
-          ? <Text size={size === "lg" ? 15 : 14} weight={500} color={fg} numberOfLines={2} style={variant === "link" && { textDecorationLine: "underline" }}>{children}</Text>
+          ? <Text size={s.text || 14} weight={v.weight || 500} color={fg} numberOfLines={2} style={variant === "link" && { textDecorationLine: "underline" }}>{children}</Text>
           : children
       ) : null}
       {After ? <After size={16} color={fg} /> : null}
@@ -149,9 +161,12 @@ const TONES = {
 export function Pill({ status, label, tone }) {
   const [text, color] = STATUS[status] || [status, "gray"];
   const [bg, fg, border] = TONES[tone || color] || TONES.gray;
+  // The outer row keeps it as wide as its text in a column and lets a row centre it, like the web's inline-flex.
   return (
-    <View style={[styles.pill, { backgroundColor: bg, borderColor: border }]}>
-      <Text size={12} weight={600} color={fg} numberOfLines={1}>{label || text}</Text>
+    <View style={{ flexDirection: "row" }}>
+      <View style={[styles.pill, { backgroundColor: bg, borderColor: border }]}>
+        <Text size={12} weight={600} color={fg} numberOfLines={1}>{label || text}</Text>
+      </View>
     </View>
   );
 }
@@ -164,9 +179,10 @@ export function Stat({ label, value, hint, to, tone, style }) {
       {hint ? <Text size={12} color={slate[500]} style={{ marginTop: 2 }}>{hint}</Text> : null}
     </>
   );
-  if (!to) return <View style={[styles.card, { padding: 16 }, style]}>{body}</View>;
+  // Boxes of one row are equally high.
+  if (!to) return <View style={[styles.card, { flexGrow: 1, padding: 16 }, style]}>{body}</View>;
   return (
-    <Pressable accessibilityRole="link" onPress={() => router.push(to)} style={({ pressed }) => [styles.card, { padding: 16 }, pressed && { borderColor: gold[400] }, style]}>
+    <Pressable accessibilityRole="link" onPress={() => router.push(to)} style={({ pressed }) => [styles.card, { flexGrow: 1, padding: 16 }, pressed && { borderColor: gold[400] }, style]}>
       {body}
     </Pressable>
   );
@@ -192,7 +208,7 @@ export function Grid({ columns = 2, gap = 12, children }) {
   const rows = [];
   for (let i = 0; i < items.length; i += columns) rows.push(items.slice(i, i + columns));
   return (
-    <View style={{ gap }}>
+    <View style={{ width: "100%", gap }}>
       {rows.map((row, r) => (
         <View key={r} style={{ flexDirection: "row", gap }}>
           {row.map((item, i) => <View key={i} style={{ flex: 1, minWidth: 0 }}>{item}</View>)}
@@ -215,7 +231,7 @@ export function Empty({ title = "Nothing here yet", children, icon: Icon = Inbox
   return (
     <View style={{ alignItems: "center", gap: 8, paddingVertical: 48, paddingHorizontal: 16 }}>
       <Icon size={36} color={gold[300]} />
-      <Text size={15} weight={600} color={slate[700]} align="center">{title}</Text>
+      <Text size={16} weight={600} color={slate[700]} align="center">{title}</Text>
       {children ? (typeof children === "string" ? <Text size={14} color={slate[500]} align="center">{children}</Text> : children) : null}
     </View>
   );
@@ -243,17 +259,35 @@ export function Loaded({ query, children }) {
  * columns: [{ title, cell: (row) => node, right, w }]. At phone width the web table scrolls
  * sideways inside its card; this does the same. `w` is the column width (default 140).
  */
+/** The text a cell shows. */
+const textOf = (node) => {
+  if (isValidElement(node)) return [].concat(node.props.children).map(textOf).join("");
+  return typeof node === "string" || typeof node === "number" ? String(node) : "";
+};
+
+/** About how wide a text is, in parts of its font size; never less than the app's bold font needs. */
+const ems = (text) => [...text].reduce((n, ch) => n + (/[\s.,:ijlI]/.test(ch) ? 0.3 : /[frt]/.test(ch) ? 0.42 : /[mwMW%]/.test(ch) ? 1.05 : /[A-Z]/.test(ch) ? 0.78 : 0.68), 0);
+
+const longestWord = (text) => Math.max(0, ...text.split(/\s+/).map(ems));
+
+/**
+ * columns: { title, cell, right, w }. A column of numbers (`right`) without `w` is as wide as its longest
+ * value, like on the web, so an amount is never cut. Any other column has room for its longest word, so
+ * a word is never split. The first column takes any spare width.
+ */
 export function Table({ columns, rows, rowKey = (r) => r._id, onRow, empty, rowStyle }) {
+  const { fontScale } = useWindowDimensions();
   if (!rows.length) return empty || <Empty />;
-  // The last column takes any spare width, so a narrow table still fills its card like the web's w-full.
-  const width = (c, i) => [{ width: c.w || (c.right ? 110 : 140) }, i === columns.length - 1 && { flexGrow: 1 }];
+  const room = (c, measure) => Math.ceil(34 + (fontScale || 1) * Math.max(ems(c.title) * 12, ...rows.map((r) => measure(textOf(c.cell(r))) * 14)));
+  const widths = columns.map((c) => (c.right ? c.w || room(c, ems) : Math.max(c.w || 120, room(c, longestWord))));
+  const width = (c, i) => [{ width: widths[i] }, i === 0 && { flexGrow: 1 }];
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }}>
       <View style={{ flexGrow: 1 }}>
         <View style={styles.thead}>
           {columns.map((c, i) => (
             <View key={i} style={[styles.cell, width(c, i), { paddingVertical: 10 }]}>
-              <Text size={12} weight={600} color={slate[600]} align={c.right ? "right" : "left"} numberOfLines={1}>{c.title}</Text>
+              <Text size={12} weight={700} color={slate[600]} align={c.right ? "right" : "left"} numberOfLines={1}>{c.title}</Text>
             </View>
           ))}
         </View>
@@ -289,15 +323,21 @@ export function Pager({ data, onPage }) {
   );
 }
 
-/** A card with filters on top, then the rows and the pager of a useQuery over a paged list. */
-export function ListCard({ query, columns, filters, onPage, onRow, empty, rowStyle }) {
+/** A card with filters on top, then the rows and the pager of a useQuery over a paged list. On a phone `renderCard` draws a row. */
+export function ListCard({ query, columns, filters, onPage, onRow, empty, rowStyle, renderCard }) {
+  const { width } = useWindowDimensions();
+  const cards = renderCard && width < 768; // Tailwind's md
   return (
     <Card flush>
       {filters ? <View style={styles.filters}>{filters}</View> : null}
       <Loaded query={query}>
         {(data) => (
           <View style={query.loading && { opacity: 0.5 }}>
-            <Table columns={columns} rows={data.items} onRow={onRow} empty={empty} rowStyle={rowStyle} />
+            {cards && data.items.length ? data.items.map((row) => (
+              <Pressable key={row._id} disabled={!onRow} onPress={() => onRow(row)} style={({ pressed }) => [styles.listRow, pressed && { backgroundColor: gold[50] }, rowStyle?.(row)]}>
+                {renderCard(row)}
+              </Pressable>
+            )) : <Table columns={columns} rows={data.items} onRow={onRow} empty={empty} rowStyle={rowStyle} />}
             <Pager data={data} onPage={onPage} />
           </View>
         )}
@@ -478,6 +518,29 @@ export function NumberInput({ value, onChange, prefix, suffix, min = "0", max, r
   );
 }
 
+/** The website's switch (components/ui/switch.jsx): 44x24 with a 20 px knob. */
+export function Switch({ value, onValueChange, disabled, on = gold[500], accessibilityLabel }) {
+  const [x] = useState(() => new Animated.Value(value ? 1 : 0));
+  useEffect(() => {
+    const move = Animated.timing(x, { toValue: value ? 1 : 0, duration: 150, useNativeDriver: true });
+    move.start();
+    return () => move.stop();
+  }, [value, x]);
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityState={{ checked: Boolean(value), disabled: Boolean(disabled) }}
+      accessibilityLabel={accessibilityLabel}
+      disabled={disabled}
+      hitSlop={10}
+      onPress={() => onValueChange(!value)}
+      style={[styles.switch, { backgroundColor: value ? on : colors.input }, disabled && { opacity: 0.5 }]}
+    >
+      <Animated.View style={[styles.knob, { transform: [{ translateX: x.interpolate({ inputRange: [0, 1], outputRange: [0, 20] }) }] }]} />
+    </Pressable>
+  );
+}
+
 export function Toggle({ checked, onChange, label, hint, disabled }) {
   return (
     <Pressable disabled={disabled} onPress={() => onChange(!checked)} style={styles.toggle} accessibilityRole="switch" accessibilityState={{ checked: Boolean(checked), disabled }} accessibilityLabel={label}>
@@ -487,7 +550,7 @@ export function Toggle({ checked, onChange, label, hint, disabled }) {
           {hint ? <Text size={12} color={slate[500]}>{hint}</Text> : null}
         </View>
       ) : null}
-      <Switch value={Boolean(checked)} onValueChange={onChange} disabled={disabled} trackColor={{ false: slate[300], true: gold[500] }} thumbColor="#FFFFFF" />
+      <Switch value={Boolean(checked)} onValueChange={onChange} disabled={disabled} accessibilityLabel={label} />
     </Pressable>
   );
 }
@@ -515,7 +578,7 @@ export function SearchBox({ value, onChange, placeholder = "Search", style, righ
     return () => clearTimeout(timer);
   }, [text]);
   return (
-    <View style={[{ flexDirection: "row", gap: 8, alignSelf: "stretch" }, style]}>
+    <View style={[{ flexDirection: "row", gap: 8, width: "100%" }, style]}>
       <View style={[styles.input, styles.inputRow, { flex: 1 }]}>
         <Search size={16} color={slate[400]} />
         <RNTextInput value={text} onChangeText={setText} placeholder={placeholder} placeholderTextColor={slate[400]} accessibilityLabel={placeholder} returnKeyType="search" style={[styles.inputBare, { marginLeft: 8 }]} />
@@ -540,7 +603,7 @@ export function Modal({ open, onClose, title, subtitle, children, footer, wide =
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
         <View style={[styles.dialog, { maxWidth: wide ? 768 : 512 }]}>
           <View style={styles.dialogHead}>
-            <Text size={18} weight={600} style={{ paddingRight: 32 }}>{title}</Text>
+            <Text size={18} weight={600} style={{ lineHeight: 18, paddingRight: 32 }}>{title}</Text>
             {subtitle ? <Text size={14} color={slate[500]} style={{ marginTop: 4 }}>{subtitle}</Text> : null}
             <Pressable accessibilityLabel="Close" onPress={onClose} hitSlop={10} style={styles.dialogClose}>
               <X size={18} color={slate[500]} />
@@ -616,23 +679,28 @@ export function ConfirmButton({ title, body, ask, confirmLabel, onConfirm, done,
 
 const styles = StyleSheet.create({
   back: { padding: 8, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: "#FFFFFF" },
-  actions: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
+  head: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10 },
+  actions: { flexShrink: 1, flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
   card: { backgroundColor: colors.card, borderRadius: radius.xl, borderWidth: 1, borderColor: colors.border, ...shadow, overflow: "hidden" },
   cardHead: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8, paddingHorizontal: 16, paddingTop: 16 },
-  button: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderRadius: radius.md, borderWidth: 1 },
-  pill: { alignSelf: "flex-start", borderWidth: 1, borderRadius: radius.full, paddingHorizontal: 8, paddingVertical: 1 },
+  button: { flexDirection: "row", alignItems: "center", justifyContent: "center", borderRadius: radius.md, borderWidth: 1 },
+  buttonGold: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, borderRadius: radius.md - 1 },
+  pill: { borderWidth: 1, borderRadius: radius.full, paddingHorizontal: 8, paddingVertical: 2 },
+  switch: { width: 44, height: 24, borderRadius: radius.full, padding: 2 },
+  knob: { width: 20, height: 20, borderRadius: radius.full, backgroundColor: "#FAF8F3" },
   thead: { flexDirection: "row", backgroundColor: "#FCF9F1", borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.border },
   cell: { paddingHorizontal: 16, paddingVertical: 12, justifyContent: "center" },
   trow: { flexDirection: "row" },
   tline: { borderTopWidth: 1, borderTopColor: colors.border },
   pager: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: 1, borderTopColor: colors.border },
-  filters: { gap: 12, paddingHorizontal: 16, paddingBottom: 12, paddingTop: 4 },
+  listRow: { borderTopWidth: 1, borderTopColor: colors.border, padding: 12 },
+  filters: { flexDirection: "row", flexWrap: "wrap", alignItems: "flex-end", gap: 10, paddingHorizontal: 12, paddingBottom: 12, paddingTop: 4 },
   tabs: { borderRadius: radius.xl, borderWidth: 1, borderColor: colors.border, backgroundColor: "#FFFFFF", padding: 4 },
   tab: { flexDirection: "row", alignItems: "center", paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.lg },
   tabBadge: { marginLeft: 6, borderRadius: radius.full, paddingHorizontal: 6 },
-  input: { borderWidth: 1, borderColor: colors.input, backgroundColor: "#FFFFFF", borderRadius: radius.lg, paddingHorizontal: 12, paddingVertical: 8, fontSize: 14, color: slate[900], fontFamily: "Poppins_400Regular", minHeight: 40 },
+  input: { borderWidth: 1, borderColor: colors.input, backgroundColor: "#FFFFFF", borderRadius: radius.lg, paddingHorizontal: 12, paddingVertical: 8, fontSize: 14, color: slate[900], fontFamily: "Poppins_400Regular", minHeight: 38 },
   inputRow: { flexDirection: "row", alignItems: "center", paddingVertical: 0 },
-  inputBare: { flex: 1, fontSize: 14, color: slate[900], fontFamily: "Poppins_400Regular", paddingVertical: 8, minHeight: 38 },
+  inputBare: { flex: 1, fontSize: 14, color: slate[900], fontFamily: "Poppins_400Regular", paddingVertical: 8, minHeight: 36 },
   inputFocus: { borderColor: gold[400], borderWidth: 2, paddingHorizontal: 11 },
   inputOff: { backgroundColor: slate[50], color: slate[500] },
   toggle: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 16, paddingVertical: 4 },

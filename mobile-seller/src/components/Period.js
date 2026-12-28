@@ -10,11 +10,11 @@ export default function Period({ from, to, onChange }) {
   const period = Object.keys(PERIODS).find((key) => from === daysAgo(PERIODS[key][1]) && to === daysAgo(PERIODS[key][2])) || "";
   return (
     <>
-      <Field label="Period">
+      <Field label="Period" style={{ width: 176 }}>
         <Select accessibilityLabel="Period" value={period} onChange={(key) => PERIODS[key] && onChange({ from: daysAgo(PERIODS[key][1]), to: daysAgo(PERIODS[key][2]) })} options={[["", "Chosen dates"], ...Object.entries(PERIODS).map(([k, [label]]) => [k, label])]} />
       </Field>
-      <Field label="From"><DateInput accessibilityLabel="From" required value={from} max={to} onChange={(value) => value && onChange({ from: value })} /></Field>
-      <Field label="To"><DateInput accessibilityLabel="To" required value={to} min={from} max={dayKey()} onChange={(value) => value && onChange({ to: value })} /></Field>
+      <Field label="From" style={{ width: 144 }}><DateInput accessibilityLabel="From" required value={from} max={to} onChange={(value) => value && onChange({ from: value })} /></Field>
+      <Field label="To" style={{ width: 144 }}><DateInput accessibilityLabel="To" required value={to} min={from} max={dayKey()} onChange={(value) => value && onChange({ to: value })} /></Field>
     </>
   );
 }

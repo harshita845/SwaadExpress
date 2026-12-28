@@ -11,7 +11,7 @@ import { printBill } from "../lib/print";
 import { Button, Card, Empty, Field, FormModal, Grid, Loaded, Modal, NumberInput, Spinner, Text, TextInput, toast, Toggle, ui } from "../ui";
 import { Picture } from "../ui/inputs";
 import Scanner from "../ui/Scanner";
-import { amber, colors, gold, green, red, shadow, slate } from "../ui/theme";
+import { amber, colors, gold, green, radius, red, shadow, slate } from "../ui/theme";
 import { MODES, modeOptions, sizeName, usePos } from "./context";
 import { newBill, readDraft, saveDraft, TILL_KEY } from "./draft";
 import { add, billTotals, less, lineTotal } from "./math";
@@ -246,13 +246,14 @@ function TillScreen({ settings, changeHeld, start }) {
   const productList = (
     <View style={{ gap: 16 }}>
       <View style={{ flexDirection: "row", gap: 8 }}>
-        <View style={[ui.input, ui.inputRow, { flex: 1, minHeight: 48 }]}>
-          <ScanLine size={20} color={gold[600]} />
+        <View style={[ui.input, ui.inputRow, { flex: 1, minHeight: 48, paddingLeft: 0 }]}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Scan with the camera" onPress={() => setOpen("scan")} hitSlop={6} style={({ pressed }) => ({ alignSelf: "stretch", justifyContent: "center", paddingHorizontal: 10, borderTopLeftRadius: radius.lg - 1, borderBottomLeftRadius: radius.lg - 1, backgroundColor: pressed ? gold[100] : gold[50] })}>
+            <ScanLine size={20} color={gold[600]} />
+          </Pressable>
           <RNTextInput value={find} onChangeText={setFind} onSubmitEditing={() => scan()} returnKeyType="search" placeholder="Scan a barcode or type a name" placeholderTextColor={slate[400]} accessibilityLabel="Scan a barcode or type a name" style={[ui.inputBare, { marginLeft: 8, fontSize: 16 }]} />
         </View>
-        <Button variant="outline" icon={ScanLine} accessibilityLabel="Scan with the camera" onPress={() => setOpen("scan")} style={{ minHeight: 48, width: 48, paddingHorizontal: 0 }} />
+        <Button variant="outline" icon={Plus} style={{ minHeight: 48 }} onPress={() => setOpen("other")}>Other item</Button>
       </View>
-      <Button variant="outline" icon={Plus} style={{ alignSelf: "flex-start" }} onPress={() => setOpen("other")}>Other item</Button>
       <Loaded query={products}>
         {({ items }) => (!items.length ? <Card><Empty title="No products found"><Text size={14} color={slate[500]} align="center">Only products that are on sale are shown here.</Text></Empty></Card> : (
           <Grid gap={12}>
@@ -260,9 +261,9 @@ function TillScreen({ settings, changeHeld, start }) {
               const stock = p.variants.reduce((sum, v) => sum + v.stock, 0);
               return (
                 <Pressable key={p._id} onPress={() => choose(p)} style={({ pressed }) => [{ flex: 1, borderRadius: 14, borderWidth: 1, borderColor: pressed ? gold[400] : colors.border, backgroundColor: "#FFFFFF", padding: 12 }, shadow]}>
-                  <Picture src={p.images?.[0]} size={80} style={{ width: "100%", marginBottom: 8, borderWidth: 0 }} />
-                  <Text size={14} weight={600} numberOfLines={2} style={{ minHeight: 40 }}>{p.name}</Text>
-                  <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: 8, paddingTop: 8 }}>
+                  <Picture src={p.images?.[0]} size={80} fit="contain" style={{ width: "100%", marginBottom: 8 }} />
+                  <Text size={14} weight={600} numberOfLines={2}>{p.name}</Text>
+                  <View style={{ marginTop: "auto", flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: 8, paddingTop: 8 }}>
                     <Text size={14} weight={700} color={gold[800]}>{money(Math.min(...p.variants.map((v) => v.price)))}</Text>
                     <Text size={12} weight={stock <= 0 ? 600 : 400} color={stock <= 0 ? red[700] : slate[500]}>{p.variants.length > 1 ? `${p.variants.length} sizes` : `${count(stock)} left`}</Text>
                   </View>

@@ -98,7 +98,7 @@ function Password() {
   };
   return (
     <Card title="Password">
-      <Form onSubmit={save}>
+      <Form onSubmit={save} style={{ gap: 12 }}>
         <Field label="Current password" required><TextInput type="password" required {...form.bind("currentPassword")} /></Field>
         <Field label="New password" required hint="At least 6 characters"><TextInput type="password" required minLength={6} maxLength={72} {...form.bind("newPassword")} /></Field>
         <Field label="New password again" required><TextInput type="password" required minLength={6} maxLength={72} {...form.bind("again")} /></Field>

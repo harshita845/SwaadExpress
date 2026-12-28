@@ -56,7 +56,7 @@ function StaffForm({ person, onClose }) {
               </View>
               <View style={{ flex: 1 }}>
                 <Text size={14} weight={600}>{name}</Text>
-                <Text size={12} color={slate[500]}>{hint}</Text>
+                <Text size={12} color={slate[500]} style={{ lineHeight: 24 }}>{hint}</Text>
               </View>
             </Pressable>
           );
@@ -78,16 +78,16 @@ function People() {
             <Table
               rows={people} onRow={setEditing} empty={<Empty title="No staff yet"><Text size={14} color={slate[500]} align="center">Add the people who work at your shop so they can take orders and make bills.</Text></Empty>}
               columns={[
-                { title: "Name", w: 170, cell: (s) => (
+                { title: "Name", w: 140, cell: (s) => (
                   <View>
                     <Text size={14} weight={700}>{s.name}</Text>
                     <Text size={12} color={slate[500]}>{s.phone} · {s.roleName}</Text>
                   </View>
                 ) },
-                { title: "Can do", w: 200, cell: (s) => <Text size={12} color={slate[700]}>{s.permissions.map((p) => PERMISSION_NAME[p]).join(", ") || "Nothing yet"}</Text> },
-                { title: "Last login", w: 170, cell: (s) => formatDateTime(s.lastLoginAt) },
+                { title: "Can do", w: 140, cell: (s) => <Text size={12} color={slate[700]}>{s.permissions.map((p) => PERMISSION_NAME[p]).join(", ") || "Nothing yet"}</Text> },
+                { title: "Last login", w: 120, cell: (s) => formatDateTime(s.lastLoginAt) },
                 { title: "", w: 110, cell: (s) => (s.isActive ? <Pill label="Active" tone="green" /> : <Pill label="Turned off" tone="gray" />) },
-                { title: "", right: true, w: 90, cell: (s) => (
+                { title: "", right: true, w: 112, cell: (s) => (
                   <View style={{ flexDirection: "row", gap: 4 }}>
                     <Button size="icon" variant="ghost" icon={Pencil} accessibilityLabel={`Change ${s.name}`} onPress={() => setEditing(s)} />
                     <ConfirmButton
@@ -137,11 +137,11 @@ function Cash() {
             <Table
               rows={rows} empty={<Empty title="No staff yet" />}
               columns={[
-                { title: "Name", cell: (s) => <Text size={14} weight={700}>{s.name}</Text> },
+                { title: "Name", w: 104, cell: (s) => <Text size={14} weight={700}>{s.name}</Text> },
                 { title: "Cash taken", right: true, cell: (s) => money(s.collected) },
                 { title: "Given to you", right: true, cell: (s) => money(s.handedOver) },
                 { title: "Still holding", right: true, cell: (s) => <Text size={14} weight={700} color={s.withStaff > 0 ? gold[700] : slate[700]}>{money(s.withStaff)}</Text> },
-                { title: "", right: true, w: 170, cell: (s) => <Button size="sm" variant="outline" disabled={s.withStaff <= 0} onPress={() => setTaking(s)}>Record handover</Button> },
+                { title: "", right: true, w: 180, cell: (s) => <Button size="sm" variant="outline" disabled={s.withStaff <= 0} onPress={() => setTaking(s)}>Record handover</Button> },
               ]}
             />
           )}
@@ -185,11 +185,11 @@ function Activity() {
   return (
     <ListCard
       query={query} onPage={(page) => setFilters({ page })} empty={<Empty title="Nothing done by staff yet" />}
-      filters={<Field label="Person"><Select accessibilityLabel="Person" value={f.staffId} onChange={(staffId) => setFilters({ staffId })} options={[["", "Everyone"], ...(people.data || []).map((s) => [s._id, s.name])]} /></Field>}
+      filters={<Field label="Person" style={{ width: 208 }}><Select accessibilityLabel="Person" value={f.staffId} onChange={(staffId) => setFilters({ staffId })} options={[["", "Everyone"], ...(people.data || []).map((s) => [s._id, s.name])]} /></Field>}
       columns={[
-        { title: "When", w: 170, cell: (a) => formatDateTime(a.createdAt) },
+        { title: "When", w: 120, cell: (a) => formatDateTime(a.createdAt) },
         { title: "Who", cell: (a) => a.staffName || "-" },
-        { title: "What", w: 220, cell: (a) => describe(a) },
+        { title: "What", w: 170, cell: (a) => describe(a) },
       ]}
     />
   );

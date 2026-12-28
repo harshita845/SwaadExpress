@@ -53,9 +53,14 @@ export function SessionProvider({ children }) {
     setSession({ status: "in", seller: data.seller, role: data.role, permissions: data.permissions, staff: data.staff });
   }, []);
   const signOut = useCallback(async () => {
-    const refreshToken = getRefreshToken();
+    try {
+      await unregisterPush();
+    } catch {
+      toast.error("Connect to the internet to log out"); // orders would go on ringing on this phone
+      return;
+    }
     releaseRing();
-    await Promise.allSettled([unregisterPush(), sellerApi.post("/auth/logout", { refreshToken })]);
+    await sellerApi.post("/auth/logout", { refreshToken: getRefreshToken() }).catch(() => {});
     await clearTokens();
     setSession(OUT);
   }, []);

@@ -1,7 +1,7 @@
 // Seller/pages/Earnings.jsx
 import { router } from "expo-router";
 import { Wallet } from "lucide-react-native";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { sellerApi } from "../api/seller";
 import Period from "../components/Period";
@@ -14,7 +14,8 @@ import { Button, Empty, Field, FormModal, Grid, ListCard, Loaded, NumberInput, P
 import { amber, gold, slate } from "../ui/theme";
 
 function Withdraw({ available, onClose }) {
-  const { seller } = useSession();
+  const { seller, reload } = useSession();
+  useEffect(() => { reload(); }, [reload]); // the bank may have been added or changed on another device
   const [amount, setAmount] = useState(String(available || ""));
   // One key for this window: pressing Withdraw twice sends one request.
   const [key] = useState(() => uuid());
@@ -46,7 +47,7 @@ function Withdrawals() {
     <ListCard
       query={query} onPage={(page) => setFilters({ page })} empty={<Empty title="No withdrawals yet" />}
       columns={[
-        { title: "Asked on", w: 170, cell: (w) => formatDateTime(w.createdAt) },
+        { title: "Asked on", w: 120, cell: (w) => formatDateTime(w.createdAt) },
         { title: "Amount", right: true, cell: (w) => <Text size={14} weight={700}>{money(w.amount)}</Text> },
         { title: "Status", cell: (w) => <Pill status={w.status} /> },
         { title: "Reference", w: 180, cell: (w) => (
@@ -68,13 +69,13 @@ function Orders() {
       query={query} onPage={(page) => setFilters({ page })} empty={<Empty title="No delivered orders in these dates" />}
       filters={<Period from={f.from} to={f.to} onChange={setFilters} />}
       columns={[
-        { title: "Order", w: 180, cell: (o) => <Text size={14} weight={600} color={gold[700]} onPress={() => router.push(`/orders/${o._id}`)}>{o.orderNumber}</Text> },
+        { title: "Order", w: 136, cell: (o) => <Text size={14} weight={600} color={gold[700]} onPress={() => router.push(`/orders/${o._id}`)}>{o.orderNumber}</Text> },
         { title: "Delivered", w: 120, cell: (o) => formatDate(o.deliveredAt) },
         { title: "Sales", right: true, cell: (o) => money(o.sales) },
         { title: "Commission", right: true, cell: (o) => money(o.commission) },
         { title: "Returned", right: true, cell: (o) => (o.reversal ? `-${money(o.reversal)}` : "-") },
-        { title: "Your earning", right: true, w: 120, cell: (o) => <Text size={14} weight={700}>{money(o.earning)}</Text> },
-        { title: "", w: 200, cell: (o) => (o.state === "ready" ? <Pill label="Can be withdrawn" tone="green" /> : <Pill label={`On hold till ${formatDate(o.payoutAt)}`} tone="amber" />) },
+        { title: "Your earning", right: true, cell: (o) => <Text size={14} weight={700}>{money(o.earning)}</Text> },
+        { title: "", w: 190, cell: (o) => (o.state === "ready" ? <Pill label="Can be withdrawn" tone="green" /> : <Pill label={`On hold till ${formatDate(o.payoutAt)}`} tone="amber" />) },
       ]}
     />
   );

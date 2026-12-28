@@ -1,7 +1,7 @@
 // The signed-in panel: header, menu, bottom bar and the new-order window around every page.
 import { Redirect, Stack } from "expo-router";
 import { useEffect, useState } from "react";
-import { BackHandler, View } from "react-native";
+import { BackHandler, KeyboardAvoidingView, View } from "react-native";
 import NewOrders from "../../components/NewOrders";
 import OrderAlertSetup from "../../components/OrderAlertSetup";
 import { Drawer, Header, TabBar, useCounts } from "../../components/Shell";
@@ -23,7 +23,7 @@ function Panel() {
     return () => sub.remove();
   }, [menu]);
   return (
-    <View style={{ flex: 1, backgroundColor: colors.page }}>
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: colors.page }}>
       <Header unread={unread} onMenu={() => setMenu(true)} />
       <View style={{ flex: 1 }}>
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.page }, animation: "slide_from_right" }} />
@@ -32,7 +32,7 @@ function Panel() {
       <Drawer open={menu} onClose={() => setMenu(false)} counts={counts} />
       {isApproved ? <NewOrders /> : null}
       {isApproved ? <OrderAlertSetup /> : null}
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

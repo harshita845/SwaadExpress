@@ -5,7 +5,7 @@ import { Pressable, View } from "react-native";
 import Svg, { Line, Path, Rect, Text as SvgText } from "react-native-svg";
 import { count, dayKey, money, shortDay } from "../lib/format";
 import { Empty, Text } from "./index";
-import { colors, shadowLg, slate } from "./theme";
+import { colors, fonts, shadowLg, slate } from "./theme";
 
 /** Days without a sale are missing from the reports; the chart needs them as zero. */
 function everyDay(days, from, to) {
@@ -24,12 +24,12 @@ const TOP = 8;
 const BOTTOM = 24;
 const AXIS = "#6B6152";
 
-/** A round step for the y axis, as recharts picks: 1, 2, 2.5 or 5 times a power of ten. */
+/** Four equal steps for the y axis, rounded up as recharts does: a step of 285 becomes 300. */
 function ticks(top) {
-  if (top <= 0) return [0, 1, 2, 3, 4];
   const raw = top / 4;
-  const power = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 2.5, 5, 10].map((m) => m * power).find((s) => s >= raw);
+  const digits = Math.floor(Math.log10(raw)) + 1;
+  const unit = (digits === 1 ? 0.1 : 0.05) * 10 ** digits;
+  const step = top > 0 ? Number((Math.ceil(Number((raw / unit).toFixed(6))) * unit).toFixed(6)) : 1;
   return [0, 1, 2, 3, 4].map((i) => i * step);
 }
 
@@ -67,7 +67,7 @@ export default function SalesChart({ days, from, to, unit = "order", empty = "No
             <Line key={t} x1={LEFT} x2={width - 8} y1={y(t)} y2={y(t)} stroke="#ECE5D3" strokeWidth={1} />
           ))}
           {scale.map((t) => (
-            <SvgText key={`l${t}`} x={LEFT - 6} y={y(t) + 4} fontSize={11} fill={AXIS} textAnchor="end">{`₹${count(t)}`}</SvgText>
+            <SvgText key={`l${t}`} x={LEFT - 6} y={y(t) + 4} fontFamily={fonts[400]} fontSize={11} fill={AXIS} textAnchor="end">{`₹${count(t)}`}</SvgText>
           ))}
           {picked >= 0 ? <Rect x={LEFT + picked * slot} y={TOP} width={slot} height={plotH} fill="#F6EDCF" opacity={0.6} /> : null}
           {rows.map((r, i) => {
@@ -75,7 +75,7 @@ export default function SalesChart({ days, from, to, unit = "order", empty = "No
             return h > 0 ? <Path key={r.date} d={barPath(LEFT + i * slot + (slot - barW) / 2, y(r.sales), barW, h)} fill="#A67C1A" /> : null;
           })}
           {rows.map((r, i) => (i % every === 0 ? (
-            <SvgText key={`d${r.date}`} x={LEFT + i * slot + slot / 2} y={HEIGHT - 6} fontSize={11} fill={AXIS} textAnchor="middle">{shortDay(r.date)}</SvgText>
+            <SvgText key={`d${r.date}`} x={LEFT + i * slot + slot / 2} y={HEIGHT - 6} fontFamily={fonts[400]} fontSize={11} fill={AXIS} textAnchor="middle">{shortDay(r.date)}</SvgText>
           ) : null))}
         </Svg>
       ) : null}

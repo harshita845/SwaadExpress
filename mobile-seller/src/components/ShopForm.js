@@ -33,10 +33,8 @@ export function ShopFields({ form, children }) {
           <Field label="Email"><TextInput type="email" {...bind("email")} /></Field>
           <Field label="GSTIN"><TextInput maxLength={20} {...bind("gstin")} /></Field>
           <Field label="Description"><TextArea maxLength={1000} {...bind("description")} /></Field>
-          <Grid>
-            <Field label="Logo"><Uploader folder="grocery/sellers" {...bind("logo")} /></Field>
-            <Field label="Cover picture"><Uploader folder="grocery/sellers" {...bind("coverImage")} /></Field>
-          </Grid>
+          <Field label="Logo"><Uploader folder="grocery/sellers" {...bind("logo")} /></Field>
+          <Field label="Cover picture"><Uploader folder="grocery/sellers" {...bind("coverImage")} /></Field>
         </View>
       </Card>
       <Card title="Bank details for payouts">

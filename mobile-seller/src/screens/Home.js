@@ -27,7 +27,7 @@ function Waiting() {
           </Text>
           {rejected && seller.rejectionReason ? <Text size={14} color={red[700]} style={{ backgroundColor: red[50], borderRadius: 10, paddingHorizontal: 16, paddingVertical: 8 }}>Reason: {seller.rejectionReason}</Text> : null}
           <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 8 }}>
-            {isOwner ? <Button icon={Pencil} onPress={() => router.push("/shop")}>{rejected ? "Correct my details" : "Check my details"}</Button> : null}
+            {isOwner ? <Button variant="primary" icon={Pencil} onPress={() => router.push("/shop")}>{rejected ? "Correct my details" : "Check my details"}</Button> : null}
             <Button variant="outline" onPress={() => router.push("/help")}>Ask for help</Button>
           </View>
         </View>
@@ -49,15 +49,17 @@ function Dashboard() {
             <Stat label="Counter today" value={money(d.today.counterSales)} hint={`${count(d.today.counterBills)} bills`} />
           </Grid>
           <Card title="Delivered in the last 7 days"><SalesChart days={d.last7Days} from={daysAgo(6)} to={dayKey()} /></Card>
-          {d.balances ? <Stat label="Can be withdrawn" value={money(d.balances.available)} hint={`${money(d.balances.onHold)} on hold`} to="/earnings" /> : null}
-          <Stat label="Products" value={count(d.products.total)} hint={`${count(d.products.lowStock)} running low, ${count(d.products.outOfStock)} out of stock`} to="/products" tone={d.products.outOfStock ? "alert" : ""} />
+          <View style={{ gap: 12 }}>
+            {d.balances ? <Stat label="Can be withdrawn" value={money(d.balances.available)} hint={`${money(d.balances.onHold)} on hold`} to="/earnings" /> : null}
+            <Stat label="Products" value={count(d.products.total)} hint={`${count(d.products.lowStock)} running low, ${count(d.products.outOfStock)} out of stock`} to="/products" tone={d.products.outOfStock ? "alert" : ""} />
+          </View>
           <Card title="Best sellers">
             {!d.topProducts.length ? <Empty title="Nothing sold online yet" /> : d.topProducts.map((p, i) => (
               <View key={p._id} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderColor: colors.border }}>
                 <Picture src={p.images?.[0]} />
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text size={14} weight={600} numberOfLines={1}>{p.name}</Text>
-                  <Text size={12} color={slate[500]}>{count(p.totalStock)} in stock</Text>
+                  <Text size={12} color={slate[500]} style={{ lineHeight: 24 }}>{count(p.totalStock)} in stock</Text>
                 </View>
                 <Text size={14} weight={700}>{count(p.soldCount)} sold</Text>
               </View>

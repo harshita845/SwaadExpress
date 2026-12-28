@@ -4,14 +4,14 @@ import { LinearGradient } from "expo-linear-gradient";
 import { router, usePathname } from "expo-router";
 import { Bell, LogOut, Menu, X } from "lucide-react-native";
 import { useState } from "react";
-import { Modal as RNModal, Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
+import { Modal as RNModal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { sellerApi } from "../api/seller";
 import { SELLER_EVENT } from "../lib/events";
-import { useQuery } from "../lib/hooks";
+import { useKeyboardOpen, useQuery } from "../lib/hooks";
 import { allowedMenu, link } from "../menu";
 import { useSession } from "../session";
-import { Text, toast } from "../ui";
+import { Switch, Text, toast } from "../ui";
 import { Picture } from "../ui/inputs";
 import { colors, green } from "../ui/theme";
 
@@ -34,7 +34,7 @@ function OpenSwitch() {
     }
   };
   return (
-    <Switch value={Boolean(seller.isOpen)} disabled={busy} onValueChange={change} accessibilityLabel="Shop open for orders" trackColor={{ false: "rgba(255,255,255,0.25)", true: green[600] }} thumbColor="#FFFFFF" />
+    <Switch value={Boolean(seller.isOpen)} disabled={busy} onValueChange={change} accessibilityLabel="Shop open for orders" on={green[600]} />
   );
 }
 
@@ -53,7 +53,7 @@ function Brand({ onPress }) {
       <Picture src={seller.logo} size={36} style={{ borderColor: "rgba(255,255,255,0.2)" }} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text size={14} weight={700} color="#FFFFFF" numberOfLines={1}>{seller.shopName}</Text>
-        <Text size={11} weight={600} color={colors.shellAccent} style={{ letterSpacing: 0.6 }}>SWAADEXPRESS SELLER</Text>
+        <Text size={11} weight={600} color={colors.shellAccent} style={{ letterSpacing: 0.275 }}>SWAADEXPRESS SELLER</Text>
       </View>
     </Pressable>
   );
@@ -67,10 +67,10 @@ export function Header({ unread, onMenu }) {
       <Pressable accessibilityLabel="Open menu" onPress={onMenu} style={{ padding: 8 }} hitSlop={4}><Menu size={20} color="#FFFFFF" /></Pressable>
       <Brand onPress={() => router.navigate("/")} />
       {isApproved ? <OpenSwitch /> : null}
-      <Pressable accessibilityLabel={`Notifications${unread ? `, ${unread} new` : ""}`} onPress={() => router.navigate("/notifications")} style={{ padding: 8 }}>
+      <Pressable accessibilityLabel={`Notifications${unread ? `, ${unread} new` : ""}`} onPress={() => router.navigate("/notifications")} style={styles.bellButton}>
         <Bell size={20} color={colors.shellAccent} />
         {unread > 0 ? (
-          <View style={styles.bellBadge}><Text size={10} weight={700} color="#FFFFFF">{unread > 99 ? "99+" : unread}</Text></View>
+          <View style={styles.bellBadge}><Text size={10} weight={700} color="#FFFFFF" numberOfLines={1}>{unread > 99 ? "99+" : unread}</Text></View>
         ) : null}
       </Pressable>
     </View>
@@ -130,8 +130,9 @@ export function TabBar({ counts }) {
   const session = useSession();
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
+  const typing = useKeyboardOpen();
   const tabs = allowedMenu(session).filter((m) => m.tab);
-  if (tabs.length < 2) return null;
+  if (tabs.length < 2 || typing) return null;
   return (
     <View style={[styles.tabs, { paddingBottom: insets.bottom, height: 64 + insets.bottom }]} accessibilityRole="tablist" accessibilityLabel="Main">
       {tabs.map(({ to, label, Icon, badge }) => {
@@ -152,7 +153,9 @@ export function TabBar({ counts }) {
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 8, backgroundColor: colors.shell, borderBottomWidth: 1, borderColor: colors.shellLine },
+  header: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 12, backgroundColor: colors.shell, borderBottomWidth: 1, borderColor: colors.shellLine },
+  // A fixed size, not padding: on Android the count can only get as wide as the space inside the padding.
+  bellButton: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
   bellBadge: { position: "absolute", right: 2, top: 2, minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 4, backgroundColor: "#DC2626", alignItems: "center", justifyContent: "center" },
   drawer: { width: 288, maxWidth: "85%", backgroundColor: colors.shell },
   drawerHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, padding: 16, borderBottomWidth: 1, borderColor: "rgba(255,255,255,0.1)" },

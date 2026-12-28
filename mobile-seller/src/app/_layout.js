@@ -1,6 +1,6 @@
 // Root: fonts, the session, the error boundary, the toasts and the taps on notifications.
-import { Outfit_900Black } from "@expo-google-fonts/outfit";
-import { Poppins_400Regular, Poppins_500Medium, Poppins_600SemiBold, Poppins_700Bold, Poppins_800ExtraBold, Poppins_900Black, useFonts } from "@expo-google-fonts/poppins";
+import { Outfit_800ExtraBold } from "@expo-google-fonts/outfit";
+import { Poppins_400Regular, Poppins_500Medium, Poppins_600SemiBold, Poppins_700Bold, Poppins_800ExtraBold, useFonts } from "@expo-google-fonts/poppins";
 import { router, Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
@@ -37,7 +37,7 @@ function Root() {
 }
 
 export default function RootLayout() {
-  const [loaded, failed] = useFonts({ Poppins_400Regular, Poppins_500Medium, Poppins_600SemiBold, Poppins_700Bold, Poppins_800ExtraBold, Poppins_900Black, Outfit_900Black });
+  const [loaded, failed] = useFonts({ Poppins_400Regular, Poppins_500Medium, Poppins_600SemiBold, Poppins_700Bold, Poppins_800ExtraBold, Outfit_800ExtraBold });
   if (!loaded && !failed) return null;
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>

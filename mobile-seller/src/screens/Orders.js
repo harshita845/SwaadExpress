@@ -26,13 +26,13 @@ export default function Orders({ returns = false }) {
         query={query} onPage={(page) => setFilters({ page })} onRow={(o) => router.push(`/orders/${o._id}`)} empty={<Empty title={returns ? "No returns here" : "No orders here"} />}
         filters={<SearchBox value={f.q} onChange={(q) => setFilters({ q })} placeholder="Order number" />}
         columns={[
-          { title: "Order", w: 180, cell: (o) => <Text size={14} weight={600}>{o.orderNumber}</Text> },
-          { title: "Placed", w: 170, cell: (o) => formatDateTime(o.createdAt) },
-          { title: "Items", right: true, w: 70, cell: (o) => o.items.reduce((n, i) => n + i.quantity, 0) },
+          { title: "Order", w: 136, cell: (o) => <Text size={14} weight={600}>{o.orderNumber}</Text> },
+          { title: "Placed", w: 120, cell: (o) => formatDateTime(o.createdAt) },
+          { title: "Items", right: true, cell: (o) => o.items.reduce((n, i) => n + i.quantity, 0) },
           { title: "Value", right: true, cell: (o) => money(o.subtotal) },
-          { title: "Payment", cell: (o) => PAYMENT[o.paymentMethod] },
-          { title: "Status", w: 160, cell: (o) => (returns ? <ReturnPill status={o.return.status} /> : <Pill status={o.status} />) },
-          ...(returns ? [{ title: "Refund", right: true, cell: (o) => money(o.return.refundAmount) }] : [{ title: "Rider", cell: (o) => o.rider?.name || "-" }]),
+          { title: "Payment", w: 104, cell: (o) => PAYMENT[o.paymentMethod] },
+          { title: "Status", w: 140, cell: (o) => (returns ? <ReturnPill status={o.return.status} /> : <Pill status={o.status} />) },
+          ...(returns ? [{ title: "Refund", right: true, cell: (o) => money(o.return.refundAmount) }] : [{ title: "Rider", w: 100, cell: (o) => o.rider?.name || "-" }]),
         ]}
       />
     </Page>

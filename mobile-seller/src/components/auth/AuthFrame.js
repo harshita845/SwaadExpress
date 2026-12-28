@@ -4,7 +4,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { ArrowRight, CheckCircle2, Eye, EyeOff, Headphones, Heart, Lock, Phone, ShieldCheck, Store, X } from "lucide-react-native";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, TextInput as RNTextInput, View, KeyboardAvoidingView, Platform } from "react-native";
+import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, TextInput as RNTextInput, View, KeyboardAvoidingView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, LinearGradient as SvgGradient, Path, Stop } from "react-native-svg";
 import { FALLBACK_PHONE, loadSupportPhone, telHref } from "../../api/seller";
@@ -44,7 +44,7 @@ export default function AuthFrame({ title, accent, subtitle, wide = false, child
   const heroHeight = wide ? 200 : 240;
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
       <LinearGradient colors={["#FFFDF9", "#FFF9F4", "#FFF3EC"]} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={{ flexGrow: 1, paddingBottom: 24 + insets.bottom }} keyboardShouldPersistTaps="handled">
           {/* Hero photo and curved edge */}
@@ -74,7 +74,7 @@ export default function AuthFrame({ title, accent, subtitle, wide = false, child
                 <Image source={require("../../../assets/images/logo.png")} style={{ width: "100%", height: "100%" }} contentFit="contain" accessibilityLabel="SwaadExpress Seller" />
               </View>
             </View>
-            <Text size={12} weight={900} color="#4B5563" style={{ marginTop: 12, letterSpacing: 3 }}>SELLER PARTNER</Text>
+            <Text size={12} weight={900} color="#4B5563" style={{ marginTop: 12, lineHeight: 18, letterSpacing: 3.12 }}>SELLER PARTNER</Text>
             <View style={{ width: 48, height: 4, borderRadius: 2, backgroundColor: GOLD, marginTop: 6 }} />
           </View>
 
@@ -89,11 +89,11 @@ export default function AuthFrame({ title, accent, subtitle, wide = false, child
           <View style={{ paddingHorizontal: wide ? 16 : 20, marginTop: 16, zIndex: 2 }}>
             <View style={[styles.card, wide ? { borderRadius: 24, padding: 20 } : { borderRadius: 40, padding: 24 }]}>
               <View style={{ alignItems: "center", marginBottom: 24 }}>
-                <Text align="center" style={{ fontFamily: fonts.outfit, fontSize: 28, lineHeight: 34, color: "#111827" }}>
+                <Text align="center" style={{ fontFamily: fonts.outfit, fontSize: 28, lineHeight: 35, letterSpacing: -0.7, color: "#111827" }}>
                   {title}
-                  {accent ? <Text style={{ fontFamily: fonts.outfit, fontSize: 28, lineHeight: 34 }} color={GOLD}>{` ${accent}`}</Text> : null}
+                  {accent ? <Text style={{ fontFamily: fonts.outfit, fontSize: 28, lineHeight: 35, letterSpacing: -0.7 }} color={GOLD}>{` ${accent}`}</Text> : null}
                 </Text>
-                {subtitle ? <Text size={14} weight={500} color="#64748B" align="center" style={{ marginTop: 8, maxWidth: wide ? 512 : 270 }}>{subtitle}</Text> : null}
+                {subtitle ? <Text size={14} weight={500} color="#64748B" align="center" style={{ marginTop: 8, lineHeight: 22.75, maxWidth: wide ? 512 : 270 }}>{subtitle}</Text> : null}
               </View>
               {children}
             </View>
@@ -102,11 +102,11 @@ export default function AuthFrame({ title, accent, subtitle, wide = false, child
           {/* Footer and terms */}
           <View style={{ alignItems: "center", paddingHorizontal: 16, marginTop: 20, gap: 12 }}>
             {footer ? <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center" }}>{footer}</View> : null}
-            <Text size={12} weight={500} color="#6B7280" align="center">
+            <Text size={12} weight={500} color="#6B7280" align="center" style={{ lineHeight: 19.5 }}>
               {"By continuing, you agree to SwaadExpress's\n"}
-              <Text size={12} weight={700} color={GOLD} style={{ textDecorationLine: "underline" }} onPress={() => openSite("/seller/terms")}>Terms of Service</Text>
+              <Text size={12} weight={700} color={GOLD} style={{ lineHeight: 19.5, textDecorationLine: "underline" }} onPress={() => openSite("/seller/terms")}>Terms of Service</Text>
               {" & "}
-              <Text size={12} weight={700} color={GOLD} style={{ textDecorationLine: "underline" }} onPress={() => openSite("/seller/privacy")}>Privacy Policy</Text>
+              <Text size={12} weight={700} color={GOLD} style={{ lineHeight: 19.5, textDecorationLine: "underline" }} onPress={() => openSite("/seller/privacy")}>Privacy Policy</Text>
             </Text>
           </View>
 
@@ -135,7 +135,7 @@ export default function AuthFrame({ title, accent, subtitle, wide = false, child
 const Trust = ({ icon: Icon, label }) => (
   <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
     <View style={styles.trustIcon}><Icon size={14} color={GOLD} /></View>
-    <Text size={10} weight={900} color="#9CA3AF" style={{ letterSpacing: 1 }}>{label}</Text>
+    <Text size={10} weight={900} color="#9CA3AF" style={{ letterSpacing: 0.5 }}>{label}</Text>
   </View>
 );
 
@@ -158,7 +158,7 @@ const Faq = ({ q, a }) => (
 
 const Label = ({ children }) => (
   <Text size={11} weight={900} color={GOLD} style={{ letterSpacing: 2, paddingHorizontal: 4 }}>
-    {children} <Text size={11} color="#EF4444">*</Text>
+    {children} <Text size={11} weight={900} color="#EF4444">*</Text>
   </Text>
 );
 
@@ -172,7 +172,7 @@ export function PhoneInputField({ label = "Mobile Number", value, onChange, onBl
       <Label>{label.toUpperCase()}</Label>
       <View style={[styles.box, focused && styles.boxFocus, error && styles.boxError]}>
         <Image source={{ uri: "https://flagcdn.com/w40/in.png" }} style={{ width: 20, height: 14, borderRadius: 2 }} />
-        <Text size={16} weight={700} color="#1F2937" style={{ marginLeft: 8 }}>+91</Text>
+        <Text size={16} weight={700} color="#1F2937" style={{ marginLeft: 8, letterSpacing: -0.4 }}>+91</Text>
         <View style={styles.divider} />
         <RNTextInput
           ref={inputRef}
@@ -193,7 +193,7 @@ export function PhoneInputField({ label = "Mobile Number", value, onChange, onBl
           placeholder="00000 00000"
           placeholderTextColor="#D1D5DB"
           accessibilityLabel={label}
-          style={[styles.boxInput, { fontFamily: fonts[700], letterSpacing: 1.5 }]}
+          style={[styles.boxInput, value ? { fontFamily: fonts[700], letterSpacing: 0.8 } : { fontFamily: fonts[400], letterSpacing: 1.6 }]}
         />
         {value.length > 0 ? (
           valid ? <CheckCircle2 size={20} color="#10B981" strokeWidth={2.5} /> : (
@@ -236,7 +236,7 @@ export function PasswordInputField({ label = "Password", value, onChange, onBlur
           placeholder={placeholder}
           placeholderTextColor="#D1D5DB"
           accessibilityLabel={label}
-          style={[styles.boxInput, { fontFamily: fonts[600] }]}
+          style={[styles.boxInput, { fontFamily: value ? fonts[600] : fonts[400] }]}
         />
         <Pressable accessibilityLabel={show ? "Hide password" : "Show password"} hitSlop={8} onPress={() => setShow(!show)}>
           {show ? <EyeOff size={16} color="#9CA3AF" /> : <Eye size={16} color="#9CA3AF" />}
@@ -271,7 +271,8 @@ const styles = StyleSheet.create({
   supportBtn: { position: "absolute", right: 20, zIndex: 3, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: "rgba(0,0,0,0.3)" },
   badge: { width: 112, height: 112, borderRadius: 56, backgroundColor: "#FFFFFF", borderWidth: 4, borderColor: "#FFFFFF", padding: 6, shadowColor: "#000", shadowOpacity: 0.12, shadowRadius: 16, shadowOffset: { width: 0, height: 12 }, elevation: 8 },
   badgeInner: { flex: 1, borderRadius: 999, backgroundColor: "#0B0B0B", overflow: "hidden" },
-  card: { backgroundColor: "rgba(255,255,255,0.97)", borderWidth: 1, borderColor: "#FFFFFF", shadowColor: "#000", shadowOpacity: 0.06, shadowRadius: 22, shadowOffset: { width: 0, height: 15 }, elevation: 3 },
+  // A solid white: Android shows the elevation shadow through a see-through one.
+  card: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#FFFFFF", shadowColor: "#000", shadowOpacity: 0.06, shadowRadius: 22, shadowOffset: { width: 0, height: 15 }, elevation: 3 },
   trustIcon: { width: 20, height: 20, borderRadius: 10, borderWidth: 1, borderColor: "rgba(140,105,20,0.3)", alignItems: "center", justifyContent: "center" },
   contact: { flexDirection: "row", alignItems: "center", gap: 10, padding: 12, borderRadius: 16, backgroundColor: "#F9FAFB", borderWidth: 1, borderColor: "#F3F4F6" },
   contactIcon: { width: 32, height: 32, borderRadius: 12, alignItems: "center", justifyContent: "center" },

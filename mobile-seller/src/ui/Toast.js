@@ -1,10 +1,12 @@
 // The web's sonner toasts: top of the screen, below the header on phones, a few seconds each.
 import { CheckCircle2, Info, XCircle } from "lucide-react-native";
 import { useCallback, useEffect, useState } from "react";
-import { Animated, Pressable, StyleSheet, View } from "react-native";
+import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Text from "./Text";
-import { colors, green, red, shadowLg, slate } from "./theme";
+import { shadowLg } from "./theme";
+
+// sonner sets its own font stack on the web (ui-sans-serif, system-ui, ...): toasts use the phone's own
+// font, not the app's. Hence RN's Text here, with fontWeight working as usual.
 
 let push = null;
 let nextId = 1;
@@ -15,7 +17,16 @@ export const toast = {
   info: (title, options) => show("info", title, options),
 };
 
-const ICON = { success: [CheckCircle2, green[600]], error: [XCircle, red[600]], info: [Info, slate[600]] };
+const ICON = { success: CheckCircle2, error: XCircle, info: Info };
+// sonner's richColors, as in the website's <Toaster richColors />
+const RICH = {
+  default: { bg: "#ffffff", border: "#ededed", fg: "#171717" },
+  loading: { bg: "#ffffff", border: "#ededed", fg: "#171717" },
+  success: { bg: "#ecfdf3", border: "#bffcd9", fg: "#008a2e" },
+  error: { bg: "#fff0f0", border: "#ffe0e1", fg: "#e60000" },
+  info: { bg: "#f0f8ff", border: "#d3e0fd", fg: "#0973dc" },
+  warning: { bg: "#fffcf0", border: "#fdf5d3", fg: "#dc7609" },
+};
 
 function Item({ item, onDone }) {
   const [fade] = useState(() => new Animated.Value(0));
@@ -24,14 +35,15 @@ function Item({ item, onDone }) {
     const timer = setTimeout(() => Animated.timing(fade, { toValue: 0, duration: 160, useNativeDriver: true }).start(() => onDone(item.id)), 4000);
     return () => clearTimeout(timer);
   }, [fade, item.id, onDone]);
-  const [Icon, tint] = ICON[item.kind];
+  const Icon = ICON[item.kind];
+  const c = RICH[item.kind];
   return (
     <Animated.View style={{ opacity: fade, transform: [{ translateY: fade.interpolate({ inputRange: [0, 1], outputRange: [-8, 0] }) }] }}>
-      <Pressable onPress={() => onDone(item.id)} style={styles.toast} accessibilityRole="alert">
-        <Icon size={18} color={tint} />
+      <Pressable onPress={() => onDone(item.id)} style={[styles.toast, { backgroundColor: c.bg, borderColor: c.border }]} accessibilityRole="alert">
+        <Icon size={18} color={c.fg} />
         <View style={{ flex: 1 }}>
-          <Text size={13} weight={600}>{item.title}</Text>
-          {item.description ? <Text size={12} color={slate[600]}>{item.description}</Text> : null}
+          <Text style={[styles.title, { color: c.fg }]}>{item.title}</Text>
+          {item.description ? <Text style={[styles.desc, { color: c.fg }]}>{item.description}</Text> : null}
         </View>
       </Pressable>
     </Animated.View>
@@ -59,5 +71,7 @@ export function ToastHost() {
 
 const styles = StyleSheet.create({
   host: { position: "absolute", left: 16, right: 16, gap: 8, zIndex: 1000, elevation: 1000 },
-  toast: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: colors.card, borderRadius: 10, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 14, paddingVertical: 12, ...shadowLg },
+  toast: { flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 8, borderWidth: 1, paddingHorizontal: 16, paddingVertical: 14, ...shadowLg },
+  title: { fontSize: 13, lineHeight: 19.5, fontWeight: "500" },
+  desc: { fontSize: 13, lineHeight: 19.5, marginTop: 2, opacity: 0.9 },
 });
