@@ -114,11 +114,14 @@ function maskToken(token) {
     return `${trimmed.slice(0, 12)}...${trimmed.slice(-6)}`;
 }
 
+// An order loaded with its customer or restaurant holds the whole record: its room is the one of its id.
+const idOf = (ref) => String(ref?._id ?? ref);
+
 const roomNames = {
-    restaurant: (id) => `restaurant:${String(id)}`,
-    user: (id) => `user:${String(id)}`,
-    delivery: (id) => `delivery:${String(id)}`,
-    seller: (id) => `seller:${String(id)}`,
+    restaurant: (ref) => `restaurant:${idOf(ref)}`,
+    user: (ref) => `user:${idOf(ref)}`,
+    delivery: (ref) => `delivery:${idOf(ref)}`,
+    seller: (ref) => `seller:${idOf(ref)}`,
     tracking: (orderId) => `tracking:${String(orderId)}`
 };
 
@@ -322,11 +325,14 @@ export const initSocket = async (server) => {
                 status: data.status || 'on_the_way',
             };
 
-            // Send polyline/eta only every 30 seconds (they're large and change rarely)
-            const lastPolyTS = _lastPolylineBroadcast[data.orderId] || 0;
-            if (now - lastPolyTS >= 30000) {
-                _lastPolylineBroadcast[data.orderId] = now;
-                if (data.polyline) trackingPayload.polyline = data.polyline;
+            // The polyline is large and changes rarely: a new road goes out at once (after pickup the customer
+            // needs the way to the door), the same road again only every 30 seconds.
+            const last = _lastPolylineBroadcast[data.orderId] || { at: 0 };
+            if ((data.polyline && data.polyline !== last.polyline) || now - last.at >= 30000) {
+                if (data.polyline) {
+                    _lastPolylineBroadcast[data.orderId] = { at: now, polyline: data.polyline };
+                    trackingPayload.polyline = data.polyline;
+                }
                 if (data.eta != null && data.eta !== '') trackingPayload.eta = data.eta;
             }
 

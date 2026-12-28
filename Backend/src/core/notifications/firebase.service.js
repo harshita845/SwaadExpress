@@ -194,17 +194,22 @@ const buildMessagePayload = (payload = {}, token) => {
     // Always include the text in data so the frontend can retrieve it even if 'notification' block is stripped or missing
     if (!data.title) data.title = notification.title;
     if (!data.body) data.body = notification.body;
+    // The native apps show `message` as the text of a data-only push; without it customers see the title alone.
+    if (payload.dataOnly && !data.message) data.message = notification.body;
 
     message.data = data;
 
     message.android = {
         priority: 'high',
-        notification: {
-            channel_id: 'default',
-            // sound: 'default',
-            default_vibrate_timings: true,
-            default_light_settings: true
-        }
+        // A notification block here would turn a data-only push into a normal one without title and text.
+        ...(payload.dataOnly ? {} : {
+            notification: {
+                channel_id: 'default',
+                // sound: 'default',
+                default_vibrate_timings: true,
+                default_light_settings: true
+            }
+        })
     };
 
     message.webpush = {
@@ -325,7 +330,46 @@ export const listOwnerPushDevices = async ({ ownerType, ownerId } = {}) => {
     return Array.isArray(doc?.pushDevices) ? doc.pushDevices : [];
 };
 
-export const upsertOwnerPushDevice = async ({
+/**
+ * A device belongs to the account that is logged in on it now. A phone that moved to another restaurant without
+ * a clean logout (session ended, app data cleared) stayed on the old account as well: the old restaurant's orders
+ * rang on it, and answering them failed with "Order not found". Only accounts of the same app are touched, since
+ * one browser can be a customer, a restaurant and a rider at the same time.
+ */
+export const releaseDeviceFromOthers = async ({ ownerType, ownerId, fcmToken, voipToken } = {}) => {
+    const model = getOwnerModel(ownerType);
+    const fcm = sanitizeString(fcmToken);
+    const voip = sanitizeString(voipToken);
+    if (!model || !ownerId || (!fcm && !voip)) return;
+    const devices = [...(fcm ? [{ fcmToken: fcm }] : []), ...(voip ? [{ voipToken: voip }] : [])];
+    await model.updateMany(
+        {
+            _id: { $ne: ownerId },
+            $or: [
+                ...(fcm ? [{ fcmTokens: fcm }, { fcmTokenMobile: fcm }] : []),
+                { pushDevices: { $elemMatch: { $or: devices } } },
+            ],
+        },
+        { $pull: { ...(fcm ? { fcmTokens: fcm, fcmTokenMobile: fcm } : {}), pushDevices: { $or: devices } } },
+    );
+};
+
+/**
+ * The functions below read the account, change it and save it. Two of them at the same moment (the apps register
+ * twice at login, a shop logs in on two phones) start from the same copy, and the second save is refused: that phone
+ * then never rang, or went on ringing after its logout. The refused one starts over from what is saved now.
+ */
+const startOverIfChanged = (work) => async (...args) => {
+    for (let tries = 1; ; tries += 1) {
+        try {
+            return await work(...args);
+        } catch (error) {
+            if (error?.name !== 'VersionError' || tries >= 10) throw error;
+        }
+    }
+};
+
+export const upsertOwnerPushDevice = startOverIfChanged(async ({
     ownerType,
     ownerId,
     fcmToken,
@@ -386,10 +430,11 @@ export const upsertOwnerPushDevice = async ({
     }
 
     await doc.save();
+    await releaseDeviceFromOthers({ ownerType, ownerId, fcmToken: normalizedFcmToken, voipToken: normalizedVoipToken });
     return { success: true, data: nextDevice };
-};
+});
 
-export const upsertFirebaseDeviceToken = async ({ ownerType, ownerId, token, platform = 'web' }) => {
+export const upsertFirebaseDeviceToken = startOverIfChanged(async ({ ownerType, ownerId, token, platform = 'web' }) => {
     const normalizedToken = sanitizeString(token);
     console.log(`[FCM-DEBUG] upsertFirebaseDeviceToken: ownerType=${ownerType}, ownerId=${ownerId}, platform=${platform}, tokenPreview=${normalizedToken?.slice(0, 10)}...`);
 
@@ -424,11 +469,12 @@ export const upsertFirebaseDeviceToken = async ({ ownerType, ownerId, token, pla
     doc[field] = tokens;
 
     await doc.save();
+    await releaseDeviceFromOthers({ ownerType, ownerId, fcmToken: normalizedToken });
     console.log(`[FCM-DEBUG] upsert - Token list updated. New count: ${tokens.length}`);
     return { success: true };
-};
+});
 
-export const removeFirebaseDeviceToken = async ({ ownerType, ownerId, token, platform }) => {
+export const removeFirebaseDeviceToken = startOverIfChanged(async ({ ownerType, ownerId, token, platform }) => {
     const normalizedToken = sanitizeString(token);
     if (!ownerType || !ownerId || !normalizedToken) {
         throw new Error('ownerType, ownerId, and token are required.');
@@ -462,9 +508,9 @@ export const removeFirebaseDeviceToken = async ({ ownerType, ownerId, token, pla
 
     await doc.save();
     return { success: true };
-};
+});
 
-export const removeOwnerPushDevice = async ({ ownerType, ownerId, fcmToken, voipToken, deviceId } = {}) => {
+export const removeOwnerPushDevice = startOverIfChanged(async ({ ownerType, ownerId, fcmToken, voipToken, deviceId } = {}) => {
     const normalizedFcmToken = sanitizeString(fcmToken);
     const normalizedVoipToken = sanitizeString(voipToken);
     const normalizedDeviceId = sanitizeString(deviceId);
@@ -494,7 +540,7 @@ export const removeOwnerPushDevice = async ({ ownerType, ownerId, fcmToken, voip
 
     await doc.save();
     return { success: true };
-};
+});
 
 /**
  * Marks which app a push is for (data.audience: user | restaurant | delivery | admin).

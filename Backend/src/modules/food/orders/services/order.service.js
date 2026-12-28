@@ -1227,10 +1227,20 @@ export async function updateOrderStatusRestaurant(
     ...identity,
     restaurantId: new mongoose.Types.ObjectId(restaurantId),
   });
-  if (!order) throw new NotFoundError("Order not found");
+  if (!order) {
+    // Say why: the answer did not count, and the order is still open at its own restaurant.
+    const elsewhere = identity && (await FoodOrder.exists(identity));
+    throw new NotFoundError(elsewhere ? "This order belongs to another restaurant, so your answer was not used" : "Order not found");
+  }
   const from = order.orderStatus;
   if (!isStatusAdvance(from, orderStatus)) {
-      throw new ValidationError(`Current order status '${from}' is further ahead than '${orderStatus}'. Order cannot be moved backwards.`);
+      throw new ValidationError(
+        String(from).includes("cancel")
+          ? "This order was already cancelled"
+          : ["confirmed", "preparing"].includes(orderStatus)
+            ? "This order was already accepted"
+            : `Current order status '${from}' is further ahead than '${orderStatus}'. Order cannot be moved backwards.`
+      );
   }
   order.orderStatus = orderStatus;
   pushStatusHistory(order, {
@@ -1732,7 +1742,7 @@ export async function assignDeliveryPartnerAdmin(
           const payload = { orderMongoId: order._id.toString(), orderId: order._id.toString(), orderStatus: order.orderStatus, dispatchStatus: order.dispatch?.status };
           io.to(rooms.delivery(deliveryPartnerId)).emit('order_status_update', payload);
           io.to(rooms.restaurant(order.restaurantId)).emit('order_status_update', payload);
-          io.to(rooms.user(order.userId)).emit('order_status_update', payload);
+          io.to(rooms.user(order.userId)).emit('order_status_update', { ...payload, ...deliveryService.RIDER_FOUND });
           io.to('all_delivery').emit('order_claimed', { orderId: order._id.toString(), claimedBy: deliveryPartnerId });
       }
 

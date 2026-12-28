@@ -1,4 +1,4 @@
-import { FoodRestaurant } from '../../restaurant/models/restaurant.model.js';
+import { FoodRestaurant, PRIVATE_FIELDS } from '../../restaurant/models/restaurant.model.js';
 import { FoodItem } from '../../admin/models/food.model.js';
 import { FoodCategory } from '../../admin/models/category.model.js';
 import { getDrivingDistances } from '../../../../services/googleMaps.service.js';
@@ -83,7 +83,7 @@ export const searchUnified = async (query = {}, options = {}) => {
                 { restaurantName: { $regex: regex } },
                 { cuisines: { $regex: regex } }
             ]
-        }).limit(limit * 2).lean();
+        }).limit(limit * 2).select(PRIVATE_FIELDS).lean();
 
         matchedRestaurants.forEach(r => {
             restaurantIds.add(r._id.toString());
@@ -115,7 +115,7 @@ export const searchUnified = async (query = {}, options = {}) => {
             const rsForFoods = await FoodRestaurant.find({
                 ...restaurantFilter,
                 _id: { $in: uniqueRestIds.map(id => new mongoose.Types.ObjectId(id)) }
-            }).lean();
+            }).select(PRIVATE_FIELDS).lean();
 
             const rsMap = new Map();
             rsForFoods.forEach(r => {
@@ -150,6 +150,7 @@ export const searchUnified = async (query = {}, options = {}) => {
         const allMatching = await FoodRestaurant.find(restaurantFilter)
             .sort({ rating: -1, createdAt: -1 })
             .limit(limit * 2)
+            .select(PRIVATE_FIELDS)
             .lean();
             
         allMatching.forEach(r => {
@@ -246,7 +247,7 @@ export const searchUnified = async (query = {}, options = {}) => {
                 }
             });
             
-            drivingDistances = await getDrivingDistances(origin, dests);
+            drivingDistances = await getDrivingDistances(origin, dests, { list: true });
         } catch (err) {
             console.error('[Search-Service] Google Maps API error:', err.message);
         }

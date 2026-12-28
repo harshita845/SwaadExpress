@@ -848,7 +848,7 @@ test('a product description reaches the customer cards, the product page, the se
 
 test('a shop phone registered for ringing is found when a new order must ring', opts, async () => {
     const seller = await newSeller();
-    await ok('POST', '/seller/push-token', { token: seller.token, body: { token: 'ring-token-0123456789', platform: 'android', deviceId: 'phone-1', nativeAlert: true } });
+    await ok('POST', '/seller/push-token', { token: seller.token, body: { token: 'ring-token-0123456789', platform: 'mobile', deviceId: 'phone-1', nativeAlert: true } });
     const { listOwnerUrgentPushTargets } = await import('../src/core/notifications/voip.service.js');
     const targets = await listOwnerUrgentPushTargets({ ownerType: 'SELLER', ownerId: String(seller.id) });
     assert.deepEqual(targets.nativeAlertTokens, ['ring-token-0123456789']);

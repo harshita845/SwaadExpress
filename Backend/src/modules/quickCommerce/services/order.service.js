@@ -33,6 +33,9 @@ export function moveOrder(filter, from, status, { set = {}, byRole = 'SYSTEM', n
     ).lean();
 }
 
+/** After the shop's own step: its other open phones and tabs show it too, without a message on the screen. */
+const tellShop = (order) => emit(rooms.seller(order.sellerId), 'grocery_order_update', { orderId: String(order._id), status: order.status });
+
 /* ---------- cancelling ---------- */
 
 /** Cancels, puts the stock back and refunds to the wallet, all or nothing. Null if it was too late. */
@@ -98,7 +101,7 @@ export async function cancelOrder(orderId, { from, byRole, reason, filter = {} }
     }
     if (byRole !== 'SELLER') {
         await notify({ ...about, ownerType: 'SELLER', ownerId: order.sellerId, title: 'Order cancelled', body: `${order.orderNumber}: ${reason}` });
-    }
+    } else tellShop(order);
     if (order.dispatch.deliveryPartnerId) {
         await notify({
             ...about, ownerType: 'DELIVERY_PARTNER', ownerId: order.dispatch.deliveryPartnerId, type: 'grocery_job_cancelled',
@@ -170,6 +173,7 @@ export async function acceptOrder(sellerId, orderId) {
     }
     // Other phones of the same shop stop ringing.
     cancelNativeOrderAlert({ ownerType: 'SELLER', ownerIds: [order.sellerId], orderId: order._id, reason: 'accepted' });
+    tellShop(order);
     await notify({ ownerType: 'USER', ownerId: order.userId, orderId, title: 'Order accepted', body: `The shop is packing ${order.orderNumber}.`, data: { status: ACCEPTED } });
     // The timer would pick it up anyway; doing it now saves the rider a few seconds.
     sendOffers('delivery', order._id).catch((err) => logger.warn(`Grocery offers failed for ${order._id}: ${err.message}`));
@@ -182,6 +186,7 @@ export async function packOrder(sellerId, orderId) {
         must(await GroceryOrder.exists({ _id: orderId, sellerId }), 'Order');
         throw new ConflictError('Only an accepted order can be marked as packed');
     }
+    tellShop(order);
     const data = { status: PACKED };
     await notify({ ownerType: 'USER', ownerId: order.userId, orderId, title: 'Order packed', body: `${order.orderNumber} is packed and ready for the rider.`, data });
     if (order.dispatch.deliveryPartnerId) {

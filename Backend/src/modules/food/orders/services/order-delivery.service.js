@@ -20,6 +20,7 @@ import {
 import { buildPaginatedResult, buildPaginationOptions } from '../../../../utils/helpers.js';
 import { logger } from '../../../../utils/logger.js';
 import { getIO, rooms } from '../../../../config/socket.js';
+import { cancelNativeOrderAlert } from '../../../../core/notifications/orderAlert.service.js';
 import { getFirebaseDB } from '../../../../config/firebase.js';
 import { fetchPolyline } from '../utils/googleMaps.js';
 import * as foodTransactionService from './foodTransaction.service.js';
@@ -135,6 +136,9 @@ export async function getPartnerCashCapacity(deliveryPartnerId) {
   };
 }
 
+/** What the customer reads when a rider has taken the order. */
+export const RIDER_FOUND = { title: 'Delivery partner assigned', message: 'A delivery partner has accepted your order.' };
+
 function emitOrderUpdate(order, deliveryPartnerId, options = {}) {
   const shouldSendMilestonePush = options?.sendMilestonePush !== false;
   try {
@@ -163,8 +167,10 @@ function emitOrderUpdate(order, deliveryPartnerId, options = {}) {
     // Only send push notifications for key delivery milestones when explicitly allowed.
     if (!shouldSendMilestonePush) return;
 
-    // Only send push notifications for key delivery milestones
-    const status = order.orderStatus;
+    // Only send push notifications for key delivery milestones. At the customer's door the order itself still
+    // says picked_up; only deliveryState knows that the rider has arrived.
+    const atDoor = order.orderStatus === 'picked_up' && order.deliveryState?.status === 'reached_drop';
+    const status = atDoor ? 'reached_drop' : order.orderStatus;
     if (!['picked_up', 'reached_drop', 'delivered'].includes(status)) return;
 
     let userTitle = '';
@@ -561,6 +567,10 @@ export async function acceptOrderDelivery(orderId, deliveryPartnerId) {
 
   const responseOrder = sanitizeOrderForExternal(order);
 
+  void dispatchService.releaseOtherOffers(deliveryPartnerId).catch((error) =>
+    logger.error(`Sharing the other offers of rider ${deliveryPartnerId} failed: ${error?.message || error}`),
+  );
+
   void (async () => {
     try {
       const rest = order.restaurantId;
@@ -622,7 +632,8 @@ export async function acceptOrderDelivery(orderId, deliveryPartnerId) {
         };
         io.to(rooms.delivery(deliveryPartnerId)).emit('order_status_update', payload);
         io.to(rooms.restaurant(order.restaurantId)).emit('order_status_update', payload);
-        io.to(rooms.user(order.userId)).emit('order_status_update', payload);
+        // With its own words: the order's status did not change, and the apps would only repeat "preparing".
+        io.to(rooms.user(order.userId)).emit('order_status_update', { ...payload, ...RIDER_FOUND });
 
         // Broadcast order_claimed to ALL online delivery partners so every popup is dismissed
         const claimedPayload = {
@@ -636,12 +647,21 @@ export async function acceptOrderDelivery(orderId, deliveryPartnerId) {
           const otherPartnerOwners = [];
           for (const offer of order.dispatch.offeredTo) {
             io.to(rooms.delivery(offer.partnerId)).emit('order_claimed', claimedPayload);
-            if (String(offer.partnerId) !== String(deliveryPartnerId)) {
+            // Who passed it, or no longer has it, needs no message about it.
+            if (offer.action === 'offered' && String(offer.partnerId) !== String(deliveryPartnerId)) {
               otherPartnerOwners.push({ ownerType: 'DELIVERY_PARTNER', ownerId: offer.partnerId });
             }
           }
           
           if (otherPartnerOwners.length > 0) {
+            // A closed app can't hear order_claimed: its phone would ring on until the 60 s are over. (The save
+            // hook in order.model.js that stops it doesn't run here, because the order is claimed atomically.)
+            void cancelNativeOrderAlert({
+              ownerType: 'DELIVERY_PARTNER',
+              ownerIds: otherPartnerOwners.map((owner) => owner.ownerId),
+              orderId: order._id.toString(),
+              reason: 'claimed',
+            });
             void notifyOwnersSafely(
               otherPartnerOwners,
               {
@@ -663,7 +683,7 @@ export async function acceptOrderDelivery(orderId, deliveryPartnerId) {
       }
 
       await notifyOwnerSafely(
-        { ownerType: 'USER', ownerId: order.userId },
+        { ownerType: 'USER', ownerId: order.userId?._id ?? order.userId },
         {
           title: `Delivery partner assigned`,
           body: `A delivery partner has accepted Order #${order.order_id || order.orderId || order._id.toString()}.`,
@@ -678,7 +698,7 @@ export async function acceptOrderDelivery(orderId, deliveryPartnerId) {
       );
 
       await notifyOwnerSafely(
-        { ownerType: 'RESTAURANT', ownerId: order.restaurantId },
+        { ownerType: 'RESTAURANT', ownerId: order.restaurantId?._id ?? order.restaurantId },
         {
           title: `Rider assigned`,
           body: `Order #${order.order_id || order.orderId || order._id.toString()} is now assigned to a delivery partner.`,
@@ -746,6 +766,10 @@ export async function passOrderOfferDelivery(orderId, deliveryPartnerId) {
     void dispatchService.tryAutoAssign(order._id, {
       attempt: Math.max(1, Number(order.dispatch?.dispatchAttempt || 1)),
     }).catch((error) => logger.error(`SmartDispatch: Auto-assign after pass failed: ${error.message}`));
+  } else {
+    void dispatchService.continueSearchWhenNobodyLeft(order._id).catch((error) =>
+      logger.error(`SmartDispatch: Next riders after pass failed: ${error.message}`),
+    );
   }
   return { orderId: String(order._id), passed: true };
 }

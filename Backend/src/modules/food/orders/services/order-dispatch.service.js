@@ -1,6 +1,6 @@
 import { getActiveGroceryJobCounts } from '../../../quickCommerce/adapters/riderLoad.js';
 import mongoose from 'mongoose';
-import { buildDeliveryAlertFields } from '../../../../core/notifications/orderAlert.service.js';
+import { buildDeliveryAlertFields, cancelNativeOrderAlert } from '../../../../core/notifications/orderAlert.service.js';
 import { FoodOrder, FoodSettings } from '../models/order.model.js';
 import { FoodRestaurant } from '../../restaurant/models/restaurant.model.js';
 import { FoodDeliveryPartner } from '../../delivery/models/deliveryPartner.model.js';
@@ -45,9 +45,8 @@ function isPointInPolygon(lat, lng, polygon) {
   return inside;
 }
 
-export async function getCapacityFullDeliveryPartnerIds() {
-  const settings = await getDeliveryMultiOrderSettings();
-  const effectiveLimit = settings.enabled ? settings.maxConcurrentOrders : 1;
+/** Rider id -> food and grocery orders the rider is delivering now. Riders without an order are not in it. */
+async function getActiveOrderCounts() {
   const [activeCounts, groceryCounts] = await Promise.all([
     FoodOrder.aggregate([
     { $match: {
@@ -64,7 +63,21 @@ export async function getCapacityFullDeliveryPartnerIds() {
   for (const { _id, count } of activeCounts) {
     counts.set(String(_id), (counts.get(String(_id)) || 0) + count);
   }
-  return new Set([...counts].filter(([, count]) => count >= effectiveLimit).map(([id]) => id));
+  return counts;
+}
+
+/** Riders with at least one order, and those of them who can't take another. */
+export async function getRiderLoad() {
+  const [settings, counts] = await Promise.all([getDeliveryMultiOrderSettings(), getActiveOrderCounts()]);
+  const effectiveLimit = settings.enabled ? settings.maxConcurrentOrders : 1;
+  return {
+    busy: new Set(counts.keys()),
+    full: new Set([...counts].filter(([, count]) => count >= effectiveLimit).map(([id]) => id)),
+  };
+}
+
+export async function getCapacityFullDeliveryPartnerIds() {
+  return (await getRiderLoad()).full;
 }
 
 function upsertPartnerOffer(order, entry) {
@@ -131,7 +144,7 @@ async function listNearbyOnlineDeliveryPartners(
   }
 
   const [rLng, rLat] = restaurant.location.coordinates;
-  const capacityFullIds = await getCapacityFullDeliveryPartnerIds();
+  const { busy: busyIds, full: capacityFullIds } = await getRiderLoad();
   const allOnline = await FoodDeliveryPartner.find({
     availabilityStatus: 'online',
     status: 'approved',
@@ -154,6 +167,7 @@ async function listNearbyOnlineDeliveryPartners(
       const entry = {
         partnerId: p._id,
         distanceKm: d,
+        busy: busyIds.has(String(p._id)),
         status: p.status,
         locationUnknown: false,
       };
@@ -169,6 +183,7 @@ async function listNearbyOnlineDeliveryPartners(
     const entry = {
       partnerId: p._id,
       distanceKm: null,
+      busy: busyIds.has(String(p._id)),
       status: p.status,
       locationUnknown: true,
     };
@@ -281,22 +296,46 @@ export async function updateDispatchSettings(dispatchMode, adminId) {
   return getDispatchSettings();
 }
 
+const DISPATCHABLE_STATUSES = ['confirmed', 'preparing', 'ready_for_pickup', 'ready', 'picked_up'];
+
+async function getRadiusTiers() {
+  const feeSettings = await FoodFeeSettings.findOne({ isActive: true }).lean();
+  const tiers = feeSettings?.dispatchRadiusTiers || [];
+  return tiers.length ? tiers : [2, 4, 6, 8, 10, 15]; // Exact tiers requested: 2, 4, 6, 8, 10, 15
+}
+
+/** Takes an offer off the phones of these riders: in the app, in the list, and the ringing card. */
+async function takeBackOffers(order, partnerIds, { claimedBy, reason }) {
+  if (!partnerIds.length) return;
+  const orderMongoId = String(order._id);
+  await removeDeliveryOffersForPartners(partnerIds, orderMongoId);
+  const io = getIO();
+  for (const partnerId of partnerIds) {
+    io?.to(rooms.delivery(partnerId)).emit('order_claimed', {
+      orderId: order.order_id || order.orderId || orderMongoId,
+      orderMongoId,
+      claimedBy,
+    });
+  }
+  void cancelNativeOrderAlert({ ownerType: 'DELIVERY_PARTNER', ownerIds: partnerIds, orderId: orderMongoId, reason });
+}
+
+/**
+ * Looks for a rider, circle by circle, one round a minute:
+ * - in the first round riders without an order are asked first; from the second round everyone with a free slot;
+ * - a rider who passed is not asked again until the search starts over;
+ * - a circle nobody can be asked in is skipped.
+ * `newRidersOnly`: somebody came online, leave the others' running offers alone.
+ * `whenNobodyLeft`: only go on if no rider still has the offer.
+ */
 export async function tryAutoAssign(orderId, options = {}) {
   let attempt = options.attempt || 1;
   const lockTimeout = 60000; // 60 seconds lock interval
 
-  const dispatchableStatuses = new Set([
-    'confirmed',
-    'preparing',
-    'ready_for_pickup',
-    'ready',
-    'picked_up',
-  ]);
-
   const order = await FoodOrder.findOneAndUpdate(
     {
       _id: new mongoose.Types.ObjectId(orderId),
-      orderStatus: { $in: Array.from(dispatchableStatuses) },
+      orderStatus: { $in: DISPATCHABLE_STATUSES },
       $or: [
         { 'dispatch.status': 'unassigned' },
         {
@@ -323,15 +362,18 @@ export async function tryAutoAssign(orderId, options = {}) {
     const isCashOrder = paymentMethod === 'cash';
     const requiredAmount = isCashOrder ? Number(order?.pricing?.total || 0) : 0;
 
+    const offersWith = (action) => new Set(
+      (order.dispatch.offeredTo || []).filter((offer) => offer.action === action).map((offer) => String(offer.partnerId)),
+    );
+    const openOffers = offersWith('offered');
+    if (options.whenNobodyLeft && openOffers.size) return order;
+
     // RADIUS EXPANSION LOGIC
-    const feeSettings = await FoodFeeSettings.findOne({ isActive: true }).lean();
-    let radiusTiers = feeSettings?.dispatchRadiusTiers || [];
-    if (!radiusTiers.length) {
-      radiusTiers = [2, 4, 6, 8, 10, 15]; // Exact tiers requested: 2, 4, 6, 8, 10, 15
-    }
+    const radiusTiers = await getRadiusTiers();
 
     // CYCLE RESTART LOGIC: If we exceeded the maximum tiers, restart the cycle from 2km
-    if (attempt > radiusTiers.length) {
+    const startsOver = attempt > radiusTiers.length;
+    if (startsOver) {
       logger.info(`[Dispatch] Order ${order._id}: All ${radiusTiers.length} tiers exhausted (attempt was ${attempt}). Restarting cycle from 2km.`);
       attempt = 1;
       order.dispatch.offeredTo = []; // Clear history so all riders get a fresh chance
@@ -339,20 +381,33 @@ export async function tryAutoAssign(orderId, options = {}) {
       await order.save();
     }
 
-    const maxKm = options.blastAll ? radiusTiers[radiusTiers.length - 1] : radiusTiers[attempt - 1];
-    order.dispatch.dispatchAttempt = attempt;
-
-    const searchOptions = {
-      maxKm,
-      requiredAmount: 0,
-      allowOverLimitFallback: true,
+    const passed = offersWith('rejected');
+    const askable = (partner) => {
+      const id = String(partner.partnerId);
+      return !passed.has(id) && !(options.newRidersOnly && openOffers.has(id));
     };
-    
-    logger.info(`[Dispatch] Order ${order._id} attempt=${attempt} maxKm=${maxKm}`);
-    const { partners } = await listNearbyOnlineDeliveryPartners(order.restaurantId, searchOptions);
+    const firstRound = !order.dispatch.offeredTo?.length && !startsOver && !options.blastAll;
 
-    // Re-broadcast to every rider in this radius each attempt, including previously offered riders.
-    const eligible = partners;
+    let maxKm;
+    let eligible = [];
+    for (;;) {
+      maxKm = options.blastAll ? radiusTiers[radiusTiers.length - 1] : radiusTiers[attempt - 1];
+      logger.info(`[Dispatch] Order ${order._id} attempt=${attempt} maxKm=${maxKm}`);
+      const { partners } = await listNearbyOnlineDeliveryPartners(order.restaurantId, {
+        maxKm,
+        requiredAmount: 0,
+        allowOverLimitFallback: true,
+      });
+      eligible = partners.filter(askable);
+      if (options.newRidersOnly && openOffers.size && !eligible.length) return order; // the round goes on
+      if (eligible.length || options.blastAll || attempt >= radiusTiers.length) break;
+      attempt += 1;
+    }
+    if (firstRound || options.newRidersOnly) {
+      const free = eligible.filter((partner) => !partner.busy);
+      if (free.length) eligible = free;
+    }
+    order.dispatch.dispatchAttempt = attempt;
 
     if (eligible.length === 0) {
       logger.info(`[Dispatch] No eligible partners in ${maxKm}km for order ${order._id} (Attempt ${attempt}). Advancing to next tier.`);
@@ -378,10 +433,25 @@ export async function tryAutoAssign(orderId, options = {}) {
 
     logger.info(`[DeliveryPopupServer] dispatch start order=${order.order_id || order._id} attempt=${attempt} riders=${eligible.length} maxKm=${maxKm} ioAvailable=${Boolean(io)} dispatchStatus=${order.dispatch?.status || 'unassigned'}`);
 
+    // Record or refresh the offers before anyone hears of them: a rider who answers at once must find theirs.
+    for (const p of eligible) {
+      upsertPartnerOffer(order, {
+        partnerId: p.partnerId,
+        at: new Date(),
+        action: 'offered',
+        allowOverLimit: Boolean(p.allowOverLimit),
+        requiredCashForOrder: Number(p.requiredCashForOrder || requiredAmount || 0),
+      });
+    }
+    order.dispatch.status = 'unassigned';
+    order.dispatch.deliveryPartnerId = null;
+    order.markModified('dispatch.offeredTo');
+    await order.save();
+
     // Broadcast to ALL eligible riders in this tier (Firebase first, socket fallback).
     logger.info(`[PM2 LOG] [Dispatch] Broadcasting order ${order._id} to ${eligible.length} riders at ${maxKm}km.`);
     const offeredAt = Date.now();
-    for (const p of eligible) {
+    await Promise.all(eligible.map(async (p) => {
       const roomName = rooms.delivery(p.partnerId);
       const eventPayload = {
         ...payload,
@@ -409,7 +479,7 @@ export async function tryAutoAssign(orderId, options = {}) {
         io.to(roomName).emit('new_order_available', eventPayload);
         logger.info(`[PM2 LOG] [Socket.IO] Emitted order ${order._id} to room ${roomName}`);
       }
-    }
+    }));
 
     // FCM Push for background/closed apps
     const notifyList = eligible.map(p => ({
@@ -439,21 +509,18 @@ export async function tryAutoAssign(orderId, options = {}) {
       logger.warn(`Push notifications failed for batch: ${err.message}`);
     }
 
-    // Record or refresh offers for every rider notified in this attempt.
-    for (const p of eligible) {
-      upsertPartnerOffer(order, {
-        partnerId: p.partnerId,
-        at: new Date(),
-        action: 'offered',
-        allowOverLimit: Boolean(p.allowOverLimit),
-        requiredCashForOrder: Number(p.requiredCashForOrder || requiredAmount || 0),
-      });
-    }
-
-    order.dispatch.status = 'unassigned';
-    order.dispatch.deliveryPartnerId = null;
-    order.markModified('dispatch.offeredTo');
-    await order.save();
+    // Answers may come in while the messages are still going out: no phone may ring for an offer that is gone.
+    const current = await FoodOrder.findById(order._id).select('orderStatus dispatch').lean();
+    const isOpen = current?.dispatch?.status === 'unassigned' && DISPATCHABLE_STATUSES.includes(current.orderStatus);
+    const takenBy = String(current?.dispatch?.deliveryPartnerId || '');
+    const stillAsked = new Set(
+      (isOpen ? current.dispatch.offeredTo : []).filter((offer) => offer.action === 'offered').map((offer) => String(offer.partnerId)),
+    );
+    const late = eligible.map((p) => String(p.partnerId)).filter((id) => id !== takenBy && !stillAsked.has(id));
+    await takeBackOffers(order, late, isOpen
+      ? { claimedBy: 'shared', reason: 'closed' }
+      : { claimedBy: takenBy || 'cancelled', reason: 'claimed' });
+    if (!isOpen) return order;
 
     // Re-check in 60s if no one accepts
     await addOrderJob({
@@ -469,6 +536,65 @@ export async function tryAutoAssign(orderId, options = {}) {
       $unset: { 'dispatch.dispatchingAt': '' },
     });
   }
+}
+
+/** Everyone who was asked has passed: ask the next riders now instead of when the minute is over. */
+export async function continueSearchWhenNobodyLeft(orderId) {
+  const radiusTiers = await getRadiusTiers();
+  for (let i = 0; i < 20; i += 1) {
+    const order = await FoodOrder.findById(orderId).select('dispatch').lean();
+    if (order?.dispatch?.status !== 'unassigned') return;
+    if ((order.dispatch.offeredTo || []).some((offer) => offer.action === 'offered')) return;
+    if (!order.dispatch.dispatchingAt) {
+      const attempt = Number(order.dispatch.dispatchAttempt || 1) + 1;
+      // After the widest circle the running timer starts the search over and asks everyone again.
+      if (attempt <= radiusTiers.length) await tryAutoAssign(orderId, { attempt, whenNobodyLeft: true });
+      return;
+    }
+    // This round's messages are still going out.
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+}
+
+/**
+ * A rider has just taken an order. Their other open offers go to riders who have none yet, so orders that
+ * come in together are spread. They keep an offer no free rider has; at their limit they keep none.
+ * The next round asks them again.
+ */
+export async function releaseOtherOffers(riderId) {
+  const rider = String(riderId);
+  const [{ busy, full }, online] = await Promise.all([
+    getRiderLoad(),
+    FoodDeliveryPartner.distinct('_id', { availabilityStatus: 'online', status: 'approved' }),
+  ]);
+  const free = new Set(online.map(String).filter((id) => id !== rider && !busy.has(id)));
+  const letsGo = (otherIds) => full.has(rider) || otherIds.some((id) => free.has(String(id)));
+
+  const partnerId = new mongoose.Types.ObjectId(rider);
+  const openToRider = {
+    'dispatch.status': 'unassigned',
+    orderStatus: { $in: DISPATCHABLE_STATUSES },
+    'dispatch.offeredTo': { $elemMatch: { partnerId, action: 'offered' } },
+  };
+  const orders = await FoodOrder.find(openToRider).select('order_id orderId dispatch.offeredTo').lean();
+  await Promise.all(orders.map(async (order) => {
+    const others = order.dispatch.offeredTo
+      .filter((offer) => offer.action === 'offered' && String(offer.partnerId) !== rider)
+      .map((offer) => offer.partnerId);
+    if (!letsGo(others)) return;
+    const released = await FoodOrder.updateOne(
+      { _id: order._id, ...openToRider },
+      { $set: { 'dispatch.offeredTo.$[offer].action': 'timeout' } },
+      { arrayFilters: [{ 'offer.partnerId': partnerId, 'offer.action': 'offered' }] },
+    );
+    if (!released.modifiedCount) return;
+    await takeBackOffers(order, [rider], { claimedBy: 'shared', reason: 'closed' });
+    if (!others.length) await continueSearchWhenNobodyLeft(order._id);
+  }));
+
+  // Loaded on use: grocery dispatch itself uses this file.
+  const { releaseGroceryOffers } = await import('../../../quickCommerce/services/dispatch.service.js');
+  await releaseGroceryOffers(rider, letsGo);
 }
 
 export async function processDispatchTimeout(orderId, partnerId, options = {}) {
@@ -540,11 +666,7 @@ async function resendDeliveryNotificationForOrder(order, options = {}) {
     throw new ValidationError('A delivery partner has already accepted this order.');
   }
 
-  const feeSettings = await FoodFeeSettings.findOne({ isActive: true }).lean();
-  let radiusTiers = feeSettings?.dispatchRadiusTiers || [];
-  if (!radiusTiers.length) {
-    radiusTiers = [2, 4, 6, 8, 10, 15];
-  }
+  const radiusTiers = await getRadiusTiers();
   const maxZoneRadius = radiusTiers[radiusTiers.length - 1];
 
   const paymentMethod = String(order.payment?.method || 'cash').toLowerCase();

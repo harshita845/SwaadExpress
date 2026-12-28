@@ -49,7 +49,7 @@ async function takeCoupon(coupon, userId, checkoutId, session) {
 
 /** What the app needs to open the payment window, or to go straight to the success page. */
 async function checkoutView(checkout, user = null) {
-    const orders = await GroceryOrder.find({ checkoutId: checkout._id }).select('orderNumber sellerId status pricing').lean();
+    const orders = await GroceryOrder.find({ checkoutId: checkout._id }).select('orderNumber sellerId status pricing cancelReason refundedAmount').lean();
     const awaiting = checkout.payment.status === 'created';
     return {
         checkoutId: checkout._id,

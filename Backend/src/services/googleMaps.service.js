@@ -7,20 +7,49 @@ if (config.redisEnabled && config.redisUrl) {
     redisClient = new Redis(config.redisUrl);
 }
 
+// Each process also remembers distances itself (with or without Redis), so a list that is
+// opened again is answered at once and Google is not asked the same thing twice.
+const MEMORY_MS = 60 * 60 * 1000;
+const MEMORY_MAX = 10000;
+const memory = new Map();
+
+const recall = (key) => {
+    const hit = memory.get(key);
+    if (!hit) return null;
+    if (hit.until > Date.now()) return hit.info;
+    memory.delete(key);
+    return null;
+};
+
+const remember = (key, info) => {
+    memory.delete(key);
+    memory.set(key, { info, until: Date.now() + MEMORY_MS });
+    if (memory.size > MEMORY_MAX) memory.delete(memory.keys().next().value);
+};
+
+// A list of restaurants does not wait longer than this for Google.
+const LIST_WAIT_MS = 1500;
+// About 10 metres: the phone's position is never exactly the same twice.
+const nearby = (value) => Math.round(Number(value) * 10000) / 10000;
+
 /**
  * Calculates the driving distance between a single origin and multiple destinations
  * using the Google Maps Distance Matrix API.
  * Uses Redis caching to minimize API calls (caches for 24 hours).
  *
- * @param {Object} origin { lat, lng }
+ * @param {Object} from { lat, lng }
  * @param {Array<Object>} destinations [{ id, lat, lng }]
+ * @param {Object} [options]
+ * @param {boolean} [options.list] distances only shown in a list: the position is taken to about
+ *   10 metres, and a slow answer from Google is left out this time (it is there the next time).
  * @returns {Promise<Map<string, Object>>} Map of destination ID to distance info
  */
-export async function getDrivingDistances(origin, destinations) {
+export async function getDrivingDistances(from, destinations, { list = false } = {}) {
     const resultMap = new Map();
-    if (!origin || !origin.lat || !origin.lng || !destinations || destinations.length === 0) {
+    if (!from || !from.lat || !from.lng || !destinations || destinations.length === 0) {
         return resultMap;
     }
+    const origin = list ? { lat: nearby(from.lat), lng: nearby(from.lng) } : from;
 
     const apiKey = config.googleMapsApiKey;
     if (!apiKey) {
@@ -37,10 +66,18 @@ export async function getDrivingDistances(origin, destinations) {
         const destKey = `${dest.lat},${dest.lng}`;
         const cacheKey = `distance:${originKey}:${destKey}`;
 
+        const known = recall(cacheKey);
+        if (known) {
+            resultMap.set(String(dest.id), known);
+            continue;
+        }
+
         try {
             const cached = redisClient ? await redisClient.get(cacheKey) : null;
             if (cached) {
-                resultMap.set(String(dest.id), JSON.parse(cached));
+                const info = JSON.parse(cached);
+                remember(cacheKey, info);
+                resultMap.set(String(dest.id), info);
                 continue;
             }
         } catch (err) {
@@ -54,10 +91,13 @@ export async function getDrivingDistances(origin, destinations) {
         return resultMap;
     }
 
-    // Google API limits to 25 destinations per request usually. Let's chunk it.
+    // Google API limits to 25 destinations per request usually: ask for each 25 at the same time.
     const CHUNK_SIZE = 25;
+    const chunks = [];
     for (let i = 0; i < destinationsToFetch.length; i += CHUNK_SIZE) {
-        const chunk = destinationsToFetch.slice(i, i + CHUNK_SIZE);
+        chunks.push(destinationsToFetch.slice(i, i + CHUNK_SIZE));
+    }
+    const asked = Promise.all(chunks.map(async (chunk) => {
         // Routes API route matrix first (new keys have no legacy Distance Matrix API).
         const matrix = await fetchRouteMatrix(origin, chunk, apiKey);
         if (matrix) {
@@ -65,12 +105,13 @@ export async function getDrivingDistances(origin, destinations) {
                 const dest = chunk[destIndex];
                 if (!dest) continue;
                 resultMap.set(String(dest.id), distanceInfo);
+                const cacheKey = `distance:${originKey}:${dest.lat},${dest.lng}`;
+                remember(cacheKey, distanceInfo);
                 if (redisClient) {
-                    const cacheKey = `distance:${originKey}:${dest.lat},${dest.lng}`;
                     await redisClient.set(cacheKey, JSON.stringify(distanceInfo), 'EX', 86400).catch(() => {});
                 }
             }
-            continue;
+            return;
         }
 
         const destStrings = chunk.map(d => `${d.lat},${d.lng}`).join('|');
@@ -98,9 +139,10 @@ export async function getDrivingDistances(origin, destinations) {
                         resultMap.set(String(chunk[j].id), distanceInfo);
                         
                         // Cache result for 24 hours
+                        const destKey = `${chunk[j].lat},${chunk[j].lng}`;
+                        const cacheKey = `distance:${originKey}:${destKey}`;
+                        remember(cacheKey, distanceInfo);
                         if (redisClient) {
-                            const destKey = `${chunk[j].lat},${chunk[j].lng}`;
-                            const cacheKey = `distance:${originKey}:${destKey}`;
                             await redisClient.set(cacheKey, JSON.stringify(distanceInfo), 'EX', 86400).catch(() => {});
                         }
                     }
@@ -111,9 +153,16 @@ export async function getDrivingDistances(origin, destinations) {
         } catch (err) {
             logger.error(`Error fetching distance matrix: ${err.message}`);
         }
-    }
+    }));
 
-    return resultMap;
+    if (!list) {
+        await asked;
+        return resultMap;
+    }
+    let timer;
+    await Promise.race([asked, new Promise((resolve) => { timer = setTimeout(resolve, LIST_WAIT_MS); })]);
+    clearTimeout(timer);
+    return new Map(resultMap);
 }
 
 const formatDistanceText = (meters) => (meters >= 1000 ? `${(meters / 1000).toFixed(1)} km` : `${Math.round(meters)} m`);

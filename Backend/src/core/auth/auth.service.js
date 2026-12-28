@@ -17,6 +17,7 @@ import { logger } from "../../utils/logger.js";
 import { sendAdminResetOtpEmail } from "../../utils/email.js";
 import mongoose from "mongoose";
 import { creditReferralReward } from "../../modules/food/user/services/userWallet.service.js";
+import { releaseDeviceFromOthers } from "../notifications/firebase.service.js";
 
 const ROLES = {
   USER: "USER",
@@ -24,6 +25,12 @@ const ROLES = {
   DELIVERY_PARTNER: "DELIVERY_PARTNER",
   ADMIN: "ADMIN",
 };
+
+/** The device now rings for this account only. A problem here must never stop a login. */
+const releaseDevice = (ownerType, ownerId, fcmToken) =>
+  releaseDeviceFromOthers({ ownerType, ownerId, fcmToken }).catch((err) =>
+    logger.warn(`Push device not released from other accounts: ${err.message}`),
+  );
 
 const toSafeImageUrl = (value) => {
   if (!value) return "";
@@ -213,6 +220,7 @@ export const verifyUserOtpAndLogin = async (
     if (isModified) {
       await userDoc.save();
     }
+    await releaseDevice(ROLES.USER, userDoc._id, fcmToken);
   }
 
   // Ensure referralCode exists (used for share links on older accounts).
@@ -422,6 +430,7 @@ export const verifyRestaurantOtpAndLogin = async (phone, otp, fcmToken, platform
     if (isModified) {
       await restaurantDoc.save();
     }
+    await releaseDevice(ROLES.RESTAURANT, restaurantDoc._id, fcmToken);
   }
 
   // If restaurant approval status is used, handle pending/rejected states by returning info instead of throwing errors.
@@ -516,6 +525,7 @@ export const verifyDeliveryOtpAndLogin = async (phone, otp, fcmToken, platform) 
     if (isModified) {
       await deliveryPartner.save();
     }
+    await releaseDevice(ROLES.DELIVERY_PARTNER, deliveryPartner._id, fcmToken);
   }
 
   // Bypass for legacy delivery partners created before this feature was rolled out.

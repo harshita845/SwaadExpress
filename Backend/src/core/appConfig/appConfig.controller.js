@@ -13,10 +13,8 @@ export const getAppConfigByName = async (req, res) => {
     try {
         const { appName } = req.params;
         const config = await AppConfig.findOne({ appName });
-        if (!config) {
-            return res.status(404).json({ success: false, message: 'Config not found' });
-        }
-        res.status(200).json({ success: true, data: config });
+        // Nothing set for this app yet is a normal answer (it then uses its own colours), not an error.
+        res.status(200).json({ success: true, data: config || null });
     } catch (error) {
         res.status(500).json({ success: false, message: 'Server Error', error: error.message });
     }

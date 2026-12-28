@@ -4,7 +4,7 @@ import dns from "node:dns/promises";
 dns.setServers(["8.8.8.8", "1.1.1.1"]);
 import { config } from './src/config/env.js';
 import { connectRedis, closeRedis } from './src/config/redis.js';
-import { initSocket, handleBridgeEmit } from './src/config/socket.js';
+import { getIO, initSocket, handleBridgeEmit } from './src/config/socket.js';
 import { logger } from './src/utils/logger.js';
 import { loadEnvFromDb } from './src/config/envLoader.js';
 import { connectDB, disconnectDB } from './src/config/db.js';
@@ -53,9 +53,15 @@ const startSocketServer = async () => {
             logger.info(`Dedicated Socket.IO Server running on ${config.host || '127.0.0.1'}:${port}`);
         });
 
-        const shutdown = async () => {
+        let stopping = false;
+        const shutdown = () => {
+            if (stopping) return;
+            stopping = true;
             logger.info('Shutting down Socket.IO Server');
-            httpServer.close(async () => {
+            setTimeout(() => process.exit(0), 5000).unref();
+            // Close the live connections as well: an open one keeps this old process running, and the app on
+            // it would get no more updates. Closed, every app connects to the new server within seconds.
+            getIO().close(async () => {
                 await disconnectDB();
                 if (config.redisEnabled) {
                     await closeRedis();

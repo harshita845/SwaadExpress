@@ -4,7 +4,7 @@ import { FoodDeliveryPartner } from '../../food/delivery/models/deliveryPartner.
 import {
     acquireDeliveryAcceptanceLock, getDeliveryPartnerOrderCapacity, releaseDeliveryAcceptanceLock,
 } from '../../food/delivery/services/deliveryMultiOrderSettings.service.js';
-import { getCapacityFullDeliveryPartnerIds } from '../../food/orders/services/order-dispatch.service.js';
+import { getRiderLoad, releaseOtherOffers } from '../../food/orders/services/order-dispatch.service.js';
 import { ForbiddenError, ValidationError } from '../../../core/auth/errors.js';
 import { logger } from '../../../utils/logger.js';
 import { haversineMeters } from '../../../utils/geo.js';
@@ -94,21 +94,25 @@ export function alertFields(view, seconds) {
     };
 }
 
-async function ridersNear(point, radiusKm) {
-    const [full, riders] = await Promise.all([
-        getCapacityFullDeliveryPartnerIds(),
+/** Online riders with room for another order, how far they are, and whether they have an order already. */
+async function ridersNear(point) {
+    const [{ busy, full }, riders] = await Promise.all([
+        getRiderLoad(),
         FoodDeliveryPartner.find({ availabilityStatus: 'online', status: 'approved' }).select('_id lastLat lastLng').lean(),
     ]);
-    return riders.filter((rider) => {
-        if (full.has(String(rider._id))) return false;
+    return riders.filter((rider) => !full.has(String(rider._id))).map((rider) => {
         // Food offers orders to riders whose position is not saved, so grocery does too.
-        if (rider.lastLat == null || rider.lastLng == null) return true;
-        const meters = haversineMeters(point.lat, point.lng, rider.lastLat, rider.lastLng);
-        return meters !== null && meters <= radiusKm * 1000;
+        const known = rider.lastLat != null && rider.lastLng != null;
+        const meters = known ? haversineMeters(point.lat, point.lng, rider.lastLat, rider.lastLng) : 0;
+        return { _id: rider._id, km: meters === null ? Infinity : meters / 1000, busy: busy.has(String(rider._id)) };
     });
 }
 
-/** Sends one round of offers if the job is due. Each round looks further out. */
+/**
+ * Sends one round of offers if the job is due. Each round looks further out; a circle nobody can be asked in
+ * is skipped. The rules are those of food: in the first round riders without an order come first, and who
+ * passed is not asked again, unless everyone has passed: then all are asked once more, one round later.
+ */
 export async function sendOffers(kind, orderId) {
     const job = jobOf(kind);
     const settings = await getSettings();
@@ -126,14 +130,27 @@ export async function sendOffers(kind, orderId) {
     const seller = await GrocerySeller.findById(order.sellerId).lean();
     const view = jobView(kind, order, seller);
     const passed = new Set(state.passedBy.map(String));
-    const riders = (await ridersNear(view.pickup, tiers[Math.min(state.attempt, tiers.length) - 1]))
-        .filter((rider) => !passed.has(String(rider._id)));
-    if (riders.length) {
-        const ids = riders.map((r) => r._id);
-        const saved = await GroceryOrder.updateOne(
-            { _id: order._id, [`${job.path}.status`]: 'searching' }, { $addToSet: { [`${job.path}.offeredTo`]: { $each: ids } } },
-        );
-        if (!saved.matchedCount) return 0;
+    const near = (await ridersNear(view.pickup)).filter((rider) => !passed.has(String(rider._id)));
+    const within = (round) => near.filter((rider) => rider.km <= tiers[Math.min(round, tiers.length) - 1]);
+    let round = state.attempt;
+    let riders = within(round);
+    while (!riders.length && round < tiers.length) riders = within(round += 1);
+    if (!state.offeredTo.length && !passed.size) {
+        const free = riders.filter((rider) => !rider.busy);
+        if (free.length) riders = free;
+    }
+
+    const ids = riders.map((r) => r._id);
+    const everyonePassed = !ids.length && passed.size > 0;
+    const saved = await GroceryOrder.updateOne({ _id: order._id, [`${job.path}.status`]: 'searching' }, {
+        $max: { [`${job.path}.attempt`]: round },
+        ...(ids.length && { $addToSet: { [`${job.path}.offeredTo`]: { $each: ids } } }),
+        ...(everyonePassed && {
+            $set: { [`${job.path}.passedBy`]: [], [`${job.path}.nextAttemptAt`]: new Date(now.getTime() + settings.riderOfferSeconds * 2000) },
+        }),
+    });
+    if (!saved.matchedCount) return 0;
+    if (ids.length) {
         await Promise.all(ids.map((ownerId) => notify({
             ownerType: 'DELIVERY_PARTNER', ownerId, type: 'grocery_offer', orderId: order._id,
             title: kind === 'delivery' ? 'New grocery order' : 'Grocery return pickup',
@@ -141,6 +158,10 @@ export async function sendOffers(kind, orderId) {
             data: { kind, offer: JSON.stringify(view) },
             alert: alertFields(view, settings.riderOfferSeconds),
         })));
+        // Answers may come in while the messages are still going out: no phone may ring for an offer that is gone.
+        const current = job.read(await GroceryOrder.findById(order._id).lean() || order);
+        const stillAsked = new Set((current.status === 'searching' ? current.offeredTo : []).map(String));
+        closeOffers(order, kind, ids.filter((id) => !stillAsked.has(String(id))), current.deliveryPartnerId);
     }
     if (state.attempt === tiers.length + 1) {
         notifyAdmins({ title: 'No rider found yet', body: `${order.orderNumber} still has no rider. You can assign one by hand.`, orderId: order._id, push: true });
@@ -160,6 +181,35 @@ export async function sweepDispatch() {
             } catch (err) {
                 logger.error(`Grocery offers failed for ${_id}: ${err.message}`);
             }
+        }
+    }
+}
+
+/** Everyone who was asked has passed: ask the next riders now instead of when the round is over. */
+async function searchOnWhenNobodyLeft(kind, order) {
+    const { path, read } = jobOf(kind);
+    if (read(order).offeredTo.length) return;
+    const { modifiedCount } = await GroceryOrder.updateOne(
+        { _id: order._id, [`${path}.status`]: 'searching', [`${path}.offeredTo`]: { $size: 0 } }, { $set: { [`${path}.nextAttemptAt`]: new Date() } },
+    );
+    if (modifiedCount) await sendOffers(kind, order._id);
+}
+const searchOnSoon = (kind, order) => {
+    searchOnWhenNobodyLeft(kind, order).catch((err) => logger.error(`Grocery offers failed for ${order._id}: ${err.message}`));
+};
+
+/** The grocery half of releaseOtherOffers (food order-dispatch): `letsGo` gets the others who have the offer. */
+export async function releaseGroceryOffers(riderId, letsGo) {
+    const id = oid(riderId);
+    for (const [kind, job] of Object.entries(JOBS)) {
+        const offers = `${job.path}.offeredTo`;
+        const openToRider = { ...job.open, [`${job.path}.status`]: 'searching', [offers]: id };
+        for (const order of await GroceryOrder.find(openToRider).lean()) {
+            if (!letsGo(job.read(order).offeredTo.filter((other) => String(other) !== String(id)))) continue;
+            const left = await GroceryOrder.findOneAndUpdate({ _id: order._id, ...openToRider }, { $pull: { [offers]: id } }, { new: true }).lean();
+            if (!left) continue;
+            closeOffers(left, kind, [id]);
+            searchOnSoon(kind, left);
         }
     }
 }
@@ -201,6 +251,7 @@ async function giveJob(kind, orderId, riderId, { byAdmin = false } = {}) {
         ).lean();
         if (!before) throw new ConflictError('This order is no longer available');
         closeOffers(before, kind, job.read(before).offeredTo, rider._id);
+        releaseOtherOffers(rider._id).catch((err) => logger.error(`Sharing the other offers of rider ${rider._id} failed: ${err.message}`));
         const about = { orderId, data: { riderName: rider.name || '' } };
         const name = rider.name || 'A rider';
         await notify({ ...about, ownerType: 'USER', ownerId: before.userId, title: 'Rider assigned', body: kind === 'delivery' ? `${name} will bring ${before.orderNumber}.` : `${name} will collect your return.` });
@@ -214,10 +265,12 @@ export const acceptOffer = (riderId, kind, orderId) => giveJob(kind, orderId, ri
 
 export async function passOffer(riderId, kind, orderId) {
     const { path } = jobOf(kind);
-    await GroceryOrder.updateOne(
+    const order = await GroceryOrder.findOneAndUpdate(
         { _id: orderId, [`${path}.status`]: 'searching', [`${path}.offeredTo`]: oid(riderId) },
         { $pull: { [`${path}.offeredTo`]: oid(riderId) }, $addToSet: { [`${path}.passedBy`]: oid(riderId) } },
-    );
+        { new: true },
+    ).lean();
+    if (order) searchOnSoon(kind, order);
     return { passed: true };
 }
 

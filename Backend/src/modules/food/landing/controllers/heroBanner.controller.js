@@ -80,9 +80,9 @@ export const deleteHeroBannerController = async (req, res, next) => {
 export const updateHeroBannerOrderController = async (req, res, next) => {
     try {
         const { id } = req.params;
-        const { sortOrder } = req.body;
-        if (!id || typeof sortOrder !== 'number') {
-            throw new ValidationError('id and numeric sortOrder are required');
+        const sortOrder = Number(req.body.order ?? req.body.sortOrder);
+        if (!id || Number.isNaN(sortOrder)) {
+            throw new ValidationError('id and numeric order are required');
         }
 
 
@@ -96,13 +96,15 @@ export const updateHeroBannerOrderController = async (req, res, next) => {
 export const toggleHeroBannerStatusController = async (req, res, next) => {
     try {
         const { id } = req.params;
-        const { isActive } = req.body;
-        if (!id || typeof isActive !== 'boolean') {
-            throw new ValidationError('id and boolean isActive are required');
+        if (!id) {
+            throw new ValidationError('Banner id is required');
         }
 
-
-        const updated = await toggleHeroBannerStatus(id, isActive);
+        const banner = await FoodHeroBanner.findById(id).select('isActive').lean();
+        if (!banner) {
+            throw new ValidationError('Hero banner not found');
+        }
+        const updated = await toggleHeroBannerStatus(id, !banner.isActive);
         return sendResponse(res, 200, 'Hero banner status updated', updated);
     } catch (error) {
         next(error);

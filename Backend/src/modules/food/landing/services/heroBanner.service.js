@@ -9,6 +9,7 @@ export const listHeroBanners = async (filter = {}) => {
         .lean()
         .then(banners => banners.map(b => ({
             ...b,
+            order: b.sortOrder,
             linkedRestaurants: b.linkedRestaurantIds
         })));
 };

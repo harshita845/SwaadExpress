@@ -453,6 +453,11 @@ restaurantSchema.index(
 );
 restaurantSchema.index({ status: 1, createdAt: -1 });
 
+/** For .select(): bank, tax and device details. Answers that anyone can get without a login leave them out. */
+export const PRIVATE_FIELDS =
+    '-accountNumber -ifscCode -accountHolderName -accountType -upiId -upiQrImage -panNumber -nameOnPan -panImage ' +
+    '-gstImage -fssaiImage -ownerEmail -fcmTokens -fcmTokenMobile -pushDevices';
+
 export const FoodRestaurant = mongoose.model(
   "FoodRestaurant",
   restaurantSchema,

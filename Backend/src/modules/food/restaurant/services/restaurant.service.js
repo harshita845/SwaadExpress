@@ -1,4 +1,4 @@
-import { FoodRestaurant } from '../models/restaurant.model.js';
+import { FoodRestaurant, PRIVATE_FIELDS } from '../models/restaurant.model.js';
 import { uploadRestaurantImage, uploadFileBuffer, resolveStoredUploadPath } from '../../../../services/upload.service.js';
 import { ValidationError } from '../../../../core/auth/errors.js';
 import mongoose from 'mongoose';
@@ -668,6 +668,8 @@ export const getCurrentRestaurantProfile = async (restaurantId) => {
                 'diningSettings',
                 'isAcceptingOrders',
                 'status',
+                'rating',
+                'totalRatings',
                 'approvedAt',
                 'pendingUpdateReason',
                 'createdAt',
@@ -1689,7 +1691,7 @@ export const listApprovedRestaurants = async (query = {}) => {
             lng: r.location?.coordinates?.[0]
         }));
         
-        const drivingDistances = await getDrivingDistances(origin, dests);
+        const drivingDistances = await getDrivingDistances(origin, dests, { list: true });
         
         const restaurants = (restaurantsRawGeo || []).map((r) => {
             const drivingInfo = drivingDistances.get(String(r._id));
@@ -1827,7 +1829,7 @@ export const listApprovedRestaurants = async (query = {}) => {
             lat: r.location?.coordinates?.[1],
             lng: r.location?.coordinates?.[0]
         }));
-        drivingDistances = await getDrivingDistances(origin, dests);
+        drivingDistances = await getDrivingDistances(origin, dests, { list: true });
     }
 
     const restaurants = (restaurantsRaw || []).map((r) => {
@@ -1924,7 +1926,7 @@ export const getApprovedRestaurantByIdOrSlug = async (idOrSlug, query = {}) => {
 
     // ObjectId path
     if (/^[0-9a-fA-F]{24}$/.test(value)) {
-        doc = await FoodRestaurant.findOne({ _id: value, status: 'approved' }).lean();
+        doc = await FoodRestaurant.findOne({ _id: value, status: 'approved' }).select(PRIVATE_FIELDS).lean();
     } else {
         // Slug path: use normalized field for index-friendly exact match.
         const restaurantNameNormalized = normalizeName(value);
@@ -1932,7 +1934,7 @@ export const getApprovedRestaurantByIdOrSlug = async (idOrSlug, query = {}) => {
             doc = await FoodRestaurant.findOne({
                 status: 'approved',
                 restaurantNameNormalized
-            }).lean();
+            }).select(PRIVATE_FIELDS).lean();
         }
     }
 
@@ -1956,7 +1958,7 @@ export const getApprovedRestaurantByIdOrSlug = async (idOrSlug, query = {}) => {
                 lat: doc.location?.coordinates?.[1],
                 lng: doc.location?.coordinates?.[0]
             }];
-            const drivingDistances = await getDrivingDistances(origin, dests);
+            const drivingDistances = await getDrivingDistances(origin, dests, { list: true });
             drivingInfo = drivingDistances.get(String(doc._id)) || null;
         } catch (err) {
             // Silently ignore

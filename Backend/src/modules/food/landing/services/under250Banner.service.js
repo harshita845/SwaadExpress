@@ -2,7 +2,8 @@ import { FoodUnder250Banner } from '../models/under250Banner.model.js';
 import { uploadBannerImage } from '../../../../services/upload.service.js';
 
 export const listUnder250Banners = async (filter = {}) => {
-    return FoodUnder250Banner.find(filter).sort({ sortOrder: 1, createdAt: 1 }).lean();
+    const banners = await FoodUnder250Banner.find(filter).sort({ sortOrder: 1, createdAt: 1 }).lean();
+    return banners.map((banner) => ({ ...banner, order: banner.sortOrder }));
 };
 
 export const createUnder250BannersFromFiles = async (files, meta = {}) => {

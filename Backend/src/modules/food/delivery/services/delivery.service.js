@@ -344,6 +344,7 @@ export const updateDeliveryAvailability = async (userId, payload) => {
     if (status === 'online' || status === true) validStatus = 'online';
     else if (status === 'offline' || status === false) validStatus = 'offline';
     
+    const wasOnline = partner.availabilityStatus === 'online';
     partner.availabilityStatus = validStatus;
 
     if (validStatus === 'online' && shiftStartPicBase64) {
@@ -371,7 +372,7 @@ export const updateDeliveryAvailability = async (userId, payload) => {
     }
     await partner.save();
     if (validStatus === 'online') {
-        dispatchWaitingOrdersForRider(partner).catch((err) =>
+        dispatchWaitingOrdersForRider(partner, { onlyStalled: wasOnline }).catch((err) =>
             console.error('Dispatch of waiting orders failed:', err?.message || err)
         );
     }
@@ -382,9 +383,14 @@ export const updateDeliveryAvailability = async (userId, payload) => {
  * Orders can be placed while no rider is online; they wait with dispatch.status 'unassigned'.
  * When a rider goes online, offer the waiting orders of restaurants in the rider's zone
  * (recent ones only, oldest first). tryAutoAssign does the actual, lock-protected dispatch.
+ *
+ * The search goes on from the round it has reached, and riders who are being asked keep their offer. The rider
+ * app repeats "online" every 15 s and a round takes 60 s, so repeats only pick up searches that stopped (a round
+ * saves the order).
  */
 const WAITING_ORDER_MAX_AGE_MS = 2 * 60 * 60 * 1000;
-async function dispatchWaitingOrdersForRider(partner) {
+const SEARCH_STALLED_AFTER_MS = 75 * 1000;
+async function dispatchWaitingOrdersForRider(partner, { onlyStalled = false } = {}) {
     if (!partner?.zoneId) return;
     const { FoodRestaurant } = await import('../../restaurant/models/restaurant.model.js');
     const { FoodOrder } = await import('../../orders/models/order.model.js');
@@ -398,10 +404,11 @@ async function dispatchWaitingOrdersForRider(partner) {
         orderStatus: { $in: ['confirmed', 'preparing', 'ready_for_pickup', 'ready'] },
         scheduledAt: null,
         createdAt: { $gte: new Date(Date.now() - WAITING_ORDER_MAX_AGE_MS) },
-    }).sort({ createdAt: 1 }).limit(10).select('_id').lean();
+        ...(onlyStalled && { updatedAt: { $lt: new Date(Date.now() - SEARCH_STALLED_AFTER_MS) } }),
+    }).sort({ createdAt: 1 }).limit(10).select('dispatch.dispatchAttempt').lean();
 
     for (const order of waiting) {
-        await tryAutoAssign(order._id).catch((err) =>
+        await tryAutoAssign(order._id, { attempt: order.dispatch?.dispatchAttempt, newRidersOnly: !onlyStalled }).catch((err) =>
             console.error(`Dispatch of waiting order ${order._id} failed:`, err?.message || err)
         );
     }
