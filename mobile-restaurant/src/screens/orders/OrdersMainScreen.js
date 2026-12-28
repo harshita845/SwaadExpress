@@ -57,7 +57,7 @@ const TAB_CONFIG = {
   dead: { title: "Dead orders", count: "total", empty: "No dead orders found", refresh: true },
 };
 
-const REFRESH_EVENTS = new Set(["orders_refresh", "status_update", "accepted", "rejected", "auto_rejected"]);
+const REFRESH_EVENTS = new Set(["accepted", "rejected", "auto_rejected"]);
 
 function useEnterAnim(key) {
   const [anim] = useState(() => new Animated.Value(0));
@@ -194,7 +194,8 @@ function TabBody({ kind, refreshToken, focusToken, isConnected, leadingRows, ren
           .map(transformOrderForList)
           .map((o) => {
             const key = o.mongoId || o.orderId;
-            return overrides[key] ? { ...o, ...overrides[key] } : o;
+            // "Ready" shows at once; from then on the server's status counts (picked up, delivered).
+            return overrides[key] && o.status === "preparing" ? { ...o, ...overrides[key] } : o;
           })
           .sort(sortAllOrders);
       case "scheduled":
@@ -239,7 +240,7 @@ function TabBody({ kind, refreshToken, focusToken, isConnected, leadingRows, ren
       );
     }
     if (kind === "preparing") {
-      // Web passed only these props here (no scheduledAt / restaurantNote / pickupOtp).
+      // Same props as on web (no scheduledAt / restaurantNote).
       return (
         <OrderCard
           orderId={order.orderId}
@@ -256,6 +257,7 @@ function TabBody({ kind, refreshToken, focusToken, isConnected, leadingRows, ren
           paymentMethod={order.paymentMethod}
           deliveryPartnerId={order.deliveryPartnerId}
           dispatchStatus={order.dispatchStatus}
+          pickupOtp={order.pickupOtp}
           onSelect={onSelectOrder}
           onMarkReady={markReadyFromPreparing}
           isMarkingReady={Boolean(marking[key])}
@@ -335,10 +337,19 @@ function BigSpinner() {
   return <ActivityIndicator size={32} color={colors.primary} />;
 }
 
+// The server returns the latest orders whatever was typed: keep the ones with this order ID, customer or dish name.
+const matchesSearch = (order, query) => {
+  const wanted = String(query || "").trim().replace(/^#/, "").toLowerCase();
+  return [order.orderId, order.customerName, order.itemsSummary].some((value) => String(value || "").toLowerCase().includes(wanted));
+};
+
 // SearchResults: the navbar search (useRestaurantSearch) replaces the tab list while a query is set.
 function SearchBody({ query, results, isLoading, leadingRows, renderLeading, onSelectOrder, bottomInset }) {
   const { colors } = useTheme();
-  const transformed = useMemo(() => (results || []).map(transformOrderForList), [results]);
+  const transformed = useMemo(
+    () => (results || []).map(transformOrderForList).filter((order) => matchesSearch(order, query)),
+    [results, query],
+  );
 
   const body = [];
   if (isLoading) body.push({ key: "__searching", type: "searching" });

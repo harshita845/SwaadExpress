@@ -3,6 +3,7 @@
 // the output does not depend on the device's Intl data) and the list transforms from OrdersMain.jsx.
 import dayjs from "dayjs";
 import { tw } from "../../theme/tokens";
+import { orderCancelledBy } from "./orderState";
 
 export const pal = {
   ...tw,
@@ -118,6 +119,8 @@ export const transformOrderForList = (order) => ({
   sortTimestamp: new Date(getAllOrdersTimestamp(order)).getTime(),
   scheduledAt: order.scheduledAt || null,
   restaurantNote: order.restaurantNote || null,
+  // The rider's pickup code exists from their arrival on and is needed until the food is handed over.
+  pickupOtp: ["preparing", "ready"].includes(order.status) ? order.pickupOtp || null : null,
 });
 
 // Preparing / Ready / Out for delivery tabs.
@@ -156,7 +159,7 @@ export const transformHistoryOrder = (order, kind) => ({
   tableOrToken: null,
   deliveredAt: order.deliveredAt || order.updatedAt || order.createdAt,
   cancelledAt: order.cancelledAt || order.updatedAt || order.createdAt,
-  cancelledBy: order.cancelledBy || "unknown",
+  cancelledBy: orderCancelledBy(order) || "unknown",
   cancellationReason:
     kind === "dead"
       ? order.cancellationReason || "Auto-killed: Order was not delivered within 1 hour"

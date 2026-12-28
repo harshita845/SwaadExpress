@@ -331,7 +331,7 @@ const styles = StyleSheet.create({
     borderRadius: 9999,
     borderWidth: 1,
   },
-  chipText: { fontSize: 8, lineHeight: 11, fontWeight: "900" },
+  chipText: { fontSize: 8, lineHeight: 12, fontWeight: "900" },
   chipTracking: { letterSpacing: 0.4 },
   customerRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 4 },
   customerText: { fontSize: 9, fontWeight: "700", color: pal.slate400, letterSpacing: -0.2 },

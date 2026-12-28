@@ -329,7 +329,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: c.slate900,
   },
-  textarea: { minHeight: 96 },
+  textarea: { minHeight: 96, marginBottom: 7 }, // the browser leaves this much under a <textarea>
   submitBtn: { width: "100%", borderRadius: 8, paddingVertical: 10, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
   submitText: { color: "#ffffff", fontSize: 14, fontWeight: "600" },
   cardTop: {

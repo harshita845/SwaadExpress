@@ -3,6 +3,8 @@
 // The ring keeps going in the app until the order is accepted / rejected / muted. Accept goes through the in-app new-order popup's own
 // acceptNewOrder() once that popup shows the order (same flow as tapping Accept in the app);
 // if the popup does not show it in time, the order is accepted directly through the API.
+// dismissTo goes back to the app that is already open; replace would put a second one on top of it, and
+// the first would keep running out of sight.
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
@@ -10,7 +12,7 @@ import { cancelNativeOrderAlert } from "../../modules/order-alert";
 import { acceptOrder as apiAcceptOrder } from "../api/orders";
 import { toast } from "../components/ui/Toast";
 import { useAuth } from "../context/AuthContext";
-import { useRestaurantNotifications } from "../context/RestaurantNotificationsContext";
+import { isUnknownOrder, useRestaurantNotifications } from "../context/RestaurantNotificationsContext";
 import { toNativePath } from "../navigation/links";
 
 const POPUP_WAIT_MS = 6000;
@@ -30,7 +32,7 @@ export default function OrderAlertRoute() {
   const finish = (path) => {
     if (done.current) return;
     done.current = true;
-    router.replace(path);
+    router.dismissTo(path);
   };
 
   // Not logged in: the normal entry flow decides where to go.
@@ -50,9 +52,14 @@ export default function OrderAlertRoute() {
     if (isOrder(popupOrder, orderId)) {
       done.current = true;
       acceptNewOrder(null)
-        .then(() => toast.success("Order accepted"))
-        .catch((err) => toast.error(err?.message || "Could not accept this order"))
-        .finally(() => router.replace(orderPath));
+        .then(() => {
+          toast.success("Order accepted");
+          router.dismissTo(orderPath);
+        })
+        .catch((err) => {
+          toast.error(err?.message || "Could not accept this order");
+          router.dismissTo(isUnknownOrder(err) ? "/" : orderPath);
+        });
     }
   }, [ready, isAuthenticated, action, popupOrder, orderId, acceptNewOrder, orderPath]);
 
@@ -63,15 +70,17 @@ export default function OrderAlertRoute() {
     const timer = setTimeout(async () => {
       if (done.current) return;
       done.current = true;
+      let path = orderPath;
       try {
         await apiAcceptOrder(String(orderId), null);
         toast.success("Order accepted");
       } catch (err) {
         toast.error(err?.message || "This order can no longer be accepted");
+        if (isUnknownOrder(err)) path = "/"; // there is no page for it here
       }
       // Accepted, or no longer acceptable: either way stop ringing for it.
       cancelNativeOrderAlert(String(orderId));
-      router.replace(orderPath);
+      router.dismissTo(path);
     }, POPUP_WAIT_MS);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps

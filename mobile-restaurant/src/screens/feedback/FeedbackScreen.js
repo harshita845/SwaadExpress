@@ -1,8 +1,7 @@
 // Port of pages/restaurant/Feedback.jsx (Feedback tab, ?tab=reviews|complaints).
 // Reviews are built on the client from delivered orders (getOrders limit 1000, up to 50 pages);
 // complaints come from getComplaints with a date preset / custom range and an issue-type filter.
-// The refresh button (window.location.reload on web) refetches everything. As on web, the
-// reviews search box and filter button have no effect (the reviews filter sheet is never rendered).
+// The refresh button (window.location.reload on web) refetches everything.
 import dayjs from "dayjs";
 import { router, useLocalSearchParams } from "expo-router";
 import { Calendar, HelpCircle, RotateCcw, Search, SlidersHorizontal, Star, X } from "lucide-react-native";
@@ -24,7 +23,15 @@ const tabs = [
 ];
 
 const DATE_RANGES = ["today", "yesterday", "thisWeek", "lastWeek", "thisMonth", "lastMonth", "last5days", "custom"];
-const ISSUE_TYPES = ["Missing Item", "Wrong Item", "Quality Issue", "Delivery Delay", "Other"];
+const ISSUE_TYPES = ["Missing Item", "Wrong Item", "Quality Issue", "Delivery Delay", "Other"].map((type) => ({ value: type, label: type }));
+const SORT_OPTIONS = [
+  { value: "newest", label: "Newest first" },
+  { value: "oldest", label: "Oldest first" },
+  { value: "bestRated", label: "Best rated" },
+  { value: "worstRated", label: "Worst rated" },
+];
+const DURATIONS = [7, 30, 90].map((days) => ({ value: days, label: `Last ${days} days` }));
+const NO_FILTER = { duration: null, sortBy: "newest" };
 
 const normalizeOrderStatus = (order) => String(order?.status || order?.orderStatus || "").toLowerCase();
 
@@ -153,6 +160,57 @@ function ReviewCard({ review }) {
   );
 }
 
+function FilterChips({ title, options, selected, onSelect }) {
+  return (
+    <View>
+      <Text style={styles.filterSection}>{title}</Text>
+      <View style={styles.chips}>
+        {options.map(({ value, label }) => {
+          const active = value === selected;
+          return (
+            <Pressable key={value} onPress={() => onSelect(value)} style={[styles.chip, active ? styles.chipActive : styles.chipInactive]}>
+              <Text style={[styles.chipText, { color: active ? "#ffffff" : pal.slate600 }]}>{label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+function FilterSheet({ open, onClose, onReset, onApply, children }) {
+  return (
+    <CenterSheet
+      open={open}
+      onClose={onClose}
+      maxHeight="80%"
+      backdrop="rgba(0,0,0,0.4)"
+      panelStyle={{ borderRadius: 32 }}
+      contentStyle={styles.filterBody}
+      footer={
+        <View style={styles.filterFooter}>
+          <Pressable onPress={onReset} style={styles.resetBtn}>
+            {({ pressed }) => <Text style={[styles.resetText, pressed && { color: pal.slate900 }]}>Reset</Text>}
+          </Pressable>
+          <ScalePressable scaleTo={0.98} onPress={onApply} style={styles.applyFiltersBtn}>
+            <Text style={styles.applyFiltersText}>Apply Filters</Text>
+          </ScalePressable>
+        </View>
+      }
+      header={
+        <View style={styles.filterHeader}>
+          <Text style={styles.filterTitle}>Filters</Text>
+          <Pressable onPress={onClose} style={({ pressed }) => [styles.filterClose, pressed && { backgroundColor: pal.slate50 }]}>
+            <X size={20} color={pal.slate400} />
+          </Pressable>
+        </View>
+      }
+    >
+      {children}
+    </CenterSheet>
+  );
+}
+
 function FeedbackScreen() {
   const { colors } = useTheme();
   const bottomInset = useShellBottomInset();
@@ -167,7 +225,10 @@ function FeedbackScreen() {
   }, [tabFromUrl]);
 
   const [reviews, setReviews] = useState([]);
-  const [filterValues] = useState({ duration: null, sortBy: "newest", reviewType: [] });
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [filterValues, setFilterValues] = useState(NO_FILTER);
+  const [reviewSearchQuery, setReviewSearchQuery] = useState("");
+  const [isLoadingReviews, setIsLoadingReviews] = useState(true);
   const [complaintsFilterValues, setComplaintsFilterValues] = useState({ issueType: [], reasons: [] });
   const [isComplaintsFilterOpen, setIsComplaintsFilterOpen] = useState(false);
   const [complaintsSearchQuery, setComplaintsSearchQuery] = useState("");
@@ -179,13 +240,6 @@ function FeedbackScreen() {
   const [complaints, setComplaints] = useState([]);
   const [restaurantData, setRestaurantData] = useState(null);
   const [isLoadingRestaurant, setIsLoadingRestaurant] = useState(true);
-  const timers = useRef([]);
-
-  useEffect(() => () => timers.current.forEach(clearTimeout), []);
-  const flashLoading = useCallback(() => {
-    setIsComplaintsLoading(true);
-    timers.current.push(setTimeout(() => setIsComplaintsLoading(false), 200));
-  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -276,6 +330,7 @@ function FeedbackScreen() {
     if (isLoadingRestaurant) return undefined;
     let alive = true;
     (async () => {
+      setIsLoadingReviews(true);
       let allOrders = [];
       let page = 1;
       let hasMore = true;
@@ -306,7 +361,8 @@ function FeedbackScreen() {
           const userName = order.userId?.name || order.customerName || "Customer";
           const userImage =
             order.userId?.profileImage ||
-            `https://ui-avatars.com/api/?name=${encodeURIComponent(userName)}&background=random`;
+            // PNG: Android draws the letters of the service's SVG too high.
+            `https://ui-avatars.com/api/?name=${encodeURIComponent(userName)}&background=random&size=128&format=png`;
           const outlet = order.restaurantName || restaurantData?.name || "Restaurant";
           const userOrdersCount = allOrders.filter((o) => toComparableId(o.userId) === toComparableId(order.userId)).length;
           return {
@@ -318,12 +374,13 @@ function FeedbackScreen() {
             ordersCount: userOrdersCount,
             rating: extractReviewRating(order),
             date: formattedDate,
-            dayTime: new Date(orderDate.getFullYear(), orderDate.getMonth(), orderDate.getDate()).getTime(),
+            time: orderDate.getTime(),
             reviewText: extractReviewText(order),
           };
         })
         .filter((review) => review.rating !== null || (review.reviewText && review.reviewText !== "No review text"));
       setReviews(transformed);
+      setIsLoadingReviews(false);
     })();
     return () => {
       alive = false;
@@ -331,44 +388,39 @@ function FeedbackScreen() {
   }, [isLoadingRestaurant, restaurantData]);
 
   const displayedReviews = useMemo(() => {
-    const filtered = [...reviews];
+    const query = reviewSearchQuery.trim().toLowerCase();
+    const from = filterValues.duration ? new Date().setHours(0, 0, 0, 0) - (filterValues.duration - 1) * 86400000 : 0;
+    const filtered = reviews.filter(
+      (r) => r.time >= from && `${r.orderNumber} ${r.userName} ${r.reviewText}`.toLowerCase().includes(query),
+    );
     if (filterValues.sortBy) {
-      // The web sorts by new Date(review.date) ("19 Oct, 2026"), i.e. by calendar day.
       filtered.sort((a, b) => {
-        if (filterValues.sortBy === "newest") return b.dayTime - a.dayTime;
-        if (filterValues.sortBy === "oldest") return a.dayTime - b.dayTime;
+        if (filterValues.sortBy === "newest") return b.time - a.time;
+        if (filterValues.sortBy === "oldest") return a.time - b.time;
         if (filterValues.sortBy === "bestRated") return (b.rating ?? 0) - (a.rating ?? 0);
         if (filterValues.sortBy === "worstRated") return (a.rating ?? 0) - (b.rating ?? 0);
         return 0;
       });
     }
     return filtered;
-  }, [reviews, filterValues]);
+  }, [reviews, filterValues, reviewSearchQuery]);
 
   const handleDateRangeSelect = (range) => {
     setSelectedDateRange(range);
     if (range === "custom") setIsCustomDateOpen(true);
-    else {
-      setIsDateSelectorOpen(false);
-      flashLoading();
-    }
+    else setIsDateSelectorOpen(false);
   };
 
   const handleCustomDateApply = () => {
     setIsCustomDateOpen(false);
     setIsDateSelectorOpen(false);
-    flashLoading();
   };
 
-  const handleComplaintsFilterApply = () => {
-    setIsComplaintsFilterOpen(false);
-    flashLoading();
-  };
+  const handleComplaintsFilterApply = () => setIsComplaintsFilterOpen(false);
 
   const handleComplaintsFilterReset = () => {
     setComplaintsFilterValues({ issueType: [], reasons: [] });
     setComplaintsSearchQuery("");
-    flashLoading();
   };
 
   // Horizontal swipe switches tabs (left -> reviews, right -> complaints).
@@ -399,7 +451,7 @@ function FeedbackScreen() {
         </View>
         <Calendar size={16} color={pal.gray400} />
       </Pressable>
-      <Pressable onPress={() => setIsComplaintsFilterOpen(true)} style={styles.controlBox}>
+      <Pressable accessibilityLabel="Filter complaints" onPress={() => setIsComplaintsFilterOpen(true)} style={styles.controlBox}>
         <SlidersHorizontal size={16} color={pal.gray900} />
       </Pressable>
     </View>
@@ -409,11 +461,13 @@ function FeedbackScreen() {
         <Search size={16} color={pal.gray400} />
         <TextInput
           placeholder="Search reviews"
+          value={reviewSearchQuery}
+          onChangeText={setReviewSearchQuery}
           placeholderTextColor={pal.gray400}
           style={[styles.searchInput, inputFont]}
         />
       </View>
-      <Pressable style={styles.controlBox}>
+      <Pressable accessibilityLabel="Filter reviews" onPress={() => setIsFilterOpen(true)} style={styles.controlBox}>
         <SlidersHorizontal size={16} color={pal.gray900} />
       </Pressable>
     </View>
@@ -437,6 +491,18 @@ function FeedbackScreen() {
     } else {
       data = complaints;
     }
+  } else if (isLoadingReviews) {
+    empty = (
+      <View style={styles.loader}>
+        <ActivityIndicator color={pal.gray400} />
+      </View>
+    );
+  } else if (displayedReviews.length === 0) {
+    empty = (
+      <View style={styles.emptyBox}>
+        <Text style={styles.emptyText}>No reviews found</Text>
+      </View>
+    );
   } else {
     data = displayedReviews;
   }
@@ -552,54 +618,39 @@ function FeedbackScreen() {
         </ScalePressable>
       </CenterSheet>
 
-      <CenterSheet
+      <FilterSheet
         open={isComplaintsFilterOpen}
         onClose={() => setIsComplaintsFilterOpen(false)}
-        maxHeight="80%"
-        backdrop="rgba(0,0,0,0.4)"
-        panelStyle={{ borderRadius: 32 }}
-        contentStyle={styles.filterBody}
-        footer={
-          <View style={styles.filterFooter}>
-            <Pressable onPress={handleComplaintsFilterReset} style={styles.resetBtn}>
-              {({ pressed }) => <Text style={[styles.resetText, pressed && { color: pal.slate900 }]}>Reset</Text>}
-            </Pressable>
-            <ScalePressable scaleTo={0.98} onPress={handleComplaintsFilterApply} style={styles.applyFiltersBtn}>
-              <Text style={styles.applyFiltersText}>Apply Filters</Text>
-            </ScalePressable>
-          </View>
-        }
-        header={
-          <View style={styles.filterHeader}>
-            <Text style={styles.filterTitle}>Filters</Text>
-            <Pressable
-              onPress={() => setIsComplaintsFilterOpen(false)}
-              style={({ pressed }) => [styles.filterClose, pressed && { backgroundColor: pal.slate50 }]}
-            >
-              <X size={20} color={pal.slate400} />
-            </Pressable>
-          </View>
-        }
+        onReset={handleComplaintsFilterReset}
+        onApply={handleComplaintsFilterApply}
       >
-        <Text style={styles.filterSection}>ISSUE TYPE</Text>
-        <View style={styles.chips}>
-          {ISSUE_TYPES.map((type) => {
-            const active = complaintsFilterValues.issueType?.includes(type);
-            return (
-              <Pressable
-                key={type}
-                onPress={() => {
-                  const current = complaintsFilterValues.issueType || [];
-                  setComplaintsFilterValues({ ...complaintsFilterValues, issueType: current.includes(type) ? [] : [type] });
-                }}
-                style={[styles.chip, active ? styles.chipActive : styles.chipInactive]}
-              >
-                <Text style={[styles.chipText, { color: active ? "#ffffff" : pal.slate600 }]}>{type}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </CenterSheet>
+        <FilterChips
+          title="ISSUE TYPE"
+          options={ISSUE_TYPES}
+          selected={complaintsFilterValues.issueType[0]}
+          onSelect={(type) => setComplaintsFilterValues((prev) => ({ ...prev, issueType: prev.issueType.includes(type) ? [] : [type] }))}
+        />
+      </FilterSheet>
+
+      <FilterSheet
+        open={isFilterOpen}
+        onClose={() => setIsFilterOpen(false)}
+        onReset={() => setFilterValues(NO_FILTER)}
+        onApply={() => setIsFilterOpen(false)}
+      >
+        <FilterChips
+          title="SORT BY"
+          options={SORT_OPTIONS}
+          selected={filterValues.sortBy}
+          onSelect={(sortBy) => setFilterValues((prev) => ({ ...prev, sortBy }))}
+        />
+        <FilterChips
+          title="DURATION"
+          options={DURATIONS}
+          selected={filterValues.duration}
+          onSelect={(days) => setFilterValues((prev) => ({ ...prev, duration: prev.duration === days ? null : days }))}
+        />
+      </FilterSheet>
     </View>
   );
 }
@@ -732,7 +783,7 @@ const styles = StyleSheet.create({
   },
   filterTitle: { fontSize: 20, fontWeight: "700", color: pal.slate900 },
   filterClose: { padding: 8, borderRadius: 9999 },
-  filterBody: { paddingHorizontal: 24, marginBottom: 24 },
+  filterBody: { paddingHorizontal: 24, marginBottom: 24, gap: 24 },
   filterSection: { fontSize: 12, fontWeight: "700", color: pal.slate400, letterSpacing: 1.2, marginBottom: 16 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12 },

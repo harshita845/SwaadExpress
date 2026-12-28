@@ -62,7 +62,7 @@ function BentoCard({ children, style }) {
 function CardHeader({ title, subtitle, right }) {
   return (
     <View style={styles.cardHeader}>
-      <View style={{ flex: 1, gap: 8 }}>
+      <View style={{ flex: 1, gap: right ? 0 : 8 }}>
         <Text style={styles.cardTitle}>{title}</Text>
         <Text style={styles.cardSub}>{subtitle}</Text>
       </View>
@@ -169,6 +169,7 @@ function DashboardScreen() {
             style={styles.select}
             textStyle={styles.selectText}
             iconColor="rgba(106,114,130,0.5)"
+            anchored
           />
         </View>
 
@@ -396,7 +397,7 @@ const styles = StyleSheet.create({
   kpiIcon: { borderRadius: 16, padding: 12 },
   chartCard: { paddingVertical: 24, gap: 24 },
   cardHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 24, paddingBottom: 8 },
-  cardTitle: { fontSize: 18, fontWeight: "700", color: tw.gray900, lineHeight: 20 },
+  cardTitle: { fontSize: 18, fontWeight: "700", color: tw.gray900, lineHeight: 28 },
   cardSub: { fontSize: 12, color: tw.gray500 },
   chartBody: { paddingHorizontal: 24, paddingTop: 8 },
   listBody: { paddingHorizontal: 24, gap: 12 },

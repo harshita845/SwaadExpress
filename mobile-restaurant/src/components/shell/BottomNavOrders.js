@@ -234,7 +234,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 8,
   },
-  label: { fontSize: 11, lineHeight: 13 },
+  label: { fontSize: 11, lineHeight: 11 },
   dotWrap: { position: "absolute", top: 8, right: 8, width: 10, height: 10 },
   ping: { ...StyleSheet.absoluteFill, borderRadius: 9999, backgroundColor: "#ff6467" },
   dot: { width: 10, height: 10, borderRadius: 9999, backgroundColor: "#fb2c36", borderWidth: 1, borderColor: "#ffffff" },

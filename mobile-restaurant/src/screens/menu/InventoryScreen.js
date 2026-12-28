@@ -387,8 +387,6 @@ export default function InventoryScreen() {
   }, [stockRules]);
 
   // Filter "Apply" shows the web's 1.5 s loading overlay.
-  const applyTimer = useRef(null);
-  useEffect(() => () => clearTimeout(applyTimer.current), []);
 
   const totalItems = useMemo(
     () => categories.reduce((sum, cat) => sum + (cat.itemCount || cat.items?.length || 0), 0),
@@ -617,12 +615,7 @@ export default function InventoryScreen() {
   };
 
   // ----- filters -----
-  const handleFilterApply = () => {
-    setIsLoading(true);
-    setFilterOpen(false);
-    clearTimeout(applyTimer.current);
-    applyTimer.current = setTimeout(() => setIsLoading(false), 1500);
-  };
+  const handleFilterApply = () => setFilterOpen(false);
 
   const handleFilterClear = () => {
     setSelectedFilter("all");

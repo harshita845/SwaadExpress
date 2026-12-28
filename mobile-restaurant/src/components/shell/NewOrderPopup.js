@@ -9,7 +9,6 @@ import dayjs from "dayjs";
 import { Calendar, ChevronDown, ChevronUp, FileText, Minus, Plus, Printer } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import {
-  Alert,
   Animated,
   Easing,
   LayoutAnimation,
@@ -249,9 +248,7 @@ function PopupBody({ order, queueLength, onReject }) {
       const res = await acceptNewOrder(prepTime);
       if (res !== null) toast.success("Order accepted successfully");
     } catch (error) {
-      const msg = error?.message || "Failed to accept order. Please try again.";
-      if (error?.status === 404) toast.error("Order not found. It may have been cancelled or already processed.");
-      else toast.error(msg);
+      toast.error(error?.message || "Failed to accept order. Please try again.");
       acceptingRef.current = false;
       setAccepting(false);
       progress.setValue(0);
@@ -492,8 +489,8 @@ function RejectDialog({ order, onCancel }) {
     if (!rejectReason || actionInFlight) return;
     try {
       await rejectNewOrder(rejectReason);
-    } catch {
-      Alert.alert("Failed to reject order. Please try again.");
+    } catch (error) {
+      toast.error(error?.message || "Failed to reject order. Please try again.");
     }
   };
 
@@ -568,7 +565,7 @@ function usePopupEventToasts() {
 }
 
 export default function NewOrderPopup() {
-  const { popupOrder, newOrder, orderQueue, showNewOrderPopup, dismissNewOrder } = useRestaurantNotifications();
+  const { popupOrder, newOrder, orderQueue, showNewOrderPopup } = useRestaurantNotifications();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   // The reject popup belongs to the order it was opened for (closed when the order changes).
@@ -590,11 +587,8 @@ export default function NewOrderPopup() {
     Animated.spring(anim, { toValue: 1, damping: 25, stiffness: 300, mass: 1, useNativeDriver: true }).start();
   }, [key, anim]);
 
-  const cancelReject = () => {
-    // handleRejectCancel: closes both popups and clears the order without an API call.
-    setRejectFor(null);
-    dismissNewOrder();
-  };
+  // Back to the order, which still needs an answer (web handleRejectCancel).
+  const cancelReject = () => setRejectFor(null);
 
   // p-4 pb-[110px], max-h-[85vh]
   const maxHeight = Math.min(height * 0.85, height - insets.top - insets.bottom - 16 - 110);
@@ -782,7 +776,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     boxShadow: "0px 4px 6px -1px rgba(0,0,0,0.1), 0px 2px 4px -2px rgba(0,0,0,0.1)",
   },
-  handleText: { fontSize: 18, lineHeight: 24, fontWeight: "700", color: tw.gray900 },
+  handleText: { fontSize: 18, lineHeight: 28, fontWeight: "700", color: tw.gray900 },
   rejectBtn: {
     width: "100%",
     backgroundColor: "#ffffff",

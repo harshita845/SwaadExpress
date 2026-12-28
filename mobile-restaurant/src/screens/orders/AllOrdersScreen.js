@@ -4,7 +4,7 @@
 // date-range presets and a custom range calendar. New orders from the socket are added to the top.
 // On phone the web opened OrderDetails as a full-screen overlay; here it is pushed as /orders/:id.
 import * as Clipboard from "expo-clipboard";
-import { router } from "expo-router";
+import { router, useIsFocused } from "expo-router";
 import { ArrowLeft, Calendar, Check, ChevronDown, ChevronRight, Copy, Filter, HelpCircle, Search, X } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Animated, Dimensions, FlatList, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
@@ -12,20 +12,24 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getCurrentRestaurant, getOrders } from "../../api";
 import DateRangeCalendar from "../../components/orders/DateRangeCalendar";
 import InlineToast from "../../components/orders/InlineToast";
+import { orderRefusalText, orderStateLabel } from "../../components/orders/orderState";
 import { fmtDayMonthGB, fmtMonthDay, fmtTime, pal } from "../../components/orders/ordersUtils";
 import { useShellBottomInset } from "../../components/shell";
 import Text, { useScopedFont } from "../../components/ui/Text";
-import { useRestaurantNotifications } from "../../context/RestaurantNotificationsContext";
+import { useOrderChanges, useRestaurantNotifications } from "../../context/RestaurantNotificationsContext";
 import { useAppBack } from "../../navigation/back";
 import { useTheme } from "../../theme/ThemeContext";
 import { tw } from "../../theme/tokens";
 
 const formatMoney = (value) => `₹${Number(value || 0).toFixed(2)}`;
 
+// Weeks run from Monday to Sunday; getDay() is 0 on a Sunday, which is the last day of its week.
+const daysSinceMonday = (date) => (date.getDay() + 6) % 7;
+
 const getCurrentWeek = () => {
   const today = new Date();
   const start = new Date(today);
-  start.setDate(today.getDate() - today.getDay() + 1); // Monday
+  start.setDate(today.getDate() - daysSinceMonday(today)); // Monday
   const end = new Date(start);
   end.setDate(start.getDate() + 6);
   return { start, end };
@@ -33,7 +37,7 @@ const getCurrentWeek = () => {
 const getLastWeek = () => {
   const today = new Date();
   const start = new Date(today);
-  start.setDate(today.getDate() - today.getDay() - 6);
+  start.setDate(today.getDate() - daysSinceMonday(today) - 7); // Monday of last week
   const end = new Date(start);
   end.setDate(start.getDate() + 6);
   return { start, end };
@@ -128,15 +132,8 @@ function transformOrder(order, restaurantData) {
     price: item.price || 0,
   }));
 
-  let status = String(order.orderStatus || order.status || "created").toUpperCase();
-  if (status === "OUT_FOR_DELIVERY" || status === "OUT FOR DELIVERY") status = "OUT FOR DELIVERY";
-
-  let reason = null;
-  if (status === "REJECTED" && order.rejectionReason) reason = `Rejected by Restaurant: ${order.rejectionReason}`;
-  else if (status === "CANCELLED" && order.cancellationReason) {
-    reason = `Cancelled by ${order.cancelledBy === "customer" ? "customer" : "restaurant"}: ${order.cancellationReason}`;
-  } else if (status === "REJECTED") reason = "Rejected by Restaurant";
-  else if (status === "CANCELLED") reason = "Cancelled by customer";
+  const status = orderStateLabel(order) || "CREATED";
+  const reason = orderRefusalText(order) || null;
 
   const tags = [];
   if (order.scheduledAt) tags.push("SCHEDULED");
@@ -301,12 +298,10 @@ export default function AllOrdersScreen() {
   const [showFilterPopup, setShowFilterPopup] = useState(false);
   const [activeFilterCategory, setActiveFilterCategory] = useState("Order status");
   const [filterSearch, setFilterSearch] = useState("");
-  const [isApplyingFilters, setIsApplyingFilters] = useState(false);
   const [filters, setFilters] = useState(EMPTY_FILTERS);
 
   const [showToast, setShowToast] = useState(false);
   const toastTimer = useRef(null);
-  const applyTimer = useRef(null);
 
   const [rawOrders, setRawOrders] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -316,7 +311,6 @@ export default function AllOrdersScreen() {
   useEffect(
     () => () => {
       clearTimeout(toastTimer.current);
-      clearTimeout(applyTimer.current);
     },
     [],
   );
@@ -331,22 +325,31 @@ export default function AllOrdersScreen() {
   }, []);
 
   // Web refetched when the transform changed (restaurant loaded); here the transform is applied
-  // on render so the orders are fetched once per date range.
+  // on render so the orders are fetched once per date range. The web also loaded the page anew each time it
+  // was opened; here it stays mounted below the order details, and loads again quietly when it is back in
+  // front or an order changes.
+  const isFocused = useIsFocused();
+  const changes = useOrderChanges();
+  const loadedRange = useRef("");
   useEffect(() => {
+    if (!isFocused) return undefined;
     let alive = true;
+    const range = `${+startDate}|${+endDate}`;
+    const quiet = loadedRange.current === range;
     (async () => {
       try {
-        setLoading(true);
+        if (!quiet) setLoading(true);
         setError(null);
         const res = await getOrders({ page: 1, limit: 1000 }, { force: true });
         if (!alive) return;
+        loadedRange.current = range;
         if (res?.success && res.data?.orders) {
           setRawOrders(res.data.orders.filter((o) => inRange(o.createdAt, startDate, endDate)));
         } else {
           setRawOrders([]);
         }
       } catch (err) {
-        if (!alive) return;
+        if (!alive || quiet) return;
         if (err?.status !== 401) setError(err?.message || "Failed to fetch orders");
         setRawOrders([]);
       } finally {
@@ -356,7 +359,7 @@ export default function AllOrdersScreen() {
     return () => {
       alive = false;
     };
-  }, [startDate, endDate]);
+  }, [startDate, endDate, isFocused, changes]);
 
   // Realtime: prepend the new order if it is not listed yet.
   useEffect(() => {
@@ -410,9 +413,10 @@ export default function AllOrdersScreen() {
 
   const formatDateRange = () => {
     if (!startDate || !endDate) return "Select date range";
-    const month = fmtMonthDay(startDate).split(" ")[0];
-    const year = startDate.getFullYear().toString().slice(-2);
-    return `${startDate.getDate()} - ${endDate.getDate()} ${month}'${year}`;
+    const startMonth = fmtMonthDay(startDate).split(" ")[0];
+    const endMonth = fmtMonthDay(endDate).split(" ")[0];
+    const year = endDate.getFullYear().toString().slice(-2);
+    return `${startDate.getDate()}${startMonth === endMonth ? "" : ` ${startMonth}`} - ${endDate.getDate()} ${endMonth}'${year}`;
   };
 
   const handleCopyOrderId = useCallback(async (orderId) => {
@@ -443,13 +447,7 @@ export default function AllOrdersScreen() {
     setFilterSearch("");
   };
 
-  const handleApplyFilters = () => {
-    setIsApplyingFilters(true);
-    applyTimer.current = setTimeout(() => {
-      setIsApplyingFilters(false);
-      setShowFilterPopup(false);
-    }, 800);
-  };
+  const handleApplyFilters = () => setShowFilterPopup(false);
 
   const activeFilterCount = Object.values(filters).flat().length;
   const hasActiveFilters = activeFilterCount > 0;
@@ -714,15 +712,9 @@ export default function AllOrdersScreen() {
           </Pressable>
           <Pressable
             onPress={handleApplyFilters}
-            disabled={isApplyingFilters}
-            style={({ pressed }) => [
-              styles.footerBtn,
-              { backgroundColor: pressed ? colors.primaryStrong : colors.primary },
-              isApplyingFilters && { opacity: 0.5 },
-            ]}
+            style={({ pressed }) => [styles.footerBtn, { backgroundColor: pressed ? colors.primaryStrong : colors.primary }]}
           >
-            {isApplyingFilters ? <ActivityIndicator size={16} color="#fff" /> : null}
-            <Text style={[styles.footerBtnText, { color: "#fff" }]}>{isApplyingFilters ? "Applying..." : "Apply"}</Text>
+            <Text style={[styles.footerBtnText, { color: "#fff" }]}>Apply</Text>
           </Pressable>
         </View>
       </CenterModal>
@@ -830,7 +822,7 @@ const styles = StyleSheet.create({
   idText: { flexShrink: 1, fontSize: 16, fontWeight: "700", color: tw.gray900 },
   copyBtn: { padding: 4, borderRadius: 4 },
   restaurantText: { fontSize: 14, color: tw.gray900, marginBottom: 4 },
-  customerText: { fontSize: 14, color: tw.gray600, marginBottom: 12 },
+  customerText: { fontSize: 14, color: tw.gray600 },
   dashed: { borderTopWidth: 1, borderStyle: "dashed", borderColor: tw.gray300, marginVertical: 12 },
   itemRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   itemName: { flexShrink: 1, fontSize: 14, color: tw.gray900 },

@@ -25,6 +25,7 @@ import {
 } from "../lib/socket";
 import { KEYS, store } from "../storage";
 import { useAuth } from "./AuthContext";
+import { cancelNativeOrderAlert } from "../../modules/order-alert";
 
 export const FALLBACK_POLL_MS = 30000;
 export const ACCEPT_WINDOW_SECONDS = 180;
@@ -50,8 +51,20 @@ const sameOrder = (a, b) => {
 };
 const markIds = (set, o) => orderKeys(o).forEach((k) => set.add(k));
 const hasAnyId = (set, o) => orderKeys(o).some((k) => set.has(k));
+// The server does not know this order for this restaurant: there is nothing to answer here.
+export const isUnknownOrder = (err) => [403, 404].includes(Number(err?.status));
+// ... or it was answered or cancelled meanwhile.
+const cannotBeAnswered = (err) => isUnknownOrder(err) || Number(err?.status) === 400;
 const scheduledBeyond = (o, windowMs) =>
   Boolean(o?.scheduledAt) && new Date(o.scheduledAt).getTime() > Date.now() + windowMs;
+
+// The server's own status ("created", "picked_up"), not the name the lists show.
+const rawStatusOf = (o) => String(o?.orderStatus || o?.status || "").toLowerCase().trim().replace(/\s+/g, "_");
+// Still waiting for this restaurant's answer (no status: only its number is known yet).
+const isWaiting = (o) => ["", "created", "confirmed", "pending"].includes(rawStatusOf(o));
+// The rider has the food, or the order ended: its pickup code is of no use any more.
+const isPastPickup = (o) =>
+  isCancelledStatus(rawStatusOf(o)) || ["picked_up", "out_for_delivery", "reached_drop", "delivered", "dead"].includes(rawStatusOf(o));
 
 // Socket new_order payload -> queue entry (useRestaurantNotifications normalizedOrder).
 function normalizeIncoming(orderData = {}) {
@@ -94,10 +107,12 @@ export function RestaurantNotificationsProvider({ children }) {
   const lastAlertAtRef = useRef(new Map());
   const cancelledIdsRef = useRef(new Set());
   const shownIdsRef = useRef(new Set()); // OrdersMain shownOrdersRef
-  const acknowledgedIdsRef = useRef(new Set()); // accepted / rejected / dismissed here
+  const acknowledgedIdsRef = useRef(new Set()); // accepted / rejected / dismissed here, or answered elsewhere
   const activeOrderRef = useRef(null); // the order the ring loop is for
   const popupOrderRef = useRef(null);
+  const queueRef = useRef([]);
   const pickupRef = useRef(null);
+  const closedCodesRef = useRef(new Map()); // pickup codes closed with "Got it": order -> when the rider asked
   const mutedRef = useRef(false);
   const actionRef = useRef(null);
   const connectedRef = useRef(false);
@@ -105,6 +120,9 @@ export function RestaurantNotificationsProvider({ children }) {
   useEffect(() => {
     popupOrderRef.current = popupOrder;
   }, [popupOrder]);
+  useEffect(() => {
+    queueRef.current = orderQueue;
+  }, [orderQueue]);
 
   const emit = useCallback((event) => {
     listenersRef.current.forEach((fn) => {
@@ -158,8 +176,12 @@ export function RestaurantNotificationsProvider({ children }) {
   );
 
   // web clearNewOrder + OrdersMain popup reset: stop ring, close popup, pop the queue head.
-  const closePopupAndDequeue = useCallback(() => {
-    const current = popupOrderRef.current;
+  // `answered` is the order this is about: the server's message can close its popup first, and the one that is
+  // open by then belongs to the next order.
+  const closePopupAndDequeue = useCallback((answered = null) => {
+    const open = popupOrderRef.current;
+    if (answered && open && !sameOrder(open, answered)) return;
+    const current = open || answered;
     if (current) {
       markIds(shownIdsRef.current, current);
       markIds(acknowledgedIdsRef.current, current);
@@ -176,7 +198,12 @@ export function RestaurantNotificationsProvider({ children }) {
   const newOrder = orderQueue[0] || null;
   useEffect(() => {
     if (!newOrder) return;
-    if (isCancelledStatus(newOrder.status || newOrder.orderStatus)) {
+    // With the app in the background this runs seconds late: the order may be answered or cancelled by now.
+    if (
+      isCancelledStatus(newOrder.status || newOrder.orderStatus) ||
+      hasAnyId(cancelledIdsRef.current, newOrder) ||
+      hasAnyId(acknowledgedIdsRef.current, newOrder)
+    ) {
       setOrderQueue((prev) => prev.filter((o) => !sameOrder(o, newOrder)));
       return;
     }
@@ -222,10 +249,16 @@ export function RestaurantNotificationsProvider({ children }) {
         }
         if (!orderId) throw new Error("Unable to accept this order: order id missing");
         const res = await apiAcceptOrder(orderId, prepTimeMins);
-        closePopupAndDequeue();
+        closePopupAndDequeue(order);
         emit({ type: "accepted", order, orderId });
         emit({ type: "orders_refresh" });
         return res;
+      } catch (err) {
+        if (cannotBeAnswered(err)) {
+          closePopupAndDequeue(order);
+          emit({ type: "orders_refresh" });
+        }
+        throw err;
       } finally {
         actionRef.current = null;
         setActionInFlight(null);
@@ -244,10 +277,16 @@ export function RestaurantNotificationsProvider({ children }) {
         const orderId = order?.orderMongoId || order?.orderId || resolveOrderActionId(order);
         let res = null;
         if (orderId) res = await rejectOrder(orderId, reason);
-        closePopupAndDequeue();
+        closePopupAndDequeue(order);
         emit({ type: "rejected", order, orderId, reason });
         emit({ type: "orders_refresh" });
         return res;
+      } catch (err) {
+        if (cannotBeAnswered(err)) {
+          closePopupAndDequeue(order);
+          emit({ type: "orders_refresh" });
+        }
+        throw err;
       } finally {
         actionRef.current = null;
         setActionInFlight(null);
@@ -256,29 +295,32 @@ export function RestaurantNotificationsProvider({ children }) {
     [newOrder, closePopupAndDequeue, emit],
   );
 
-  // "Viewed": close the popup without an API call (web handleRejectCancel / clearNewOrder).
-  const dismissNewOrder = useCallback(() => {
-    closePopupAndDequeue();
-  }, [closePopupAndDequeue]);
-
   // ---- 180 s auto-reject (OrdersMain countdown === 0) ----
   useEffect(() => {
     if (!popupOrder || !acceptDeadline) return undefined;
     const ms = Math.max(0, acceptDeadline - Date.now());
     const timer = setTimeout(async () => {
-      if (actionRef.current === "accept") return; // web: skip while isAcceptingOrder
+      if (actionRef.current) return; // accepting or rejecting right now
       const order = popupOrderRef.current;
       const orderId = resolveOrderActionId(order);
       if (orderId) {
+        actionRef.current = "auto_reject";
+        setActionInFlight("reject");
         try {
-          await rejectOrder(orderId, AUTO_REJECT_REASON);
-          emit({ type: "auto_rejected", order, orderId });
+          // Another device may have accepted it meanwhile, and the server would let that order be cancelled.
+          const latest = await getOrderById(orderId);
+          if (latest?.data?.order?.orderStatus === "created") {
+            await rejectOrder(orderId, AUTO_REJECT_REASON);
+            emit({ type: "auto_rejected", order, orderId });
+          }
           emit({ type: "orders_refresh" });
         } catch {
           // Web only hid the popup here; we also pop the queue so later orders are not stuck.
         }
+        actionRef.current = null;
+        setActionInFlight(null);
       }
-      closePopupAndDequeue();
+      closePopupAndDequeue(order);
     }, ms);
     return () => clearTimeout(timer);
   }, [popupOrder, acceptDeadline, closePopupAndDequeue, emit]);
@@ -286,16 +328,22 @@ export function RestaurantNotificationsProvider({ children }) {
   // ---- order_status_update (cancel / admin assignment / handled elsewhere) ----
   const handleStatusUpdate = useCallback(
     (data = {}) => {
-      const raw = String(data.orderStatus || data.status || "").toLowerCase().trim().replace(/\s+/g, "_");
+      const raw = rawStatusOf(data);
+      if (pickupRef.current && sameOrder(pickupRef.current, data) && isPastPickup(data)) setPickupOtpReveal(null);
       if (isCancelledStatus(raw)) {
         markIds(cancelledIdsRef.current, data);
         removeOrderFromQueue(data);
+      } else if (!isWaiting(data) || (raw === "confirmed" && data.updatedBy === "ADMIN")) {
+        markIds(acknowledgedIdsRef.current, data);
       }
       const popup = popupOrderRef.current;
       const matchesPopup = popup && sameOrder(popup, data);
       if (isCancelledStatus(raw)) {
         if (matchesPopup) closePopupAndDequeue();
-        emit({ type: "cancelled", order: data, byUser: raw === "cancelled_by_user" });
+        // Timed out on this phone: "auto_rejected" brings its own message.
+        if (!(matchesPopup && actionRef.current === "auto_reject")) {
+          emit({ type: "cancelled", order: data, byUser: raw === "cancelled_by_user" });
+        }
       } else if ((raw === "confirmed" || raw === "preparing") && data.updatedBy === "ADMIN") {
         if (matchesPopup) closePopupAndDequeue();
         else removeOrderFromQueue(data);
@@ -308,7 +356,7 @@ export function RestaurantNotificationsProvider({ children }) {
       }
       emit({ type: "status_update", order: data });
     },
-    [removeOrderFromQueue, closePopupAndDequeue, emit],
+    [removeOrderFromQueue, closePopupAndDequeue, setPickupOtpReveal, emit],
   );
 
   // ---- REST reconciliation (the web's 8 s poll, here fallback-only) ----
@@ -335,20 +383,28 @@ export function RestaurantNotificationsProvider({ children }) {
         enqueueOrder(o);
       });
 
-      // Missed cancellations for the order being alerted.
-      const active = activeOrderRef.current || popupOrderRef.current;
-      if (active) {
-        const match = rows.find((o) => sameOrder(o, active));
-        if (match && isCancelledStatus(match.orderStatus || match.status)) handleStatusUpdate(match);
-      }
+      // Missed live updates: an order that no longer waits for an answer, and a pickup code that was used.
+      const alerted = [activeOrderRef.current, popupOrderRef.current, ...queueRef.current].filter(Boolean);
+      const code = pickupRef.current;
+      rows
+        .filter(
+          (o) =>
+            (String(o?.status || "").toLowerCase() !== "confirmed" && alerted.some((order) => sameOrder(order, o))) ||
+            (code && sameOrder(code, o) && isPastPickup(o)),
+        )
+        .forEach((o) => handleStatusUpdate(fromRow(o)));
 
-      // Missed pickup_otp_reveal: requested within 15 min, not verified, not already shown.
+      // Missed pickup_otp_reveal: asked for within 15 min, not used yet, not on screen and not closed here.
       const otpRows = rows
         .filter((o) => {
           const p = o?.deliveryVerification?.pickupOtp;
-          if (!p?.requestedAt || p?.verified || !o?.pickupOtp) return false;
+          if (!p?.requestedAt || p?.verified || !o?.pickupOtp || isPastPickup(o)) return false;
           if (Date.now() - new Date(p.requestedAt).getTime() > PICKUP_OTP_MAX_AGE_MS) return false;
-          return pickupRef.current?.orderMongoId !== String(o._id);
+          if (pickupRef.current && sameOrder(pickupRef.current, o)) return false;
+          const id = String(o._id);
+          // A code that arrived live was closed before its time was known here: this is it.
+          if (closedCodesRef.current.get(id) === "") closedCodesRef.current.set(id, p.requestedAt);
+          return closedCodesRef.current.get(id) !== p.requestedAt;
         })
         .sort((a, b) => new Date(b.deliveryVerification.pickupOtp.requestedAt) - new Date(a.deliveryVerification.pickupOtp.requestedAt));
       if (otpRows.length) {
@@ -357,6 +413,7 @@ export function RestaurantNotificationsProvider({ children }) {
           orderMongoId: String(o._id),
           orderId: o.orderId || o.order_id || String(o._id),
           otp: o.pickupOtp,
+          requestedAt: o.deliveryVerification.pickupOtp.requestedAt,
           message: PICKUP_OTP_MESSAGE,
         });
       }
@@ -374,10 +431,15 @@ export function RestaurantNotificationsProvider({ children }) {
       try {
         const res = await getOrderById(id);
         if (res?.data?.order) order = fromRow({ ...res.data.order, status: normalizeOrderStatus(res.data.order.orderStatus || res.data.order.status) });
-      } catch {
-        // ring with the bare ids; the popup can load details itself
+      } catch (err) {
+        // The order of a restaurant that was logged in on this phone before: it cannot be answered here.
+        if (isUnknownOrder(err)) {
+          cancelNativeOrderAlert(String(id));
+          return;
+        }
+        // no connection: ring with the bare ids; the popup can load details itself
       }
-      if (isCancelledStatus(order.orderStatus || order.status)) return;
+      if (!isWaiting(order)) return; // a late push: answered or cancelled meanwhile
       handleIncomingOrderAlert(order, "push");
       enqueueOrder(order);
     });
@@ -470,6 +532,7 @@ export function RestaurantNotificationsProvider({ children }) {
         cancelledIdsRef.current.clear();
         shownIdsRef.current.clear();
         acknowledgedIdsRef.current.clear();
+        closedCodesRef.current.clear();
       }),
     [onLogout, stopAlert],
   );
@@ -498,7 +561,11 @@ export function RestaurantNotificationsProvider({ children }) {
     return () => listenersRef.current.delete(fn);
   }, []);
 
-  const clearPickupOtpReveal = useCallback(() => setPickupOtpReveal(null), [setPickupOtpReveal]);
+  const clearPickupOtpReveal = useCallback(() => {
+    const code = pickupRef.current;
+    if (code?.orderMongoId) closedCodesRef.current.set(String(code.orderMongoId), code.requestedAt || "");
+    setPickupOtpReveal(null);
+  }, [setPickupOtpReveal]);
 
   // web clearNewOrder: stop the ring and pop the queue head (no popup state involved).
   const clearNewOrder = useCallback(() => {
@@ -523,7 +590,6 @@ export function RestaurantNotificationsProvider({ children }) {
       actionInFlight,
       acceptNewOrder,
       rejectNewOrder,
-      dismissNewOrder,
       // pickup OTP
       pickupOtpReveal,
       clearPickupOtpReveal,
@@ -545,7 +611,6 @@ export function RestaurantNotificationsProvider({ children }) {
       actionInFlight,
       acceptNewOrder,
       rejectNewOrder,
-      dismissNewOrder,
       pickupOtpReveal,
       clearPickupOtpReveal,
       reconcile,
@@ -587,4 +652,21 @@ export function useRestaurantEvents(handler) {
     ref.current = handler;
   }, [handler]);
   useEffect(() => subscribe((e) => ref.current?.(e)), [subscribe]);
+}
+
+// For a page that shows orders and stays open: changes whenever it should load them again, quietly. That is on any
+// news about an order, and when the app or the connection is back, because news missed in between isn't sent again.
+export function useOrderChanges() {
+  const { isConnected } = useRestaurantNotifications();
+  const [changes, setChanges] = useState(0);
+  useRestaurantEvents((e) => {
+    if (e.type === "status_update" || e.type === "orders_refresh") setChanges((n) => n + 1);
+  });
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") setChanges((n) => n + 1);
+    });
+    return () => sub.remove();
+  }, []);
+  return `${changes}|${isConnected}`;
 }

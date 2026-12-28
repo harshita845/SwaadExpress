@@ -1,10 +1,10 @@
-// Port of pages/restaurant/RatingsReviews.jsx (/ratings-reviews): a static help page with the
-// remote banner, the (hard-coded on web) 4.0 rating chip, six FAQ accordions and the
-// "Was this helpful?" popups. No API calls, as on web.
+// Port of pages/restaurant/RatingsReviews.jsx (/ratings-reviews): a help page with the remote banner,
+// the restaurant's rating, six FAQ accordions and the "Was this helpful?" popups.
 import { router } from "expo-router";
 import { ArrowLeft, ChevronDown, ChevronRight, Star, ThumbsDown, ThumbsUp } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Animated, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { getCurrentRestaurant } from "../../api";
 import BottomPopup from "../../components/feedback/BottomPopup";
 import { useShellBottomInset } from "../../components/shell/BottomNavOrders";
 import { AppImage, Text } from "../../components/ui";
@@ -72,6 +72,15 @@ function RatingsReviewsScreen() {
   const [showThankYouPopup, setShowThankYouPopup] = useState(false);
   const [showNotHelpfulPopup, setShowNotHelpfulPopup] = useState(false);
   const [feedbackSubmitted, setFeedbackSubmitted] = useState(false);
+  const [rating, setRating] = useState(null);
+
+  useEffect(() => {
+    getCurrentRestaurant()
+      .then((res) => {
+        if (res?.data?.restaurant) setRating(Number(res.data.restaurant.rating) || 0);
+      })
+      .catch(() => {}); // the page works without the number
+  }, []);
 
   const toggleAccordion = (itemId) => {
     setExpandedItems((prev) => {
@@ -102,7 +111,7 @@ function RatingsReviewsScreen() {
           <View style={styles.ratingRow}>
             <Text style={styles.ratingTitle}>Your restaurant&apos;s rating</Text>
             <View style={styles.ratingChip}>
-              <Text style={styles.ratingValue}>4.0</Text>
+              <Text style={styles.ratingValue}>{rating === null ? "–" : rating.toFixed(1)}</Text>
               <Star size={16} color="#ffffff" fill="#ffffff" />
             </View>
           </View>

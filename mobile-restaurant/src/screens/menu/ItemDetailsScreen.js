@@ -958,7 +958,7 @@ const styles = StyleSheet.create({
   sheetEmpty: { paddingVertical: 48, alignItems: "center", gap: 16 },
   sheetEmptyText: { fontSize: 14, color: pal.gray500 },
   sheetEmptyBtn: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 8 },
-  sheetEmptyBtnText: { fontSize: 14, fontWeight: "600", color: "#ffffff" },
+  sheetEmptyBtnText: { fontSize: 16, fontWeight: "600", color: "#ffffff" },
   catOption: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, borderRadius: 8, paddingHorizontal: 16, paddingVertical: 12 },
   catOptionText: { flex: 1, fontSize: 14, fontWeight: "500" },
   scopeChip: { borderRadius: 9999, borderWidth: 1, paddingHorizontal: 8, paddingVertical: 2 },

@@ -171,9 +171,10 @@ export const shadow = {
 };
 
 // Poppins by weight. Android ignores fontWeight with custom fonts, so the
-// Text component maps weight -> family through this table.
+// Text component maps weight -> family through this table. The website loads Poppins 400-800 only
+// (index.html), so light text is drawn in 400 and font-black (900) in 800 there.
 export const fontFamilyByWeight = {
-  "300": "Poppins_300Light",
+  "300": "Poppins_400Regular",
   "400": "Poppins_400Regular",
   normal: "Poppins_400Regular",
   "500": "Poppins_500Medium",
@@ -181,7 +182,9 @@ export const fontFamilyByWeight = {
   "700": "Poppins_700Bold",
   bold: "Poppins_700Bold",
   "800": "Poppins_800ExtraBold",
-  // The web loads Poppins 300-800 only (index.html) with font-synthesis: none, so font-black (900)
-  // renders as ExtraBold there.
   "900": "Poppins_800ExtraBold",
 };
+
+// Headings of the login, OTP and review pages (font-['Outfit'] font-black on the website, which loads
+// Outfit up to 800).
+export const headingFont = "Outfit_800ExtraBold";

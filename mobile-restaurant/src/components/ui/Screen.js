@@ -1,4 +1,5 @@
 // Page container: safe areas, status bar and the page background (web min-h-screen bg-*).
+import { useIsFocused } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -12,6 +13,7 @@ import { useTheme } from "../../theme/ThemeContext";
 export default function Screen({ children, edges = ["top"], background, style, statusBarStyle }) {
   const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
+  const isFocused = useIsFocused();
   return (
     <View
       style={[
@@ -24,7 +26,8 @@ export default function Screen({ children, edges = ["top"], background, style, s
         style,
       ]}
     >
-      <StatusBar style={statusBarStyle || (isDark ? "light" : "dark")} />
+      {/* Tabs stay mounted: only the screen in front sets the icon colour. */}
+      {isFocused ? <StatusBar style={statusBarStyle || (isDark ? "light" : "dark")} /> : null}
       {children}
     </View>
   );

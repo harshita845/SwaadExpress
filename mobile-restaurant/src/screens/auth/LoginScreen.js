@@ -22,7 +22,7 @@ import { BannerWave, BotanicalLeaf, TomatoBadge } from "../../components/auth/Lo
 import { useBranding } from "../../components/auth/useBranding";
 import { ScalePressable, Screen, Text, toast } from "../../components/ui";
 import { useAuth } from "../../context/AuthContext";
-import { fontFamilyByWeight, tw } from "../../theme/tokens";
+import { fontFamilyByWeight, headingFont, tw } from "../../theme/tokens";
 
 const DEFAULT_COUNTRY_CODE = "+91";
 const DEMO_PHONE = "9876543210";
@@ -354,7 +354,7 @@ const styles = StyleSheet.create({
   },
   logoImg: { width: "100%", height: "100%" },
   partnerWrap: { marginTop: 12, alignItems: "center" },
-  partnerText: { fontSize: 12, fontWeight: "900", letterSpacing: 3.1, color: "#4b5563" },
+  partnerText: { fontSize: 12, lineHeight: 18, fontWeight: "900", letterSpacing: 3.12, color: "#4b5563" },
   partnerRule: { width: 48, height: 4, borderRadius: 2, backgroundColor: RED, marginTop: 6 },
   leafLeft: { position: "absolute", left: -8, zIndex: 10 },
   leafRight: { position: "absolute", right: -8, zIndex: 10 },
@@ -369,7 +369,7 @@ const styles = StyleSheet.create({
     boxShadow: "0px 15px 45px rgba(0,0,0,0.06)",
   },
   cardHead: { alignItems: "center", marginBottom: 24 },
-  cardTitle: { fontSize: 30, lineHeight: 36, fontWeight: "900", color: "#111827", letterSpacing: -0.75 },
+  cardTitle: { fontFamily: headingFont, fontSize: 30, lineHeight: 36, color: "#111827", letterSpacing: -0.75 },
   cardSub: {
     fontSize: 14,
     lineHeight: 23,

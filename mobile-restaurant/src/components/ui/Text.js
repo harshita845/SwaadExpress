@@ -2,6 +2,7 @@ import { createContext, useContext } from "react";
 import { Text as RNText, StyleSheet } from "react-native";
 import { useTheme } from "../../theme/ThemeContext";
 import { fontFamilyByWeight, fontSize } from "../../theme/tokens";
+import LowLineText, { missingBelow } from "./LowLineText";
 
 // Which font family a page renders in on web. Food pages use Poppins (via
 // --main-font-family under UserLayout); the auth module's login page falls back
@@ -25,7 +26,6 @@ const INTER_BY_WEIGHT = {
   "400": "Inter_400Regular",
   normal: "Inter_400Regular",
   "500": "Inter_500Medium",
-  "600": "Inter_600SemiBold",
   "700": "Inter_700Bold",
   bold: "Inter_700Bold",
 };
@@ -54,21 +54,33 @@ export default function Text({ style, children, ...props }) {
   let font;
   if (flat.fontFamily) {
     font = { fontFamily: flat.fontFamily, fontWeight: undefined };
+    if (/^(Poppins|Inter)_/.test(flat.fontFamily)) font.fontStyle = "normal";
   } else if (scope === "system") {
     font = { fontWeight: weight };
   } else if (scope === "inter") {
-    font = { fontFamily: INTER_BY_WEIGHT[weight] || INTER_BY_WEIGHT["400"], fontWeight: undefined };
+    font = { fontFamily: INTER_BY_WEIGHT[weight] || INTER_BY_WEIGHT["400"], fontWeight: undefined, fontStyle: "normal" };
   } else {
     // Web Poppins has no italic face and global.css sets font-synthesis: none, so `italic` text
     // renders upright there.
     font = { fontFamily: fontFamilyByWeight[weight] || fontFamilyByWeight["400"], fontWeight: undefined, fontStyle: "normal" };
   }
+  const size = flat.fontSize ?? fontSize.sm;
   const base = nested
     ? { color: colors.text, fontSize: fontSize.sm }
-    : { color: colors.text, fontSize: fontSize.sm, lineHeight: defaultLineHeight(flat.fontSize ?? fontSize.sm) };
+    : { color: colors.text, fontSize: fontSize.sm, lineHeight: defaultLineHeight(size) };
+  const content = nested ? children : <InsideTextContext.Provider value>{children}</InsideTextContext.Provider>;
+  const line = flat.lineHeight ?? base.lineHeight;
+  const missing = nested ? 0 : missingBelow(children, flat, size, line);
+  if (missing) {
+    return (
+      <LowLineText {...props} missing={missing} line={line} flat={flat} style={[base, flat, font]}>
+        {content}
+      </LowLineText>
+    );
+  }
   return (
     <RNText {...props} style={[base, flat, font]}>
-      {nested ? children : <InsideTextContext.Provider value>{children}</InsideTextContext.Provider>}
+      {content}
     </RNText>
   );
 }

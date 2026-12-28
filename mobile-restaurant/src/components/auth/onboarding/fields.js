@@ -5,9 +5,10 @@ import { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import dayjs from "dayjs";
 import { Image } from "expo-image";
 import { Calendar, Clock, Upload, X } from "lucide-react-native";
-import { forwardRef, useState } from "react";
-import { Pressable, StyleSheet, TextInput, View } from "react-native";
+import { forwardRef } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
 import { Text } from "../../ui";
+import RingInput from "../../ui/RingInput";
 import { useTheme } from "../../../theme/ThemeContext";
 import { fontFamilyByWeight, radius, shadow, tw } from "../../../theme/tokens";
 import { normalizeTimeValue, parseLocalYMDDate, previewUri, timeToString } from "./helpers";
@@ -37,27 +38,16 @@ export function Hint({ children, style }) {
 
 export const Field = forwardRef(function Field({ style, editable = true, ...props }, ref) {
   const { colors } = useTheme();
-  const [focused, setFocused] = useState(false);
   return (
-    <TextInput
+    <RingInput
       ref={ref}
       placeholderTextColor={PLACEHOLDER}
       selectionColor={colors.primary}
       editable={editable}
       {...props}
-      onFocus={(e) => {
-        setFocused(true);
-        props.onFocus?.(e);
-      }}
-      onBlur={(e) => {
-        setFocused(false);
-        props.onBlur?.(e);
-      }}
-      style={[
-        styles.input,
-        focused && { borderColor: colors.focusBorder, boxShadow: `0px 0px 0px 3px ${colors.primaryTint15}` },
-        style,
-      ]}
+      ring={`0px 0px 0px 3px ${colors.primaryTint15}`}
+      focusStyle={{ borderColor: colors.focusBorder }}
+      style={[styles.input, style]}
     />
   );
 });

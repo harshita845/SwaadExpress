@@ -3,7 +3,7 @@
 // rounded-3xl dialogs), a native stand-in for <select>, window.confirm, and the item hand-off
 // that replaces Inventory's location.state.item.
 import { Check, ChevronDown } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Alert,
   Animated,
@@ -15,6 +15,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import AnchoredMenu from "../finance/AnchoredMenu";
 import { Text } from "../ui";
 import { pal } from "./palette";
 
@@ -121,29 +122,55 @@ export function CenterSheet({
   );
 }
 
-/** Native <select>: a field that opens a list of options. options: [{value, label}] */
-export function SelectField({ value, options, onChange, placeholder, style, textStyle, iconColor = pal.gray500, title }) {
+/**
+ * Native <select>: a field that opens a list of options. options: [{value, label}]
+ * anchored: the website's own Select (components/ui/select), a list right under the field.
+ */
+export function SelectField({ value, options, onChange, placeholder, style, textStyle, iconColor = pal.gray500, title, anchored }) {
   const [open, setOpen] = useState(false);
+  const field = useRef(null);
   const selected = options.find((o) => o.value === value);
+  const pick = (next) => {
+    setOpen(false);
+    onChange?.(next);
+  };
   return (
     <>
-      <Pressable onPress={() => setOpen(true)} style={[styles.selectField, style]} accessibilityRole="button">
+      <Pressable ref={field} collapsable={false} onPress={() => setOpen(true)} style={[styles.selectField, style]} accessibilityRole="button">
         <Text style={[styles.selectText, textStyle]} numberOfLines={1}>
           {selected ? selected.label : placeholder}
         </Text>
         <ChevronDown size={20} color={iconColor} />
       </Pressable>
-      <CenterSheet open={open} onClose={() => setOpen(false)} maxHeight="70%" contentStyle={styles.selectList}>
+      {anchored ? (
+        <AnchoredMenu open={open} onClose={() => setOpen(false)} anchorRef={field} gap={4} style={styles.menu}>
+          {options.map((o, i) => {
+            const active = o.value === value;
+            return (
+              <Pressable
+                key={String(o.value)}
+                onPress={() => pick(o.value)}
+                style={({ pressed }) => [
+                  styles.menuOption,
+                  i === options.length - 1 && { borderBottomWidth: 0 },
+                  (active || pressed) && { backgroundColor: "#F6EDCF" },
+                ]}
+              >
+                <Text style={[styles.menuOptionText, active && { color: "#43330D" }]}>{o.label}</Text>
+                {active ? <Check size={16} color="#6B6152" style={styles.menuCheck} /> : null}
+              </Pressable>
+            );
+          })}
+        </AnchoredMenu>
+      ) : null}
+      <CenterSheet open={open && !anchored} onClose={() => setOpen(false)} maxHeight="70%" contentStyle={styles.selectList}>
         {title ? <Text style={styles.selectTitle}>{title}</Text> : null}
         {options.map((o) => {
           const active = o.value === value;
           return (
             <Pressable
               key={String(o.value)}
-              onPress={() => {
-                setOpen(false);
-                onChange?.(o.value);
-              }}
+              onPress={() => pick(o.value)}
               style={({ pressed }) => [styles.selectOption, (active || pressed) && { backgroundColor: pal.gray100 }]}
             >
               <Text style={styles.selectOptionText}>{o.label}</Text>
@@ -225,4 +252,21 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   selectOptionText: { fontSize: 14, color: pal.gray900 },
+  menu: {
+    padding: 4,
+    borderWidth: 1,
+    borderColor: "#ECE5D3",
+    borderRadius: 8,
+    boxShadow: "0px 4px 6px -1px rgba(0,0,0,0.1), 0px 2px 4px -2px rgba(0,0,0,0.1)",
+  },
+  menuOption: {
+    paddingVertical: 6,
+    paddingLeft: 8,
+    paddingRight: 32,
+    borderRadius: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: "#ECE5D3",
+  },
+  menuOptionText: { fontSize: 14, color: "#17130B" },
+  menuCheck: { position: "absolute", right: 8, top: 8 },
 });

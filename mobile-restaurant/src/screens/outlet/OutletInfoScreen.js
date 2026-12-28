@@ -5,7 +5,7 @@ import { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { LinearGradient } from "expo-linear-gradient";
 import { ArrowLeft, Check, ChevronRight, Star, X } from "lucide-react-native";
 import { useEffect, useState } from "react";
-import { Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { getCurrentRestaurant, resolveImage, updateProfile, uploadProfileImage } from "../../api";
 import ImageSourcePicker from "../../components/auth/onboarding/ImageSourcePicker";
 import { CenterSheet } from "../../components/menu/common";
@@ -13,6 +13,7 @@ import { getUploadErrorMessage } from "../../components/menu/uploadErrors";
 import { openShellRoute } from "../../components/shell/navigate";
 import { useShellBottomInset } from "../../components/shell/BottomNavOrders";
 import { AppImage, Text, inputFont, toast } from "../../components/ui";
+import RingInput from "../../components/ui/RingInput";
 import { useAuth } from "../../context/AuthContext";
 import { useAppBack } from "../../navigation/back";
 import { brand, tw } from "../../theme/tokens";
@@ -81,20 +82,19 @@ function CardHeader({ title, status, onEdit, small }) {
 }
 
 function EditInput({ label, value, onChangeText, placeholder, upper, keyboardType }) {
-  const [focused, setFocused] = useState(false);
   return (
     <View>
       <Text style={styles.inputLabel}>{label}</Text>
-      <TextInput
+      <RingInput
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
         placeholderTextColor={tw.gray400}
         autoCapitalize={upper ? "characters" : "sentences"}
         keyboardType={keyboardType}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        style={[styles.input, inputFont, focused && styles.inputFocused]}
+        ring="0px 0px 0px 2px rgba(140,105,20,0.2)"
+        focusStyle={styles.inputFocused}
+        style={[styles.input, inputFont]}
       />
     </View>
   );
@@ -335,7 +335,7 @@ export default function OutletInfoScreen() {
               <Star size={14} color="#ffffff" fill="#ffffff" />
             </View>
             <Pressable onPress={() => openShellRoute("/feedback", "/outlet-info")} style={styles.reviewsLink}>
-              <Text style={styles.reviewsText}>{restaurantData?.totalRatings || 1} DELIVERY REVIEWS</Text>
+              <Text style={styles.reviewsText}>{restaurantData?.totalRatings || 0} DELIVERY REVIEWS</Text>
               <ChevronRight size={16} color={PINK} style={{ marginLeft: 2 }} />
             </Pressable>
           </View>
@@ -659,6 +659,7 @@ const styles = StyleSheet.create({
   inputLabel: { fontSize: 13, fontWeight: "700", color: tw.gray700, marginBottom: 6, letterSpacing: 0.35 },
   input: {
     height: 48,
+    paddingVertical: 0,
     borderRadius: 12,
     backgroundColor: tw.gray50,
     borderWidth: 1,
@@ -667,7 +668,7 @@ const styles = StyleSheet.create({
     color: tw.gray900,
     paddingHorizontal: 16,
   },
-  inputFocused: { backgroundColor: "#ffffff", borderColor: PINK, boxShadow: "0px 0px 0px 2px rgba(140,105,20,0.2)" },
+  inputFocused: { backgroundColor: "#ffffff", borderColor: PINK },
   dateInput: { justifyContent: "center" },
   dateText: { fontSize: 15, color: tw.gray900 },
   checkRow: {

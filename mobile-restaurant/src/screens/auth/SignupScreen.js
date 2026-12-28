@@ -4,10 +4,11 @@
 import { router } from "expo-router";
 import { AlertCircle, Phone, User, UtensilsCrossed } from "lucide-react-native";
 import { useState } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, ScrollView, StyleSheet, View } from "react-native";
 import SelectField from "../../components/auth/SelectField";
 import { useBranding } from "../../components/auth/useBranding";
 import { Screen, ScalePressable, Text } from "../../components/ui";
+import RingInput from "../../components/ui/RingInput";
 import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../theme/ThemeContext";
 import { fontFamilyByWeight, radius, shadow, tw } from "../../theme/tokens";
@@ -39,23 +40,18 @@ function ErrorLine({ message }) {
 
 function IconInput({ icon, error, ...props }) {
   const { colors } = useTheme();
-  const [focused, setFocused] = useState(false);
   return (
     <View style={styles.inputWrap}>
       <View style={styles.inputIcon} pointerEvents="none">
         {icon}
       </View>
-      <TextInput
+      <RingInput
         {...props}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
         placeholderTextColor={tw.gray400}
         selectionColor={colors.primary}
-        style={[
-          styles.input,
-          error && { borderColor: tw.red500 },
-          focused && { borderColor: colors.focusBorder, boxShadow: `0px 0px 0px 2px ${colors.primary}` },
-        ]}
+        ring={`0px 0px 0px 2px ${colors.primary}`}
+        focusStyle={{ borderColor: colors.focusBorder }}
+        style={[styles.input, error && { borderColor: tw.red500 }]}
       />
     </View>
   );
@@ -218,9 +214,7 @@ const styles = StyleSheet.create({
   brandName: { fontSize: 24, lineHeight: 32, fontWeight: "700", letterSpacing: 0.6 },
   brandSub: { fontSize: 12, fontWeight: "500", color: tw.gray500 },
   version: {
-    position: "absolute",
-    right: 24,
-    top: 24,
+    marginTop: 12,
     paddingHorizontal: 12,
     paddingVertical: 4,
     borderRadius: 9999,
@@ -243,17 +237,18 @@ const styles = StyleSheet.create({
     height: 44,
     paddingLeft: 36,
     paddingRight: 12,
+    paddingVertical: 0,
     borderWidth: 1,
     borderColor: tw.gray300,
     borderRadius: radius.md,
-    backgroundColor: "#ffffff",
+    backgroundColor: "#FAF8F3", // bg-background
     fontSize: 16,
     color: tw.gray900,
     fontFamily: fontFamilyByWeight["400"],
     ...shadow.sm,
   },
   phoneRow: { flexDirection: "row", gap: 8 },
-  codeTrigger: { width: 80, height: 44, paddingHorizontal: 6 },
+  codeTrigger: { width: 80, height: 44, paddingHorizontal: 6, borderColor: "#E6DEC8", backgroundColor: "#FAF8F3" },
   codeText: { fontSize: 12 },
   errorRow: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 },
   errorText: { fontSize: 12, color: tw.red600, flexShrink: 1 },

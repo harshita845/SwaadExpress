@@ -24,11 +24,19 @@ import { ActivityIndicator, Animated, Easing, Pressable, ScrollView, StyleSheet,
 import { getOrderById } from "../../api";
 import InlineToast from "../../components/orders/InlineToast";
 import { buildOrderReceiptHtml, shareReceiptPdf } from "../../components/orders/orderReceiptPdf";
+import {
+  orderCancelledAt,
+  orderCancelReason,
+  orderRefusalText,
+  orderStateLabel,
+  shownOrderState,
+} from "../../components/orders/orderState";
 import { fmtDayMonthGB, fmtFullGB, fmtTime, pal } from "../../components/orders/ordersUtils";
 import ResendNotificationButton from "../../components/orders/ResendNotificationButton";
 import { useShellBottomInset } from "../../components/shell";
 import AppImage from "../../components/ui/AppImage";
 import Text from "../../components/ui/Text";
+import { useOrderChanges } from "../../context/RestaurantNotificationsContext";
 import { useAppBack } from "../../navigation/back";
 import { useTheme } from "../../theme/ThemeContext";
 import { tw } from "../../theme/tokens";
@@ -55,7 +63,8 @@ const formatDiscount = (v) => `-₹${Math.abs(Number(v || 0)).toFixed(2)}`;
 
 // OrderDetails fetchOrder transform.
 function transformOrder(order) {
-  const orderStatusRaw = String(order.status || order.orderStatus || "").toLowerCase();
+  const shownState = shownOrderState(order);
+  const refusal = orderRefusalText(order);
   const pricing = order.pricing || {};
   const computedSubtotal = Array.isArray(order.items)
     ? order.items.reduce((sum, item) => {
@@ -144,9 +153,9 @@ function transformOrder(order) {
   if (["completed", "paid", "captured", "success", "succeeded"].includes(rawPaymentStatus)) paymentStatus = "PAID";
   else if (["failed", "declined"].includes(rawPaymentStatus)) paymentStatus = "FAILED";
   else if (["refunded", "refund"].includes(rawPaymentStatus)) paymentStatus = "REFUNDED";
-  else if (paymentMethod === "cash") paymentStatus = orderStatusRaw === "delivered" ? "PAID" : "COD";
+  else if (paymentMethod === "cash") paymentStatus = shownState === "delivered" ? "PAID" : "COD";
 
-  const s = orderStatusRaw;
+  const s = shownState;
   const t = order.tracking || {};
   const reached = {
     confirmed: t.confirmed?.status || ["confirmed", "preparing", "ready", "ready_for_pickup", "picked_up", "out_for_delivery", "delivered"].includes(s),
@@ -159,14 +168,14 @@ function transformOrder(order) {
 
   return {
     id: order.orderId || order._id,
-    status: orderStatusRaw.toUpperCase() || "PENDING",
+    status: orderStateLabel(order) || "PENDING",
     date: fmtDayMonthGB(order.createdAt),
     time: fmtTime(order.createdAt),
     restaurant: restaurantName,
     address: fullAddress,
     customer: {
       name: customerName,
-      orderCount: order.userId?.orderCount || 1,
+      orderCount: order.userId?.orderCount || 0,
       location: fullAddress,
       distance: deliveryDistance ? `${deliveryDistance} km` : "-",
     },
@@ -203,7 +212,7 @@ function transformOrder(order) {
     },
     deliveryPartnerId: order.deliveryPartnerId || order.dispatch?.deliveryPartnerId || null,
     dispatchStatus: order.dispatch?.status || null,
-    reason: order.cancellationReason || "",
+    reason: refusal,
     restaurantNote: order.restaurantNote || "",
     timeline: [
       { event: "Order placed", timestamp: fmtFullGB(order.createdAt), status: "completed" },
@@ -212,8 +221,15 @@ function transformOrder(order) {
       ...(reached.ready ? [{ event: "Ready for pickup", timestamp: ts(t.ready?.timestamp), status: "completed" }] : []),
       ...(reached.outForDelivery ? [{ event: "Out for delivery", timestamp: ts(t.outForDelivery?.timestamp), status: "completed" }] : []),
       ...(reached.delivered ? [{ event: "Delivered", timestamp: ts(t.delivered?.timestamp), status: "completed" }] : []),
-      ...(s === "cancelled"
-        ? [{ event: "Cancelled", timestamp: ts(order.cancelledAt), status: "rejected", reason: order.cancellationReason }]
+      ...(refusal
+        ? [
+            {
+              event: s === "rejected" ? "Rejected" : "Cancelled",
+              timestamp: ts(orderCancelledAt(order)),
+              status: "rejected",
+              reason: orderCancelReason(order),
+            },
+          ]
         : []),
     ],
     pickupOtp: order.pickupOtp || null,
@@ -274,12 +290,17 @@ export default function OrderDetailsScreen() {
     if (hideAfter) toastTimer.current = setTimeout(() => setToastState((s) => ({ ...s, visible: false })), hideAfter);
   }, []);
 
+  // The order goes on while it is open here: the customer cancels it, the rider picks it up. Then it is loaded
+  // again quietly, and stays on the page if that fails.
+  const changes = useOrderChanges();
+  const shownIdRef = useRef(null);
   useEffect(() => {
     if (!orderId) return undefined;
     let alive = true;
+    const quiet = shownIdRef.current === orderId;
     (async () => {
       try {
-        setLoading(true);
+        if (!quiet) setLoading(true);
         setError(null);
         let res;
         try {
@@ -295,11 +316,12 @@ export default function OrderDetailsScreen() {
           const order = res.data?.order || res.data;
           if (!order) throw new Error("Order data is missing");
           setOrderData(transformOrder(order));
+          shownIdRef.current = orderId;
         } else {
           throw new Error("Order not found");
         }
       } catch (err) {
-        if (!alive) return;
+        if (!alive || quiet) return;
         setError(err?.message || "Failed to fetch order");
         setOrderData(null);
       } finally {
@@ -309,7 +331,7 @@ export default function OrderDetailsScreen() {
     return () => {
       alive = false;
     };
-  }, [orderId, mongoId, reloadKey]);
+  }, [orderId, mongoId, reloadKey, changes]);
 
   const handleCopyOrderId = async () => {
     if (!orderData?.id) return;
@@ -483,13 +505,13 @@ export default function OrderDetailsScreen() {
             </Pressable>
           </View>
 
-          <Text style={[styles.body14, { marginBottom: 12 }]}>
+          <Text style={styles.body14}>
             {orderData.restaurant}, {orderData.address}
           </Text>
 
-          <View style={styles.rule} />
+          <View style={[styles.rule, !(orderData.reason || orderData.restaurantNote || orderData.pickupOtp) && { marginBottom: 12 }]} />
 
-          {orderData.reason ? <Text style={[styles.body14, { color: tw.red600 }]}>{orderData.reason}</Text> : null}
+          {orderData.reason ? <Text style={[styles.body14, { marginTop: 12, color: tw.red600 }]}>{orderData.reason}</Text> : null}
 
           {orderData.restaurantNote ? (
             <View style={styles.noteBox}>
@@ -526,7 +548,11 @@ export default function OrderDetailsScreen() {
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.customerName}>{orderData.customer.name}</Text>
-                <Text style={[styles.small, { marginTop: 2 }]}>{orderData.customer.orderCount} order with you</Text>
+                {orderData.customer.orderCount > 0 ? (
+                  <Text style={[styles.small, { marginTop: 2 }]}>
+                    {orderData.customer.orderCount} {orderData.customer.orderCount === 1 ? "order" : "orders"} with you
+                  </Text>
+                ) : null}
               </View>
             </View>
             <View style={styles.rowCenter}>
@@ -776,7 +802,7 @@ const styles = StyleSheet.create({
   idText: { flexShrink: 1, fontSize: 16, fontWeight: "700", color: tw.gray900 },
   copyBtn: { padding: 4, borderRadius: 4 },
   body14: { fontSize: 14, color: tw.gray900 },
-  rule: { height: 1, backgroundColor: tw.gray200, marginVertical: 12 },
+  rule: { height: 1, backgroundColor: tw.gray200, marginTop: 12 },
   noteBox: { marginTop: 12, padding: 12, backgroundColor: tw.blue50, borderWidth: 1, borderColor: pal.blue100, borderRadius: 8 },
   noteHead: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 4 },
   noteLabel: { fontSize: 12, fontWeight: "700", color: pal.blue700, letterSpacing: 0.6 },
@@ -835,11 +861,10 @@ const styles = StyleSheet.create({
   billLabel: { fontSize: 13, fontWeight: "500", color: tw.gray600 },
   billValue: { fontSize: 13, color: tw.gray900 },
   breakdown: { paddingLeft: 12, borderLeftWidth: 2, borderLeftColor: pal.blue100, gap: 8, marginVertical: 4 },
-  breakLabel: { fontSize: 12, fontWeight: "500", color: tw.gray500 },
-  breakValue: { fontSize: 12, color: "rgba(251,44,54,0.8)" },
+  breakLabel: { fontSize: 12, lineHeight: 18, fontWeight: "500", color: tw.gray500 },
+  breakValue: { fontSize: 12, lineHeight: 18, color: "rgba(251,44,54,0.8)" },
   getsRow: {
     paddingTop: 8,
-    marginTop: 8,
     borderTopWidth: 1,
     borderTopColor: pal.blue200,
     flexDirection: "row",

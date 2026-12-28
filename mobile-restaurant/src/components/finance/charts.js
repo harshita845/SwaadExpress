@@ -7,6 +7,7 @@
 import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Rect, Stop, Text as SvgText } from "react-native-svg";
+import { fontFamilyByWeight } from "../../theme/tokens";
 import { Text } from "../ui";
 
 const MARGIN = 5;
@@ -172,6 +173,7 @@ function CartesianFrame({ plot, ticks, labels, xs, yOf }) {
             x={plot.left - 8}
             y={yOf(tick) + TICK_FONT / 3}
             fontSize={TICK_FONT}
+            fontFamily={fontFamilyByWeight["400"]}
             fill={AXIS_COLOR}
             textAnchor="end"
           >
@@ -183,7 +185,7 @@ function CartesianFrame({ plot, ticks, labels, xs, yOf }) {
         keep.has(i) ? (
           <G key={`xt${i}`}>
             <Line x1={x} x2={x} y1={plot.bottom} y2={plot.bottom + 6} stroke={AXIS_COLOR} />
-            <SvgText x={x} y={plot.bottom + 8 + TICK_FONT} fontSize={TICK_FONT} fill={AXIS_COLOR} textAnchor="middle">
+            <SvgText x={x} y={plot.bottom + 8 + TICK_FONT} fontSize={TICK_FONT} fontFamily={fontFamilyByWeight["400"]} fill={AXIS_COLOR} textAnchor="middle">
               {String(labels[i] ?? "")}
             </SvgText>
           </G>
@@ -453,8 +455,8 @@ const styles = StyleSheet.create({
   },
   // inline-block items on the legend's 24px line boxes
   legendItem: { flexDirection: "row", alignItems: "center", marginRight: 10, minHeight: 24 },
-  legendText: { marginLeft: 4, fontSize: 14 },
-  pieLegendText: { fontSize: 12, color: "#364153" },
+  legendText: { marginLeft: 4, fontSize: 16 },
+  pieLegendText: { fontSize: 12, lineHeight: 16, color: "#364153" },
   tooltip: { position: "absolute", padding: 10, ...chartTooltipStyle },
   tooltipLabel: { fontSize: 14, color: "#000000", marginBottom: 4 },
   tooltipRow: { fontSize: 14, paddingVertical: 2 },

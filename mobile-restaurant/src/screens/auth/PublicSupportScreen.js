@@ -1,7 +1,6 @@
 // modules/auth/pages/PublicSupport.jsx (route /food/restaurant/support, opened by the Login
 // "Support" link): merchant email and helpline cards from the public business settings, the
-// merchant FAQs, business hours and the secure-support note. The web page uses Inter; the app
-// renders it in the system font, the closest match it bundles.
+// merchant FAQs, business hours and the secure-support note, in Inter like the web page.
 import { router } from "expo-router";
 import { ArrowLeft, Clock, Mail, MessageSquare, Phone, ShieldCheck } from "lucide-react-native";
 import { useEffect, useState } from "react";
@@ -89,7 +88,7 @@ export default function PublicSupportScreen() {
   const call = () => Linking.openURL(`tel:${String(settings.supportPhone || "").replace(/[^0-9+]/g, "")}`).catch(() => {});
 
   return (
-    <FontScope family="system">
+    <FontScope family="inter">
       <Screen background="#F8F9FA">
         <View style={styles.header}>
           <Pressable onPress={goBack} style={styles.backBtn} hitSlop={8} accessibilityLabel="Back">

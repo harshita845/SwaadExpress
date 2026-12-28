@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { Animated, Modal, Pressable, StyleSheet, useWindowDimensions } from "react-native";
 
-export default function AnchoredMenu({ open, onClose, anchorRef, align = "stretch", minWidth, style, children }) {
+export default function AnchoredMenu({ open, onClose, anchorRef, align = "stretch", gap = 8, minWidth, style, children }) {
   const { width: screenW } = useWindowDimensions();
   const [rect, setRect] = useState(null);
   const [anim] = useState(() => new Animated.Value(0));
@@ -23,8 +23,8 @@ export default function AnchoredMenu({ open, onClose, anchorRef, align = "stretc
   if (!open || !rect) return null;
   const position =
     align === "right"
-      ? { top: rect.y + rect.h + 8, right: Math.max(0, screenW - (rect.x + rect.w)), minWidth }
-      : { top: rect.y + rect.h + 8, left: rect.x, width: rect.w };
+      ? { top: rect.y + rect.h + gap, right: Math.max(0, screenW - (rect.x + rect.w)), minWidth }
+      : { top: rect.y + rect.h + gap, left: rect.x, width: rect.w };
 
   return (
     <Modal transparent visible statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>

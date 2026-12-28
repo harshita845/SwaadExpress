@@ -7,7 +7,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "re
 import { Animated, Easing, Pressable, StyleSheet, View } from "react-native";
 import MapView, { Marker, PROVIDER_GOOGLE, Polygon } from "react-native-maps";
 import { tw } from "../../theme/tokens";
-import { Text } from "../ui";
+import { FontScope, Text } from "../ui";
 
 const INDIA_CENTER = { latitude: 20.5937, longitude: 78.9629 };
 
@@ -122,7 +122,9 @@ const ZoneMap = forwardRef(function ZoneMap(
               accessibilityRole="button"
               accessibilityState={{ selected: mapType === type }}
             >
-              <Text style={[styles.typeText, mapType === type && styles.typeTextActive]}>{label}</Text>
+              <FontScope family="system">
+                <Text style={[styles.typeText, mapType === type && styles.typeTextActive]}>{label}</Text>
+              </FontScope>
             </Pressable>
           ))}
         </View>
@@ -178,9 +180,9 @@ const styles = StyleSheet.create({
     borderRadius: 2,
     boxShadow: "0px 1px 4px -1px rgba(0,0,0,0.3)",
   },
-  typeBtn: { height: 40, paddingHorizontal: 14, justifyContent: "center" },
+  typeBtn: { height: 40, paddingHorizontal: 17, justifyContent: "center" },
   typeBtnDivider: { borderRightWidth: 1, borderRightColor: "#e6e6e6" },
-  typeText: { fontSize: 16, color: "#565656" },
+  typeText: { fontSize: 18, color: "#565656" },
   typeTextActive: { color: "#000000", fontWeight: "500" },
   overlay: { ...StyleSheet.absoluteFill, backgroundColor: "#ffffff", alignItems: "center", justifyContent: "center", zIndex: 10 },
   errorPad: { padding: 24 },

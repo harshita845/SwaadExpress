@@ -1006,7 +1006,7 @@ const styles = StyleSheet.create({
   closeBtn: { padding: 4, borderRadius: 9999 },
   headerTitle: { fontSize: 14, fontWeight: "600", color: "#000000" },
   headerRight: { flexDirection: "row", alignItems: "center", gap: 12 },
-  stepText: { fontSize: 10, fontWeight: "700", color: tw.gray500, letterSpacing: 0.25, textAlign: "right" },
+  stepText: { fontSize: 10, fontWeight: "700", color: tw.gray500, letterSpacing: 0.5, textAlign: "right" },
   logoutBtn: { width: 36, height: 36, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
   main: { paddingHorizontal: 16, paddingVertical: 16 },
   loadingText: { fontSize: 14, color: tw.gray600 },

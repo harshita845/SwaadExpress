@@ -127,17 +127,10 @@ export function updateOrderStatus(orderId, body = {}) {
   });
 }
 
-// Accept: "preparing", retried with "confirmed" on 400 (web). The prep time is NOT sent; the
+// Accept: "preparing". The prep time is NOT sent; the
 // backend has no field for it (audit §6 #6). Kept in the signature for parity.
-export async function acceptOrder(orderId, _prepTimeMins = null) {
-  try {
-    return await updateOrderStatus(orderId, { orderStatus: "preparing" });
-  } catch (error) {
-    if (Number(error?.status) === 400) {
-      return updateOrderStatus(orderId, { orderStatus: "confirmed" });
-    }
-    throw error;
-  }
+export function acceptOrder(orderId, _prepTimeMins = null) {
+  return updateOrderStatus(orderId, { orderStatus: "preparing" });
 }
 
 // Reject/cancel by the restaurant: cancelled_by_restaurant + note (reason).

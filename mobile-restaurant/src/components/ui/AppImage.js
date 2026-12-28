@@ -1,6 +1,6 @@
 // OptimizedImage.jsx port: resolves backend media paths, requests a width-matched
-// variant (Cloudinary transform or the wsrv.nl proxy, as on web) and shows the
-// web's food/shop placeholder while loading or on error.
+// variant from Cloudinary and shows the web's food/shop placeholder while loading or on error.
+// As on the web, every other picture is loaded as it is (our server already stores small WebP files).
 import { Image } from "expo-image";
 import { useMemo, useState } from "react";
 import { PixelRatio, StyleSheet, View } from "react-native";
@@ -24,9 +24,9 @@ function optimizedUrl(url, width) {
   const w = BUCKETS.find((b) => b >= target) || BUCKETS[BUCKETS.length - 1];
   if (/res\.cloudinary\.com/i.test(url) && /\/image\/upload\//i.test(url)) {
     if (/\/image\/upload\/(?:f_|q_|w_|h_|c_|dpr_|g_)/i.test(url)) return url;
-    return url.replace("/image/upload/", `/image/upload/f_auto,q_80,w_${w}/`);
+    return url.replace("/image/upload/", `/image/upload/f_auto,q_auto,w_${w},c_limit/`);
   }
-  return `https://wsrv.nl/?url=${encodeURIComponent(url)}&q=80&we=1&w=${w}`;
+  return url;
 }
 
 function FoodPlaceholder({ color }) {

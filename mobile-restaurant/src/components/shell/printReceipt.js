@@ -18,7 +18,9 @@ export function buildReceiptHtml(order, restaurant = {}, settings = {}) {
   const tax = pricing.tax || 0;
   const deliveryFee = pricing.deliveryFee || 0;
   const platformFee = pricing.platformFee || 0;
-  const total = pricing.total || order.total || subtotal + tax + deliveryFee + platformFee;
+  const packagingFee = pricing.packagingFee || 0;
+  const discount = pricing.discount || 0;
+  const total = pricing.total || order.total || subtotal + tax + deliveryFee + platformFee + packagingFee - discount;
   const rawPay = String(order.paymentMethod || order.payment?.method || "").toLowerCase().trim();
   const isCod = rawPay === "cash" || rawPay === "cod";
 
@@ -93,6 +95,8 @@ export function buildReceiptHtml(order, restaurant = {}, settings = {}) {
       <div class="flex-between"><span>Taxes:</span><span>Rs.${tax.toFixed(2)}</span></div>
       ${deliveryFee > 0 ? `<div class="flex-between"><span>Delivery Fee:</span><span>Rs.${deliveryFee.toFixed(2)}</span></div>` : ""}
       ${platformFee > 0 ? `<div class="flex-between"><span>Platform Fee:</span><span>Rs.${platformFee.toFixed(2)}</span></div>` : ""}
+      ${packagingFee > 0 ? `<div class="flex-between"><span>Packaging Charges:</span><span>Rs.${packagingFee.toFixed(2)}</span></div>` : ""}
+      ${discount > 0 ? `<div class="flex-between"><span>Discount:</span><span>-Rs.${discount.toFixed(2)}</span></div>` : ""}
       <div class="divider"></div>
       <div class="flex-between bold" style="font-size: 14px;"><span>GRAND TOTAL:</span><span>Rs.${Number(total).toFixed(2)}</span></div>
       <div class="divider"></div>

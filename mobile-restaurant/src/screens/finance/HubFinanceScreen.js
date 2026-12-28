@@ -658,7 +658,7 @@ function HubFinanceScreen() {
         </Pressable>
       </AnchoredMenu>
 
-      <CenterSheet open={showWithdrawalModal} onClose={() => setShowWithdrawalModal(false)} panelStyle={styles.modalPanel} contentStyle={{ padding: 24 }}>
+      <CenterSheet open={showWithdrawalModal} onClose={() => setShowWithdrawalModal(false)} width={310} panelStyle={styles.modalPanel} contentStyle={{ padding: 24 }}>
         <View style={styles.modalHeader}>
           <Text style={styles.modalTitle}>Withdraw Amount</Text>
           <Pressable
@@ -699,7 +699,7 @@ function HubFinanceScreen() {
               <Pressable
                 onPress={submitWithdrawal}
                 disabled={disabled}
-                style={[styles.submitBtn, { backgroundColor: disabled ? tw.gray300 : colors.primary }]}
+                style={[styles.submitBtn, { backgroundColor: colors.primary }]}
               >
                 {submittingWithdrawal ? <ActivityIndicator size={14} color="#ffffff" /> : null}
                 <Text style={styles.submitText}>{submittingWithdrawal ? "Submitting..." : "Submit Request"}</Text>
@@ -741,7 +741,7 @@ const styles = StyleSheet.create({
   cardTitle: { fontSize: 14, fontWeight: "600", color: tw.gray900, marginBottom: 12 },
   loadingText: { paddingVertical: 32, textAlign: "center", color: tw.gray500, fontSize: 16 },
   payout: { fontSize: 36, fontWeight: "700", color: tw.gray900, marginBottom: 8 },
-  orderCount: { fontSize: 14, color: tw.gray600, marginBottom: 16 },
+  orderCount: { fontSize: 14, color: tw.gray600 },
   withdrawBtn: {
     width: "100%",
     paddingVertical: 12,
@@ -848,7 +848,7 @@ const styles = StyleSheet.create({
   downloadItem: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 8 },
   pdfIcon: { width: 24, height: 24, borderRadius: 6, backgroundColor: tw.red50, alignItems: "center", justifyContent: "center" },
   downloadText: { fontSize: 14, color: tw.gray700 },
-  modalPanel: { borderRadius: 8, maxWidth: 448 },
+  modalPanel: { borderRadius: 8 },
   modalHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 16 },
   modalTitle: { fontSize: 20, fontWeight: "700", color: tw.gray900 },
   modalClose: { padding: 4, borderRadius: 9999 },
@@ -867,7 +867,7 @@ const styles = StyleSheet.create({
   },
   amountError: { fontSize: 14, color: tw.red600, marginTop: 4 },
   modalActions: { flexDirection: "row", gap: 12 },
-  cancelBtn: { flex: 1, paddingHorizontal: 16, paddingVertical: 12, borderWidth: 1, borderColor: tw.gray300, borderRadius: 8, alignItems: "center" },
+  cancelBtn: { flex: 1, paddingHorizontal: 16, paddingVertical: 12, borderWidth: 1, borderColor: tw.gray300, borderRadius: 8, alignItems: "center", justifyContent: "center" },
   cancelText: { fontWeight: "500", color: tw.gray700, fontSize: 16 },
   submitBtn: {
     flex: 1,
@@ -879,5 +879,5 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 6,
   },
-  submitText: { fontWeight: "500", color: "#ffffff", fontSize: 16 },
+  submitText: { flexShrink: 1, textAlign: "center", fontWeight: "500", color: "#ffffff", fontSize: 16 },
 });

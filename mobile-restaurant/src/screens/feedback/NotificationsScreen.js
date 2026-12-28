@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { getOrders } from "../../api";
 import useNotificationInbox from "../../components/feedback/useNotificationInbox";
+import { shownOrderState } from "../../components/orders/orderState";
 import { useShellBottomInset } from "../../components/shell/BottomNavOrders";
 import { Text } from "../../components/ui";
 import { withProtected } from "../../navigation/Protected";
@@ -17,9 +18,9 @@ import { tw } from "../../theme/tokens";
 
 const DISMISSED_KEY = "restaurant_dismissed_notifications";
 
-const getStatusLabel = (status = "") => {
-  const normalized = String(status).toLowerCase();
-  if (normalized === "confirmed") return "New order received";
+const getStatusLabel = (order) => {
+  const normalized = shownOrderState(order);
+  if (normalized === "created" || normalized === "confirmed") return "New order received";
   if (normalized === "preparing") return "Order is preparing";
   if (normalized === "ready") return "Order is ready for pickup";
   if (normalized === "out_for_delivery") return "Order out for delivery";
@@ -91,7 +92,7 @@ function NotificationsScreen() {
         return {
           id,
           orderId: order.orderId || "N/A",
-          message: getStatusLabel(order.orderStatus || order.status),
+          message: getStatusLabel(order),
           timeValue: timestamp ? new Date(timestamp).getTime() : 0,
           time: timestamp ? formatTime(timestamp) : "N/A",
         };

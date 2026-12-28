@@ -6,6 +6,7 @@ import { useIsFocused } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { AppState } from "react-native";
 import { getOrders } from "../../api";
+import { useRestaurantEvents } from "../../context/RestaurantNotificationsContext";
 
 export const RESTAURANT_ORDERS_PAGE_SIZE = 30;
 
@@ -67,6 +68,11 @@ export default function usePaginatedRestaurantOrders({
     }, pollMs);
     return () => clearInterval(id);
   }, [enablePoll, pollMs, page, fetchOrders, isFocused]);
+
+  // Live updates show at once; the poll above only catches missed ones (web: restaurantOrderStatusUpdate).
+  useRestaurantEvents((e) => {
+    if (e.type === "status_update" || e.type === "orders_refresh") fetchOrders(page, { silent: true });
+  });
 
   const goToPage = (nextPage) => {
     setPage(() => {

@@ -26,6 +26,12 @@ const PAGES = {
   },
 };
 
+// The text written for restaurants (Admin, Restaurant tab); the general one when there is none.
+async function getLegalPage(key) {
+  const own = await getPage(`${key}_restaurant`);
+  return own?.data?.content ? own : getPage(key);
+}
+
 export default function LegalPageScreen({ pageKey }) {
   const page = PAGES[pageKey];
   const { colors } = useTheme();
@@ -36,7 +42,7 @@ export default function LegalPageScreen({ pageKey }) {
 
   useEffect(() => {
     let cancelled = false;
-    getPage(pageKey)
+    getLegalPage(pageKey)
       .then((res) => {
         if (cancelled || !res?.success) return;
         const payload = res?.data || {};

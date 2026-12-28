@@ -1,7 +1,6 @@
 // Root: fonts, providers, the root Stack (auth screens + the protected (app) group), Android back,
 // push wiring and the toaster.
 import {
-  Poppins_300Light,
   Poppins_400Regular,
   Poppins_500Medium,
   Poppins_600SemiBold,
@@ -73,12 +72,17 @@ function RootStack() {
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
-    Poppins_300Light,
     Poppins_400Regular,
     Poppins_500Medium,
     Poppins_600SemiBold,
     Poppins_700Bold,
     Poppins_800ExtraBold,
+    // Headings of the login, OTP and review pages, as on the website.
+    Outfit_800ExtraBold: require("../../assets/fonts/Outfit_800ExtraBold.ttf"),
+    // Only the public Help & Support page, as on the website.
+    Inter_400Regular: require("../../assets/fonts/Inter_400Regular.ttf"),
+    Inter_500Medium: require("../../assets/fonts/Inter_500Medium.ttf"),
+    Inter_700Bold: require("../../assets/fonts/Inter_700Bold.ttf"),
   });
   if (!fontsLoaded && !fontError) return null;
   return (

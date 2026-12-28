@@ -2,11 +2,13 @@
 // Same call API as web: toast(msg), toast.success/error/info/warning/loading(msg, {description, duration, id}),
 // toast.dismiss(id).
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Animated, Pressable, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CircleAlert, CircleCheck, Info, TriangleAlert } from "lucide-react-native";
 import { shadow } from "../../theme/tokens";
-import Text from "./Text";
+
+// sonner sets its own font stack on the web (ui-sans-serif, system-ui, ...): toasts use the phone's own
+// font, not the app's. Hence RN's Text here, with fontWeight working as usual.
 
 const listeners = new Set();
 let toasts = [];
@@ -118,6 +120,6 @@ const styles = StyleSheet.create({
   },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
   body: { flex: 1 },
-  title: { fontSize: 13, fontWeight: "500" },
-  desc: { fontSize: 13, marginTop: 2, opacity: 0.9 },
+  title: { fontSize: 13, lineHeight: 19.5, fontWeight: "500" },
+  desc: { fontSize: 13, lineHeight: 19.5, marginTop: 2, opacity: 0.9 },
 });

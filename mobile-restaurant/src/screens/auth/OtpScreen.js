@@ -11,6 +11,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Animated,
+  Keyboard,
   KeyboardAvoidingView,
   Pressable,
   ScrollView,
@@ -22,7 +23,7 @@ import { ScalePressable, Screen, Text, toast } from "../../components/ui";
 import { useAuth } from "../../context/AuthContext";
 import { goTo } from "../../navigation/back";
 import { useTheme } from "../../theme/ThemeContext";
-import { tw } from "../../theme/tokens";
+import { headingFont, tw } from "../../theme/tokens";
 
 // The backend sends 4-digit OTPs (otp.service generateOtpCode), like the web OTP.jsx.
 const OTP_LENGTH = 4;
@@ -81,6 +82,7 @@ export default function OtpScreen() {
       setIsLoading(true);
       try {
         const result = await verifyOtp({ phone, otp: code, isSignUp });
+        Keyboard.dismiss(); // Android keeps it open over the next page
 
         if (result.outcome === "needsRegistration") {
           router.replace("/onboarding");
@@ -296,7 +298,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginBottom: 24,
   },
-  title: { fontSize: 36, lineHeight: 40, fontWeight: "900", letterSpacing: -0.9, marginBottom: 12 },
+  title: { fontFamily: headingFont, fontSize: 36, lineHeight: 40, letterSpacing: -0.9, marginBottom: 12 },
   subtitle: { fontSize: 16, lineHeight: 24, fontWeight: "500", color: tw.gray500, textAlign: "center" },
   contact: { fontWeight: "700" },
   card: {

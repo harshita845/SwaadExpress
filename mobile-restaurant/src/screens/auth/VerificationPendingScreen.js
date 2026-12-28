@@ -10,7 +10,7 @@ import { useBranding } from "../../components/auth/useBranding";
 import { Screen, ScalePressable, Text } from "../../components/ui";
 import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../theme/ThemeContext";
-import { shadow, tw } from "../../theme/tokens";
+import { headingFont, shadow, tw } from "../../theme/tokens";
 
 const slate = {
   50: "#f8fafc",
@@ -204,7 +204,7 @@ const styles = StyleSheet.create({
   iconRejected: { backgroundColor: tw.red50, boxShadow: "0px 10px 15px -3px #ffe2e2, 0px 4px 6px -4px #ffe2e2" },
   textBlock: { marginBottom: 32, alignItems: "center" },
   kicker: { marginBottom: 12, fontSize: 12, fontWeight: "900", letterSpacing: 3.6, textAlign: "center" },
-  title: { fontSize: 30, lineHeight: 36, fontWeight: "900", color: slate[950], letterSpacing: -0.75, textAlign: "center" },
+  title: { fontFamily: headingFont, fontSize: 30, lineHeight: 36, color: slate[950], letterSpacing: -0.75, textAlign: "center" },
   body: { marginTop: 16, fontSize: 14, lineHeight: 23, fontWeight: "500", color: slate[500], textAlign: "center" },
   checking: { marginTop: 16, fontSize: 10, fontWeight: "700", letterSpacing: 2, color: slate[400], textAlign: "center" },
   reasonBox: {

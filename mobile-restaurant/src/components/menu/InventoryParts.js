@@ -559,7 +559,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 8,
   },
-  tabLabel: { fontSize: 14, fontWeight: "600" },
+  tabLabel: { fontSize: 14, lineHeight: 14, fontWeight: "600" },
   tabCount: { minWidth: 24, minHeight: 20, borderRadius: 9999, paddingHorizontal: 8, paddingVertical: 2, alignItems: "center", justifyContent: "center" },
   tabCountText: { fontSize: 12, fontWeight: "600" },
   toolsWrap: { paddingHorizontal: 16, paddingBottom: 16, backgroundColor: "rgba(243,245,248,0.95)" },
@@ -580,6 +580,7 @@ const styles = StyleSheet.create({
   searchIcon: { position: "absolute", left: 16, zIndex: 1 },
   searchInput: {
     height: 48,
+    paddingVertical: 0,
     borderRadius: 20,
     borderWidth: 1,
     paddingLeft: 44,
@@ -616,7 +617,7 @@ const styles = StyleSheet.create({
   chip: { flexDirection: "row", alignItems: "center", borderRadius: 9999, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 8 },
   chipText: { fontSize: 12, fontWeight: "600" },
   chipCount: { marginLeft: 8, minWidth: 20, borderRadius: 9999, paddingHorizontal: 6, paddingVertical: 2, alignItems: "center" },
-  chipCountText: { fontSize: 11, fontWeight: "600" },
+  chipCountText: { fontSize: 11, lineHeight: 14.67, fontWeight: "600" },
   catCard: {
     borderRadius: 30,
     borderWidth: 1,
@@ -627,7 +628,7 @@ const styles = StyleSheet.create({
   },
   catHeader: { backgroundColor: "#ffffff", paddingHorizontal: 24, paddingVertical: 20, flexDirection: "row", alignItems: "center", gap: 16 },
   catHeadInfo: { flex: 1, minWidth: 0 },
-  catTitleRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 12, marginBottom: 8 }, // gap-3 both ways
+  catTitleRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 12 }, // gap-3 both ways
   catName: { fontSize: 20, fontWeight: "900", color: pal.slate950, letterSpacing: -0.5 },
   // flex items-center gap-2 (no wrap): in the narrow column the chips shrink and their text wraps.
   catChips: { flexDirection: "row", alignItems: "center", gap: 8, maxWidth: "100%" },
@@ -673,7 +674,7 @@ const styles = StyleSheet.create({
   },
   itemImage: { width: "100%", height: "100%" },
   itemInfo: { flex: 1, minWidth: 0 },
-  itemName: { fontSize: 14, fontWeight: "900", color: pal.slate950, letterSpacing: -0.3, marginBottom: 6 },
+  itemName: { fontSize: 14, lineHeight: 17.5, fontWeight: "900", color: pal.slate950, letterSpacing: -0.35, marginBottom: 6 },
   itemChips: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6, marginBottom: 10 },
   itemChip: {
     flexDirection: "row",
@@ -689,7 +690,7 @@ const styles = StyleSheet.create({
   itemChipText: { fontSize: 9, fontWeight: "900", textTransform: "uppercase", letterSpacing: 0.45 },
   vegBox: { width: 10, height: 10, borderRadius: 2, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   vegDot: { width: 4, height: 4, borderRadius: 2 },
-  itemActions: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 4 },
+  itemActions: { flexDirection: "row", alignItems: "center", gap: 12 },
   itemStatus: { flexShrink: 1, fontSize: 9, fontWeight: "900", textTransform: "uppercase", letterSpacing: 0.9 },
   smallBtn: {
     flexDirection: "row",
@@ -796,8 +797,8 @@ const styles = StyleSheet.create({
   filterActions: { flexDirection: "row", gap: 12 },
   filterBtnAction: { flex: 1, paddingVertical: 12, borderRadius: 8, alignItems: "center" },
   filterClear: { borderWidth: 1, borderColor: pal.gray300 },
-  filterClearText: { fontSize: 14, fontWeight: "500", color: pal.gray900 },
-  filterApplyText: { fontSize: 14, fontWeight: "500", color: "#ffffff" },
+  filterClearText: { fontSize: 16, fontWeight: "500", color: pal.gray900 },
+  filterApplyText: { fontSize: 16, fontWeight: "500", color: "#ffffff" },
   jumpBackdrop: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(0,0,0,0.4)" },
   jumpPopup: {
     position: "absolute",
