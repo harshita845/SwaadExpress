@@ -1,5 +1,8 @@
 {
   "version": 2,
+  "git": {
+    "deploymentEnabled": false
+  },
   "functions": {
     "api/index.js": {
       "maxDuration": 60,
