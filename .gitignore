@@ -5,9 +5,8 @@ backups/
 *.dump
 
 
-# built APKs (large binaries, not tracked)
-releases/*.apk
-releases/*.aab
+# built apps, guides and pictures (large files, not tracked)
+releases/
 
 # upload keystore + credentials (never commit)
 keystores/
