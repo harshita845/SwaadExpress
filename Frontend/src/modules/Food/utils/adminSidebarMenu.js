@@ -34,6 +34,7 @@ export const adminSidebarMenu = [
         subItems: [
           { label: "Restaurant Inquiries", path: "/admin/food/inquiries/restaurant" },
           { label: "Delivery Inquiries", path: "/admin/food/inquiries/delivery" },
+          { label: "Seller Inquiries", path: "/admin/food/inquiries/seller" },
         ],
       },
     ],

@@ -213,6 +213,7 @@ export default function AdminSidebar({ isOpen = false, onClose, onCollapseChange
     if (l === "manage inquiry") return badges.totalInquiries || 0
     if (p.includes("inquiries/restaurant")) return badges.restaurantInquiries || 0
     if (p.includes("inquiries/delivery")) return badges.deliveryInquiries || 0
+    if (p.includes("inquiries/seller")) return badges.sellerInquiries || 0
 
     // HELP & SUPPORT
     if (p.includes("safety-emergency-reports")) return badges.safetyReports || 0

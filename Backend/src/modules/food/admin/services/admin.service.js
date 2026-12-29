@@ -5570,6 +5570,7 @@ export async function getSidebarBadges() {
             pendingRestaurantComplaints,
             newRestaurantInquiries,
             newDeliveryInquiries,
+            newSellerInquiries,
             recentCashDeposits
         ] = await Promise.all([
             FoodRestaurant.countDocuments({ status: 'pending' }),
@@ -5588,6 +5589,7 @@ export async function getSidebarBadges() {
             FoodSupportTicket.countDocuments({ status: 'open', restaurantId: { $exists: true } }),
             FoodPartnerInquiry.countDocuments({ type: 'restaurant', status: 'new' }),
             FoodPartnerInquiry.countDocuments({ type: 'delivery', status: 'new' }),
+            FoodPartnerInquiry.countDocuments({ type: 'seller', status: 'new' }),
             // Unseen cash deposits
             FoodDeliveryCashDeposit.countDocuments({
                 adminSeen: { $ne: true }
@@ -5611,7 +5613,8 @@ export async function getSidebarBadges() {
             restaurantComplaints: pendingRestaurantComplaints,
             restaurantInquiries: newRestaurantInquiries,
             deliveryInquiries: newDeliveryInquiries,
-            totalInquiries: newRestaurantInquiries + newDeliveryInquiries,
+            sellerInquiries: newSellerInquiries,
+            totalInquiries: newRestaurantInquiries + newDeliveryInquiries + newSellerInquiries,
             cashLimitSettlements: recentCashDeposits
         };
     } catch (error) {

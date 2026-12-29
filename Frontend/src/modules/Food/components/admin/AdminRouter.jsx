@@ -253,6 +253,7 @@ export default function AdminRouter() {
             <Route path="safety-emergency-reports" element={<SafetyEmergencyReports />} />
             <Route path="inquiries/restaurant" element={<PartnerInquiries key="restaurant" type="restaurant" />} />
             <Route path="inquiries/delivery" element={<PartnerInquiries key="delivery" type="delivery" />} />
+            <Route path="inquiries/seller" element={<PartnerInquiries key="seller" type="seller" />} />
             
             <Route path="customers" element={<Customers />} />
             <Route path="support-tickets" element={<SupportTickets />} />

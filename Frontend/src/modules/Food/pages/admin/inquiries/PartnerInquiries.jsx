@@ -3,10 +3,11 @@ import { Loader2, Search, StickyNote, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 import { adminAPI } from "@food/api"
 
-/** Admin > Manage Inquiry: forms sent from the restaurant / delivery landing pages. */
+/** Admin > Manage Inquiry: forms sent from the restaurant / delivery / seller landing pages. */
 const TITLES = {
   restaurant: { title: "Restaurant Inquiries", page: "/res/landingpage" },
   delivery: { title: "Delivery Inquiries", page: "/deli/landingpage" },
+  seller: { title: "Seller Inquiries", page: "/seller/landingpage" },
 }
 
 const STATUSES = [
@@ -132,7 +133,7 @@ export default function PartnerInquiries({ type = "restaurant" }) {
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder={type === "delivery" ? "Search name, mobile, city" : "Search name, mobile, city, restaurant"}
+            placeholder={type === "delivery" ? "Search name, mobile, city" : `Search name, mobile, city, ${type === "seller" ? "store" : "restaurant"}`}
             className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>
@@ -147,7 +148,7 @@ export default function PartnerInquiries({ type = "restaurant" }) {
                 <th className="px-4 py-3">Name</th>
                 <th className="px-4 py-3">Mobile</th>
                 <th className="px-4 py-3">City</th>
-                <th className="px-4 py-3">{type === "delivery" ? "Vehicle" : "Restaurant Name"}</th>
+                <th className="px-4 py-3">{type === "delivery" ? "Vehicle" : type === "seller" ? "Store Name" : "Restaurant Name"}</th>
                 <th className="px-4 py-3">Received</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3 text-right">Actions</th>
