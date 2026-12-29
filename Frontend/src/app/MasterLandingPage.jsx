@@ -83,9 +83,7 @@ export default function MasterLandingPage() {
       { title: "SwaadExpress User", url: "/food/user" },
       { title: "Quick Delivery", url: "/deli/landingpage" },
       { title: "Restaurant Onboarding", url: "/res/landingpage" },
-      { title: "Grocery Seller Partner", url: "/seller/landingpage" },
-      { title: "Feeding India", url: "#" },
-      { title: "Investor Relations", url: "#" }
+      { title: "Grocery Seller Partner", url: "/seller/landingpage" }
     ],
     col2Title: "For Restaurants",
     col2Items: [
@@ -103,8 +101,7 @@ export default function MasterLandingPage() {
       { title: "Privacy", url: "/profile/privacy" },
       { title: "Security", url: "/profile/terms" },
       { title: "Terms of Service", url: "/profile/terms" },
-      { title: "Help & Support", url: "/profile/support" },
-      { title: "Report a Fraud", url: "#" }
+      { title: "Help & Support", url: "/profile/support" }
     ]
   }
 
@@ -117,7 +114,7 @@ export default function MasterLandingPage() {
     if (url.startsWith("http://") || url.startsWith("https://")) {
       window.open(url, "_blank", "noopener,noreferrer")
     } else {
-      navigate(url)
+      navigate(url, { state: { backTo: "/" } }) // Help & Support leads back here
     }
   }
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { Link } from "react-router-dom"
+import { Link, useLocation } from "react-router-dom"
 import AnimatedPage from "@food/components/user/AnimatedPage"
 import { Button } from "@food/components/ui/button"
 import { Input } from "@food/components/ui/input"
@@ -10,6 +10,8 @@ import { toast } from "sonner"
 import { ArrowLeft, Building2, HelpCircle, ShoppingBag, ChevronRight } from "lucide-react"
 
 export default function Support() {
+  // Opened from the landing page, "back" leads there and not into the user app.
+  const backTo = useLocation().state?.backTo === "/" ? "/" : "/food/user/profile"
   const [step, setStep] = useState("pick")
   const [type, setType] = useState("")
   const [orders, setOrders] = useState([])
@@ -217,7 +219,7 @@ export default function Support() {
       <div className="max-w-md md:max-w-2xl lg:max-w-4xl xl:max-w-5xl mx-auto px-4 sm:px-6 md:px-8 lg:px-10 xl:px-12 py-4 sm:py-6 md:py-8 pb-20">
         <div className="mb-4">
           {step === "pick" ? (
-            <Link to="/food/user/profile">
+            <Link to={backTo}>
               <Button variant="ghost" size="icon" className="h-8 w-8 p-0">
                 <ArrowLeft className="h-5 w-5 text-black dark:text-white" />
               </Button>
