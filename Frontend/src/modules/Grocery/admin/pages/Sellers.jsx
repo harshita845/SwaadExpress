@@ -1,9 +1,9 @@
 import { Link, useNavigate } from "react-router-dom"
-import { Plus } from "lucide-react"
+import { Plus, Trash2 } from "lucide-react"
 import { adminApi } from "../../shared/api"
 import { useFilters, useQuery } from "../../shared/hooks"
 import { formatDate } from "../../shared/format"
-import { Button, Empty, ListCard, Page, Picture, Pill, SearchBox, Select, Tabs } from "../../shared/ui"
+import { Button, ConfirmButton, Empty, ListCard, Page, Picture, Pill, SearchBox, Select, Tabs } from "../../shared/ui"
 import { GROCERY_ADMIN as BASE, GROCERY_EVENT } from "../menu"
 
 export default function Sellers() {
@@ -28,6 +28,29 @@ export default function Sellers() {
           { title: "Delivers within", right: true, cell: (s) => `${s.serviceRadiusKm} km` },
           { title: "Joined", cell: (s) => formatDate(s.createdAt) },
           { title: "Status", cell: (s) => <span className="flex gap-1"><Pill status={s.status} />{!s.isActive && <Pill label="Switched off" tone="gray" />}{s.status === "approved" && s.isActive && !s.isOpen && <Pill label="Shop closed" tone="gray" />}</span> },
+          {
+            title: "",
+            right: true,
+            cell: (s) => (
+              <ConfirmButton
+                size="icon-sm"
+                variant="ghost"
+                danger
+                aria-label={`Delete ${s.shopName}`}
+                title={`Delete ${s.shopName}?`}
+                body="This permanently removes the shop, its staff, and its products. Sellers with existing orders cannot be deleted."
+                confirmLabel="Delete"
+                done="Seller deleted"
+                onConfirm={async () => {
+                  await adminApi.del(`/sellers/${s._id}`)
+                  query.reload()
+                  window.dispatchEvent(new Event(GROCERY_EVENT))
+                }}
+              >
+                <Trash2 />
+              </ConfirmButton>
+            ),
+          },
         ]}
       />
     </Page>

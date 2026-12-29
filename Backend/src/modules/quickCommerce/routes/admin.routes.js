@@ -39,6 +39,7 @@ adminRoutes.get('/sellers', h((req) => admin.listSellers(req.query)));
 adminRoutes.post('/sellers', created((req) => admin.createSeller(parse(s.sellerCreate, req.body), me(req))));
 adminRoutes.get('/sellers/:id', h((req) => admin.sellerDetail(req.params.id)));
 adminRoutes.patch('/sellers/:id', h((req) => admin.updateSeller(req.params.id, parse(s.sellerAdminUpdate, req.body))));
+adminRoutes.delete('/sellers/:id', h((req) => admin.deleteSeller(req.params.id)));
 adminRoutes.post('/sellers/:id/review', h((req) => admin.reviewSeller(req.params.id, parse(s.sellerReview, req.body), me(req))));
 adminRoutes.get('/sellers/:id/earnings', h((req) => seller.listEarnings(req.params.id, req.query)));
 adminRoutes.use('/sellers/:sellerId/pos', adminAsShop, posRoutes);

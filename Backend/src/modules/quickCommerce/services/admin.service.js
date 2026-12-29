@@ -1,8 +1,8 @@
-import { GrocerySeller, GrocerySellerWithdrawal } from '../models/seller.model.js';
+import { GrocerySeller, GrocerySellerStaff, GrocerySellerWithdrawal, GroceryStaffActivity, GroceryStaffCash } from '../models/seller.model.js';
 import { GroceryCheckout, GroceryOrder } from '../models/order.model.js';
-import { GroceryBrand, GroceryProduct } from '../models/catalog.model.js';
-import { GroceryReview, GroceryTicket } from '../models/customer.model.js';
-import { GroceryCampaignEntry } from '../models/marketing.model.js';
+import { GroceryBrand, GroceryProduct, GroceryStockMovement } from '../models/catalog.model.js';
+import { GroceryCart, GroceryNotification, GroceryReview, GroceryTicket } from '../models/customer.model.js';
+import { GroceryCampaign, GroceryCampaignEntry } from '../models/marketing.model.js';
 import { FoodDeliveryPartner } from '../../food/delivery/models/deliveryPartner.model.js';
 import { FoodUser } from '../../../core/users/user.model.js';
 import { getCapacityFullDeliveryPartnerIds } from '../../food/orders/services/order-dispatch.service.js';
@@ -65,6 +65,32 @@ export async function updateSeller(sellerId, { location, ...changes }) {
     }
     const set = { ...changes, ...(location ? { location: { type: 'Point', coordinates: [location.lng, location.lat] } } : {}) };
     return must(await GrocerySeller.findByIdAndUpdate(sellerId, { $set: set }, { new: true, runValidators: true }).select(HIDDEN).lean(), 'Seller');
+}
+
+export async function deleteSeller(sellerId) {
+    const seller = must(await GrocerySeller.findById(sellerId).select('_id').lean(), 'Seller');
+    const [hasOrders, hasWithdrawals] = await Promise.all([
+        GroceryOrder.exists({ sellerId: seller._id }),
+        GrocerySellerWithdrawal.exists({ sellerId: seller._id }),
+    ]);
+    if (hasOrders || hasWithdrawals) {
+        throw new ValidationError('This seller has orders or payouts and cannot be deleted. Switch the seller off instead.');
+    }
+    await Promise.all([
+        GrocerySeller.deleteOne({ _id: seller._id }),
+        GrocerySellerStaff.deleteMany({ sellerId: seller._id }),
+        GroceryStaffActivity.deleteMany({ sellerId: seller._id }),
+        GroceryStaffCash.deleteMany({ sellerId: seller._id }),
+        GroceryProduct.deleteMany({ sellerId: seller._id }),
+        GroceryStockMovement.deleteMany({ sellerId: seller._id }),
+        GroceryCampaignEntry.deleteMany({ sellerId: seller._id }),
+        GroceryCampaign.updateMany({ sellerIds: seller._id }, { $pull: { sellerIds: seller._id } }),
+        GroceryNotification.deleteMany({ ownerType: 'SELLER', ownerId: seller._id }),
+        GroceryReview.deleteMany({ sellerId: seller._id }),
+        GroceryTicket.deleteMany({ sellerId: seller._id }),
+        GroceryCart.updateMany({ 'items.sellerId': seller._id }, { $pull: { items: { sellerId: seller._id } } }),
+    ]);
+    return { deleted: true };
 }
 
 export async function reviewSeller(sellerId, { status, reason }, adminId) {
