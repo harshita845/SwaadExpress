@@ -59,6 +59,7 @@ adminRoutes.delete('/categories/:id', h((req) => catalog.deleteCategory(req.para
 adminRoutes.get('/brands', h((req) => products.listBrands({ ...req.query, all: 'true' })));
 adminRoutes.post('/brands', created((req) => admin.saveBrand(null, parse(s.brandNew, req.body))));
 adminRoutes.patch('/brands/:id', h((req) => admin.saveBrand(req.params.id, parse(s.brandEdit, req.body))));
+adminRoutes.delete('/brands/:id', h((req) => admin.deleteBrand(req.params.id)));
 
 adminRoutes.get('/products', h((req) => products.manageProducts({}, req.query)));
 adminRoutes.post('/products', created(async (req) => {

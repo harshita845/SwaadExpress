@@ -1,8 +1,8 @@
 import { useState } from "react"
-import { Pencil, Plus } from "lucide-react"
+import { Pencil, Plus, Trash2 } from "lucide-react"
 import { adminApi } from "../../shared/api"
 import { useAction, useFilters, useForm, useQuery } from "../../shared/hooks"
-import { Button, Empty, Field, FormModal, ListCard, Page, Picture, Pill, SearchBox, TextInput, Toggle, Uploader } from "../../shared/ui"
+import { Button, ConfirmButton, Empty, Field, FormModal, ListCard, Page, Picture, Pill, SearchBox, TextInput, Toggle, Uploader } from "../../shared/ui"
 
 function BrandForm({ brand, onClose, onSaved }) {
   const { busy, run } = useAction()
@@ -30,7 +30,31 @@ export default function Brands() {
           { title: "Brand", cell: (b) => <div className="flex items-center gap-3"><Picture src={b.logo} /><span className="font-semibold text-slate-900">{b.name}</span></div> },
           { title: "Added by", cell: (b) => (b.createdBySeller ? "Seller" : "Admin") },
           { title: "Status", cell: (b) => <Pill label={b.isActive ? "Shown" : "Hidden"} tone={b.isActive ? "green" : "gray"} /> },
-          { title: "", right: true, cell: (b) => <Button size="sm" variant="ghost" aria-label={`Edit ${b.name}`}><Pencil />Edit</Button> },
+          {
+            title: "",
+            right: true,
+            cell: (b) => (
+              <div className="inline-flex items-center gap-1">
+                <Button size="sm" variant="ghost" aria-label={`Edit ${b.name}`}><Pencil />Edit</Button>
+                <ConfirmButton
+                  size="icon-sm"
+                  variant="ghost"
+                  danger
+                  aria-label={`Delete ${b.name}`}
+                  title={`Delete ${b.name}?`}
+                  body="Only a brand with no active products can be deleted."
+                  confirmLabel="Delete"
+                  done="Brand deleted"
+                  onConfirm={async () => {
+                    await adminApi.del(`/brands/${b._id}`)
+                    query.reload()
+                  }}
+                >
+                  <Trash2 />
+                </ConfirmButton>
+              </div>
+            ),
+          },
         ]}
       />
       {editing && <BrandForm brand={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); query.reload() }} />}

@@ -2,7 +2,7 @@ import { GrocerySeller, GrocerySellerStaff, GrocerySellerWithdrawal, GroceryStaf
 import { GroceryCheckout, GroceryOrder } from '../models/order.model.js';
 import { GroceryBrand, GroceryProduct, GroceryStockMovement } from '../models/catalog.model.js';
 import { GroceryCart, GroceryNotification, GroceryReview, GroceryTicket } from '../models/customer.model.js';
-import { GroceryCampaign, GroceryCampaignEntry } from '../models/marketing.model.js';
+import { GroceryCampaign, GroceryCampaignEntry, GroceryHomeSection } from '../models/marketing.model.js';
 import { FoodDeliveryPartner } from '../../food/delivery/models/deliveryPartner.model.js';
 import { FoodUser } from '../../../core/users/user.model.js';
 import { getCapacityFullDeliveryPartnerIds } from '../../food/orders/services/order-dispatch.service.js';
@@ -277,6 +277,17 @@ export async function saveBrand(brandId, { name, ...rest }) {
     const before = must(await GroceryBrand.findByIdAndUpdate(brandId, { $set: fields }).lean(), 'Brand');
     if (name && name !== before.name) await GroceryProduct.updateMany({ brand: before.name }, { $set: { brand: name } });
     return { ...before, ...fields };
+}
+
+export async function deleteBrand(brandId) {
+    const brand = must(await GroceryBrand.findById(brandId).lean(), 'Brand');
+    const used = await GroceryProduct.exists({ isDeleted: false, brand: brand.name });
+    if (used) throw new ValidationError('Products still use this brand. Remove it from those products first, or hide the brand.');
+    await Promise.all([
+        GroceryBrand.deleteOne({ _id: brand._id }),
+        GroceryHomeSection.updateMany({ brandIds: brand._id }, { $pull: { brandIds: brand._id } }),
+    ]);
+    return { deleted: true };
 }
 
 export const campaignEntries = (campaignId, query) => listPage(GroceryCampaignEntry, { campaignId: oid(campaignId) }, query, {
