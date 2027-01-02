@@ -1,8 +1,9 @@
+import { useState } from "react"
 import { toast } from "sonner"
 import { ShopFields, shopValues } from "../../Grocery/shared/ShopForm"
 import { useAction, useForm } from "../../Grocery/shared/hooks"
 import { formatDate, toLocalInput, fromLocalInput } from "../../Grocery/shared/format"
-import { Button, Card, Field, Page, Pill, TextInput, Toggle } from "../../Grocery/shared/ui"
+import { Button, Card, Field, FormModal, Page, Pill, TextInput, Toggle } from "../../Grocery/shared/ui"
 import { sellerApi } from "../api"
 import { useSession } from "../session"
 
@@ -124,6 +125,27 @@ function Password() {
   )
 }
 
+function DeleteAccount() {
+  const { endSession } = useSession()
+  const [open, setOpen] = useState(false)
+  const [password, setPassword] = useState("")
+  const { busy, run } = useAction()
+  const remove = async () => {
+    if (await run(() => sellerApi.del("/account", { password }), { done: "Your account is deleted" })) endSession()
+  }
+  return (
+    <Card title="Delete account">
+      <p className="text-sm text-slate-600">Your shop, products, staff, counter bills, documents and bank details are removed for good. Past orders stay in SwaadExpress accounts without your name and number. Money you have already earned is sent to your saved bank account or UPI ID.</p>
+      <div className="mt-3 flex justify-end">
+        <Button variant="outline" className="text-red-700 hover:bg-red-50 hover:text-red-700" onClick={() => { setPassword(""); setOpen(true) }}>Delete account</Button>
+      </div>
+      <FormModal open={open} onClose={() => setOpen(false)} title="Delete your account?" subtitle="This cannot be undone." onSave={remove} saveLabel="Delete for good" danger busy={busy}>
+        <Field label="Your password" required><TextInput type="password" autoComplete="current-password" required maxLength={72} value={password} onChange={setPassword} autoFocus /></Field>
+      </FormModal>
+    </Card>
+  )
+}
+
 export default function Shop() {
   const { seller, isOwner, staff } = useSession()
   return (
@@ -132,6 +154,7 @@ export default function Shop() {
       <div className="grid lg:grid-cols-2 gap-4 items-start">
         {seller.status === "approved" && <Hours />}
         <Password />
+        {isOwner && <DeleteAccount />}
       </div>
     </Page>
   )

@@ -437,7 +437,6 @@ export default function RestaurantLogin() {
 
           <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto text-xs">
             {/* Direct Helpline Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div className="grid grid-cols-1 gap-2.5">
               <a
                 href={telHref(supportContact.supportPhone)}

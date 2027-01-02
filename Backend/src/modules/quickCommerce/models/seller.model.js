@@ -100,6 +100,8 @@ const sellerSchema = new Schema(
         /** Touched by every payout write, so two withdrawals for one seller cannot run at once. */
         payoutSeq: { type: Number, default: 0 },
         lastLoginAt: { type: Date, default: null },
+        /** Set once the account is deleted: the row then only ties old orders and payouts together. */
+        deletedAt: { type: Date, default: null },
     },
     { collection: 'grocery_sellers', timestamps: true },
 );

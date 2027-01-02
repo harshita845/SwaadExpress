@@ -47,7 +47,7 @@ export default function SellerDetail() {
   return (
     <Page
       back={`${BASE}/sellers`} title={s?.shopName || "Seller"} subtitle={s && `${s.ownerName}, joined ${formatDate(s.createdAt)}`}
-      actions={s && (
+      actions={s && !s.deletedAt && (
         <>
           {s.status !== "approved" && <ConfirmButton title={`Approve ${s.shopName}?`} body="The shop can then add products and take orders." done="Seller approved" onConfirm={() => act(adminApi.post(`/sellers/${id}/review`, { status: "approved" }))}>Approve</ConfirmButton>}
           {s.status === "pending" && <ConfirmButton variant="outline" danger title="Reject this application?" ask={{ label: "Reason, shown to the seller", required: true }} done="Application rejected" onConfirm={(reason) => act(adminApi.post(`/sellers/${id}/review`, { status: "rejected", reason }))}>Reject</ConfirmButton>}

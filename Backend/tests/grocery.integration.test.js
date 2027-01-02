@@ -867,3 +867,94 @@ test('an admin can delete a grocery order and detach linked records', opts, asyn
     assert.equal(ticket.orderId, null);
     await fails(404, 'DELETE', `/admin/orders/${orderId}`, { token: ctx.adminToken });
 });
+
+test('a seller deletes the account: unfinished orders first, owed money is paid out, old orders stay', opts, async () => {
+    const seller = await newSeller({ email: 'shop@example.com', gstin: 'GST1', documents: { idProof: '/uploads/id.png' } });
+    const other = await newSeller();
+    const product = await newProduct(seller, { price: 100, stock: 10 });
+    const otherProduct = await newProduct(other, { price: 100, stock: 10 });
+    const staff = await ok('POST', '/seller/staff', { token: seller.token, body: { name: 'Sunil', phone: nextPhone(), password: 'secret12', permissions: ['orders'] } });
+    const staffToken = sign({ userId: String(staff._id), role: 'SELLER_STAFF' });
+    await m.GroceryPosParty.create({ sellerId: seller.id, kind: 'customer', name: 'Walk in', phone: '9000000001' });
+    const session = await ok('POST', '/seller/auth/login', { body: { phone: seller.phone, password: 'secret12' } });
+    const remove = (body = { password: 'secret12' }, token = seller.token) => call('DELETE', '/seller/account', { token, body });
+
+    assert.equal((await remove({ password: 'wrong123' })).status, 400);
+    assert.equal((await remove(undefined, staffToken)).status, 403, 'staff cannot delete the shop');
+
+    const { user, orderId } = await buy(product, { quantity: 2 });
+    const running = await remove();
+    assert.equal(running.status, 409);
+    assert.match(running.message, /still running/);
+    await deliverOrder(orderId, seller, await newRider());
+    assert.match((await remove()).message, /can still return/);
+    await m.GroceryOrder.updateOne({ _id: orderId }, { $set: { sellerPayoutAt: new Date(0), 'return.status': 'disputed' } });
+    assert.match((await remove()).message, /return\(s\) are still open/);
+    await m.GroceryOrder.updateOne({ _id: orderId }, { $set: { 'return.status': 'none' } });
+
+    const bank = (await m.GrocerySeller.findById(seller.id).lean()).bank;
+    await m.GrocerySeller.updateOne({ _id: seller.id }, { $set: { bank: {} } });
+    assert.match((await remove()).message, /Add a bank account/);
+    await m.GrocerySeller.updateOne({ _id: seller.id }, { $set: { bank } });
+    assert.ok(await m.GrocerySellerStaff.exists({ sellerId: seller.id }), 'a refused request changes nothing');
+
+    const owed = (await ok('GET', '/seller/finance/balance', { token: seller.token })).available;
+    assert.ok(owed > 0);
+    const shopper = await newUser();
+    await addToCart(shopper, product, 1);
+    const both = await Promise.all([remove(), remove()]);
+    assert.equal(both.filter((r) => r.success).length, 1, JSON.stringify(both));
+    assert.equal(both.find((r) => r.success).data.finalPayout, owed);
+
+    // Nobody can go on using the shop, and nothing personal is left on its row.
+    assert.equal((await call('GET', '/seller/me', { token: seller.token })).status, 401);
+    assert.equal((await call('GET', '/seller/me', { token: staffToken })).status, 401);
+    assert.equal((await call('POST', '/seller/auth/login', { body: { phone: seller.phone, password: 'secret12' } })).success, false);
+    assert.equal(await mongoose.model('FoodRefreshToken').exists({ token: session.refreshToken }), null);
+    const row = await m.GrocerySeller.findById(seller.id).lean();
+    assert.equal(row.isActive, false);
+    assert.ok(row.deletedAt);
+    assert.ok(!JSON.stringify(row).match(new RegExp(`${seller.phone}|Meena|shop@|GST1|id\\.png`)), JSON.stringify(row));
+    for (const Model of [m.GrocerySellerStaff, m.GroceryProduct, m.GroceryPosParty]) assert.equal(await Model.countDocuments({ sellerId: seller.id }), 0);
+    assert.equal((await m.GroceryCart.findOne({ userId: shopper.id }).lean()).items.length, 0);
+    await addToCart(shopper, otherProduct, 1);
+
+    // The accounts still add up, and the last payout can be paid but not lost.
+    const record = await mongoose.model('AccountDeletion').findOne({ originalId: seller.id }).lean();
+    assert.equal(record.accountType, 'SELLER');
+    assert.equal(record.phone, seller.phone);
+    assert.equal(record.orderCount, 1);
+    assert.equal(record.financialSnapshot.pendingWithdrawals, owed);
+    const last = await m.GrocerySellerWithdrawal.findOne({ sellerId: seller.id }).lean();
+    assert.equal(last.amount, owed);
+    assert.equal(last.bank.upiId, 'shop@upi');
+    await fails(400, 'POST', `/admin/withdrawals/${last._id}/decide`, { token: ctx.adminToken, body: { status: 'rejected', note: 'no' } }, /only be paid/);
+    await ok('POST', `/admin/withdrawals/${last._id}/decide`, { token: ctx.adminToken, body: { status: 'approved', reference: 'UTR1' } });
+    const seen = await ok('GET', `/user/orders/${orderId}`, { token: user.token });
+    assert.equal(seen.seller.shopName, 'Deleted shop');
+    assert.equal(seen.seller.phone, '');
+    await ok('GET', `/admin/orders/${orderId}`, { token: ctx.adminToken });
+    await ok('GET', `/admin/sellers/${seller.id}`, { token: ctx.adminToken });
+    const list = await ok('GET', '/admin/sellers', { token: ctx.adminToken });
+    assert.ok(!list.items.some((s) => String(s._id) === String(seller.id)));
+    await fails(404, 'PATCH', `/admin/sellers/${seller.id}`, { token: ctx.adminToken, body: { isActive: true } });
+    await fails(404, 'DELETE', `/admin/sellers/${seller.id}`, { token: ctx.adminToken });
+    assert.ok(await m.GrocerySeller.create({ ownerName: 'Meena', shopName: 'New shop', phone: seller.phone, password: 'secret12', location: { type: 'Point', coordinates: [SHOP.lng, SHOP.lat] } }), 'the number is free again');
+});
+
+test('an admin deletes sellers: an unused shop leaves no row, and a checkout at the same moment is never stranded', opts, async () => {
+    const unused = await newSeller();
+    await newProduct(unused);
+    await ok('DELETE', `/admin/sellers/${unused.id}`, { token: ctx.adminToken });
+    assert.equal(await m.GrocerySeller.exists({ _id: unused.id }), null);
+
+    for (let i = 0; i < 6; i += 1) {
+        const seller = await newSeller();
+        const product = await newProduct(seller);
+        const user = await newUser();
+        await addToCart(user, product, 1);
+        const [bought, removed] = await Promise.all([order(user), call('DELETE', `/admin/sellers/${seller.id}`, { token: ctx.adminToken })]);
+        assert.notEqual(Boolean(bought.success), Boolean(removed.success), `${bought.message} / ${removed.message}`);
+        assert.equal(await m.GroceryOrder.countDocuments({ sellerId: seller.id }), bought.success ? 1 : 0);
+    }
+});

@@ -356,14 +356,14 @@ export function Modal({ open, onClose, title, subtitle, children, footer, wide =
 }
 
 /** A form in a window. `onSave` returns false to keep it open. */
-export function FormModal({ open, onClose, title, subtitle, onSave, saveLabel = "Save", wide, busy, children }) {
+export function FormModal({ open, onClose, title, subtitle, onSave, saveLabel = "Save", wide, busy, danger, children }) {
   return (
     <Modal open={open} onClose={onClose} title={title} subtitle={subtitle} wide={wide}>
       <form onSubmit={(e) => { e.preventDefault(); onSave() }} className="space-y-4">
         {children}
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button type="submit" busy={busy}>{saveLabel}</Button>
+          <Button type="submit" variant={danger ? "destructive" : "default"} busy={busy}>{saveLabel}</Button>
         </div>
       </form>
     </Modal>

@@ -4,6 +4,7 @@ import { removeFirebaseDeviceToken, removeOwnerPushDevice, upsertFirebaseDeviceT
 import { approvedOnly, can, ownerOnly, sellerAuth } from '../middleware/access.js';
 import * as auth from '../services/sellerAuth.service.js';
 import * as seller from '../services/seller.service.js';
+import { deleteOwnAccount } from '../services/sellerDelete.service.js';
 import * as products from '../services/product.service.js';
 import * as orders from '../services/order.service.js';
 import * as returns from '../services/return.service.js';
@@ -34,6 +35,7 @@ sellerRoutes.get('/me', h(async (req) => ({
 sellerRoutes.patch('/me', ownerOnly, h((req) => seller.updateProfile(id(req), parse(s.sellerProfile, req.body))));
 sellerRoutes.patch('/me/availability', can('orders'), h((req) => seller.updateProfile(id(req), parse(s.sellerAvailability, req.body))));
 sellerRoutes.post('/auth/change-password', authRateLimiter, h((req) => auth.changePassword(req.shop, parse(s.passwordChange, req.body))));
+sellerRoutes.delete('/account', ownerOnly, authRateLimiter, h((req) => deleteOwnAccount(id(req), parse(s.accountDelete, req.body))));
 const device = (req) => {
     const { token, platform, deviceId, nativeAlert } = parse(s.pushToken, req.body);
     return { ownerType: 'SELLER', ownerId: String(id(req)), token, platform, deviceId, nativeAlert };

@@ -232,7 +232,7 @@ export async function listUserOrders(userId, { items, ...page }) {
 export async function getUserOrder(userId, orderId) {
     const order = must(
         await GroceryOrder.findOne({ _id: orderId, userId }).select('+dropOtp +return.otp')
-            .populate('sellerId', 'shopName logo phone location address')
+            .populate('sellerId', 'shopName logo phone location address deletedAt')
             .populate('dispatch.deliveryPartnerId', RIDER_FIELDS)
             .populate('return.dispatch.deliveryPartnerId', RIDER_FIELDS)
             .lean(),
@@ -248,7 +248,7 @@ export async function getUserOrder(userId, orderId) {
         _id: order._id, orderNumber: order.orderNumber, checkoutId: order.checkoutId, status: order.status, statusHistory: order.statusHistory,
         createdAt: order.createdAt, acceptBy: order.sellerDeadlineAt, deliveredAt: order.deliveredAt, cancelReason: order.cancelReason, cancelledBy: order.cancelledBy,
         etaLabel: settings.etaLabel,
-        seller: { _id: order.sellerId._id, shopName: order.sellerId.shopName, logo: order.sellerId.logo, phone: order.sellerId.phone, location: order.sellerId.location },
+        seller: { _id: order.sellerId._id, shopName: order.sellerId.shopName, logo: order.sellerId.logo, phone: order.sellerId.deletedAt ? '' : order.sellerId.phone, location: order.sellerId.deletedAt ? null : order.sellerId.location },
         address: order.address, instructions: order.instructions, pricing: order.pricing, payment: order.payment, refundedAmount: order.refundedAmount,
         items: order.items.map(({ commission, sellerEarning, ...item }) => ({ ...item, canReview: order.status === DELIVERED && !done.has(String(item.productId)) })),
         rider: riderOnTheWay ? riderView(order.dispatch.deliveryPartnerId) : null,

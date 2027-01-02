@@ -64,6 +64,12 @@ export function SessionProvider({ children }) {
     await clearTokens();
     setSession(OUT);
   }, []);
+  /** The account was deleted: its login and push entry are already gone on the server. */
+  const endSession = useCallback(async () => {
+    releaseRing();
+    await clearTokens();
+    setSession(OUT);
+  }, []);
   const setSeller = useCallback((seller) => setSession((s) => ({ ...s, seller })), []);
 
   useEffect(() => {
@@ -105,7 +111,7 @@ export function SessionProvider({ children }) {
 
   const value = useMemo(() => {
     const can = (permission) => session.permissions.includes(permission);
-    return { ...session, problem, isOwner: session.role === OWNER, isApproved: session.seller?.status === "approved", can, signIn, signOut, setSeller, reload };
-  }, [session, problem, signIn, signOut, setSeller, reload]);
+    return { ...session, problem, isOwner: session.role === OWNER, isApproved: session.seller?.status === "approved", can, signIn, signOut, endSession, setSeller, reload };
+  }, [session, problem, signIn, signOut, endSession, setSeller, reload]);
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

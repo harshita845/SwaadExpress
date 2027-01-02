@@ -620,14 +620,14 @@ export function Modal({ open, onClose, title, subtitle, children, footer, wide =
 }
 
 /** A form in a window. `onSave` returns false to keep it open. */
-export function FormModal({ open, onClose, title, subtitle, onSave, saveLabel = "Save", wide, busy, children }) {
+export function FormModal({ open, onClose, title, subtitle, onSave, saveLabel = "Save", wide, busy, danger, children }) {
   return (
     <Modal open={open} onClose={onClose} title={title} subtitle={subtitle} wide={wide}>
       <Form onSubmit={onSave}>
         {children}
         <View style={styles.formButtons}>
           <Button variant="outline" onPress={onClose}>Cancel</Button>
-          <Button submit busy={busy}>{saveLabel}</Button>
+          <Button submit variant={danger ? "destructive" : "default"} busy={busy}>{saveLabel}</Button>
         </View>
       </Form>
     </Modal>

@@ -1,13 +1,14 @@
 // Seller/pages/Shop.jsx. The web's sticky "Save details" button stays at the bottom of the screen.
+import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { sellerApi } from "../api/seller";
 import { shopValues, ShopFields } from "../components/ShopForm";
 import { formatDate, fromLocalInput, toLocalInput } from "../lib/format";
 import { useAction, useForm } from "../lib/hooks";
 import { useSession } from "../session";
-import { Button, Card, Field, Form, Grid, Page, Pill, Text, TextInput, toast, Toggle } from "../ui";
+import { Button, Card, Field, Form, FormModal, Grid, Page, Pill, Text, TextInput, toast, Toggle } from "../ui";
 import { DateInput } from "../ui/inputs";
-import { colors, gold, shadowLg, slate } from "../ui/theme";
+import { colors, gold, red, shadowLg, slate } from "../ui/theme";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -108,6 +109,27 @@ function Password() {
   );
 }
 
+function DeleteAccount() {
+  const { endSession } = useSession();
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState("");
+  const { busy, run } = useAction();
+  const remove = async () => {
+    if (await run(() => sellerApi.del("/account", { password }), { done: "Your account is deleted" })) await endSession();
+  };
+  return (
+    <Card title="Delete account">
+      <Text size={14} color={slate[600]}>Your shop, products, staff, counter bills, documents and bank details are removed for good. Past orders stay in SwaadExpress accounts without your name and number. Money you have already earned is sent to your saved bank account or UPI ID.</Text>
+      <View style={{ alignItems: "flex-end", marginTop: 12 }}>
+        <Button variant="outline" color={red[700]} onPress={() => { setPassword(""); setOpen(true); }}>Delete account</Button>
+      </View>
+      <FormModal open={open} onClose={() => setOpen(false)} title="Delete your account?" subtitle="This cannot be undone." onSave={remove} saveLabel="Delete for good" danger busy={busy}>
+        <Field label="Your password" required><TextInput type="password" required maxLength={72} value={password} onChange={setPassword} autoFocus /></Field>
+      </FormModal>
+    </Card>
+  );
+}
+
 export default function Shop() {
   const { seller, setSeller, isOwner, staff } = useSession();
   const form = useForm(() => shopValues(seller));
@@ -134,6 +156,7 @@ export default function Shop() {
       {isOwner ? <ShopFields form={form} /> : null}
       {seller.status === "approved" ? <Hours /> : null}
       <Password />
+      {isOwner ? <DeleteAccount /> : null}
     </Page>
   );
   if (!isOwner) return page(null);

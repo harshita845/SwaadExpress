@@ -9,7 +9,7 @@ const accountDeletionSchema = new mongoose.Schema(
     {
         accountType: {
             type: String,
-            enum: ['USER', 'DELIVERY_PARTNER', 'RESTAURANT'],
+            enum: ['USER', 'DELIVERY_PARTNER', 'RESTAURANT', 'SELLER'],
             required: true,
             index: true
         },

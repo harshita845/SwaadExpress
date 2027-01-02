@@ -38,7 +38,7 @@ export default function Sellers() {
                 danger
                 aria-label={`Delete ${s.shopName}`}
                 title={`Delete ${s.shopName}?`}
-                body="This permanently removes the shop, its staff, and its products. Sellers with existing orders cannot be deleted."
+                body="This removes the shop, its staff, products, counter bills and personal details for good. Past orders and payouts stay in your accounts as &quot;Deleted shop&quot;. Running orders, open returns and the return period must be over. Money still owed is added to Seller Payouts."
                 confirmLabel="Delete"
                 done="Seller deleted"
                 onConfirm={async () => {

@@ -28,13 +28,13 @@ module.exports = {
     owner: "harshita412",
     slug: "swaadexpress-seller",
     scheme: "swaadexpress-seller",
-    version: "1.0.5",
+    version: "1.0.6",
     orientation: "portrait",
     icon: "./assets/icon.png",
     userInterfaceStyle: "light",
     android: {
       package: ANDROID_PACKAGE,
-      versionCode: 6,
+      versionCode: 7,
       adaptiveIcon: {
         foregroundImage: "./assets/android-icon-foreground.png",
         backgroundImage: "./assets/android-icon-background.png",

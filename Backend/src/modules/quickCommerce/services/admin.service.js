@@ -1,8 +1,8 @@
-import { GrocerySeller, GrocerySellerStaff, GrocerySellerWithdrawal, GroceryStaffActivity, GroceryStaffCash } from '../models/seller.model.js';
+import { GrocerySeller, GrocerySellerWithdrawal } from '../models/seller.model.js';
 import { GroceryCheckout, GroceryOrder } from '../models/order.model.js';
-import { GroceryBrand, GroceryProduct, GroceryStockMovement } from '../models/catalog.model.js';
-import { GroceryCart, GroceryNotification, GroceryReview, GroceryTicket } from '../models/customer.model.js';
-import { GroceryCampaign, GroceryCampaignEntry, GroceryHomeSection } from '../models/marketing.model.js';
+import { GroceryBrand, GroceryProduct } from '../models/catalog.model.js';
+import { GroceryReview, GroceryTicket } from '../models/customer.model.js';
+import { GroceryCampaignEntry, GroceryHomeSection } from '../models/marketing.model.js';
 import { FoodDeliveryPartner } from '../../food/delivery/models/deliveryPartner.model.js';
 import { FoodUser } from '../../../core/users/user.model.js';
 import { getCapacityFullDeliveryPartnerIds } from '../../food/orders/services/order-dispatch.service.js';
@@ -23,7 +23,7 @@ import { notify } from './notify.service.js';
 const HIDDEN = '-fcmTokens -fcmTokenMobile -pushDevices -payoutSeq';
 
 export function listSellers(query) {
-    const filter = {};
+    const filter = { deletedAt: null };
     if (query.status) filter.status = String(query.status);
     if (query.isActive) filter.isActive = query.isActive === 'true';
     if (query.ids) filter._id = { $in: idList(query.ids) };
@@ -64,38 +64,12 @@ export async function updateSeller(sellerId, { location, ...changes }) {
         }
     }
     const set = { ...changes, ...(location ? { location: { type: 'Point', coordinates: [location.lng, location.lat] } } : {}) };
-    return must(await GrocerySeller.findByIdAndUpdate(sellerId, { $set: set }, { new: true, runValidators: true }).select(HIDDEN).lean(), 'Seller');
-}
-
-export async function deleteSeller(sellerId) {
-    const seller = must(await GrocerySeller.findById(sellerId).select('_id').lean(), 'Seller');
-    const [hasOrders, hasWithdrawals] = await Promise.all([
-        GroceryOrder.exists({ sellerId: seller._id }),
-        GrocerySellerWithdrawal.exists({ sellerId: seller._id }),
-    ]);
-    if (hasOrders || hasWithdrawals) {
-        throw new ValidationError('This seller has orders or payouts and cannot be deleted. Switch the seller off instead.');
-    }
-    await Promise.all([
-        GrocerySeller.deleteOne({ _id: seller._id }),
-        GrocerySellerStaff.deleteMany({ sellerId: seller._id }),
-        GroceryStaffActivity.deleteMany({ sellerId: seller._id }),
-        GroceryStaffCash.deleteMany({ sellerId: seller._id }),
-        GroceryProduct.deleteMany({ sellerId: seller._id }),
-        GroceryStockMovement.deleteMany({ sellerId: seller._id }),
-        GroceryCampaignEntry.deleteMany({ sellerId: seller._id }),
-        GroceryCampaign.updateMany({ sellerIds: seller._id }, { $pull: { sellerIds: seller._id } }),
-        GroceryNotification.deleteMany({ ownerType: 'SELLER', ownerId: seller._id }),
-        GroceryReview.deleteMany({ sellerId: seller._id }),
-        GroceryTicket.deleteMany({ sellerId: seller._id }),
-        GroceryCart.updateMany({ 'items.sellerId': seller._id }, { $pull: { items: { sellerId: seller._id } } }),
-    ]);
-    return { deleted: true };
+    return must(await GrocerySeller.findOneAndUpdate({ _id: sellerId, deletedAt: null }, { $set: set }, { new: true, runValidators: true }).select(HIDDEN).lean(), 'Seller');
 }
 
 export async function reviewSeller(sellerId, { status, reason }, adminId) {
     if (status === 'rejected' && !reason) throw new ValidationError('Tell the seller why');
-    const seller = must(await GrocerySeller.findByIdAndUpdate(sellerId, {
+    const seller = must(await GrocerySeller.findOneAndUpdate({ _id: sellerId, deletedAt: null }, {
         $set: { status, rejectionReason: status === 'rejected' ? reason : '', reviewedAt: new Date(), reviewedBy: adminId },
     }, { new: true }).select(HIDDEN).lean(), 'Seller');
     await notify({
@@ -107,6 +81,13 @@ export async function reviewSeller(sellerId, { status, reason }, adminId) {
 
 export async function processWithdrawal(withdrawalId, { status, reference, note }, adminId) {
     if (status === 'approved' && !reference) throw new ValidationError('Enter the payment reference');
+    if (status === 'rejected') {
+        // A refused amount goes back to the shop's balance, and a deleted shop has none to ask from again.
+        const asked = await GrocerySellerWithdrawal.findById(withdrawalId).select('sellerId').lean();
+        if (asked && await GrocerySeller.exists({ _id: asked.sellerId, deletedAt: { $ne: null } })) {
+            throw new ValidationError('This shop deleted its account, so this is its last payout. It can only be paid');
+        }
+    }
     const row = await GrocerySellerWithdrawal.findOneAndUpdate(
         { _id: withdrawalId, status: 'pending' },
         { $set: { status, reference: reference || '', note: note || '', processedBy: adminId, processedAt: new Date() } },
@@ -219,7 +200,7 @@ export async function salesReport(query) {
 export async function waiting() {
     const [products, sellers, withdrawals, reviews, tickets, returns, unassigned] = await Promise.all([
         GroceryProduct.countDocuments({ isDeleted: false, approvalStatus: 'pending' }),
-        GrocerySeller.countDocuments({ status: 'pending' }),
+        GrocerySeller.countDocuments({ status: 'pending', deletedAt: null }),
         GrocerySellerWithdrawal.aggregate([{ $match: { status: 'pending' } }, { $group: { _id: null, count: { $sum: 1 }, amount: { $sum: '$amount' } } }]),
         GroceryReview.countDocuments({ status: 'pending' }),
         GroceryTicket.countDocuments({ status: { $ne: 'closed' } }),
@@ -237,7 +218,7 @@ export async function dashboard(query) {
         salesReport(query),
         GroceryOrder.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
         GroceryOrder.countDocuments({ createdAt: { $gte: today }, status: { $ne: ORDER_STATUS.PAYMENT_PENDING } }),
-        GrocerySeller.countDocuments({ status: 'approved' }),
+        GrocerySeller.countDocuments({ status: 'approved', deletedAt: null }),
         GroceryProduct.countDocuments({ isDeleted: false }),
         waiting(),
         GroceryOrder.find({ status: { $ne: ORDER_STATUS.PAYMENT_PENDING } }).sort({ createdAt: -1 }).limit(10)

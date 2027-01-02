@@ -1,5 +1,5 @@
 // Public "delete your account" page for the Google Play account-deletion requirement.
-// Linked from the Play Console for all three apps: /delete-account
+// Linked from the Play Console for all four apps: /delete-account
 const SUPPORT_EMAIL = "care.swaadexpress@gmail.com"
 
 const APPS = [
@@ -15,6 +15,10 @@ const APPS = [
     name: "SwaadExpress Delivery",
     steps: ["Open the app and log in", "Tap Profile", "Tap Delete Account and confirm"],
   },
+  {
+    name: "SwaadExpress Seller",
+    steps: ["Open the app and log in as the shop owner", "Open Shop and scroll to Delete account", "Tap Delete account, enter your password and confirm"],
+  },
 ]
 
 export default function DeleteAccountPage() {
@@ -24,7 +28,7 @@ export default function DeleteAccountPage() {
         <h1 className="text-2xl font-bold text-gray-900">Delete your SwaadExpress account</h1>
         <p className="mt-3 text-gray-600">
           You can delete your SwaadExpress account and its data at any time, from inside the app or by email.
-          This applies to the SwaadExpress customer, Restaurant and Delivery apps.
+          This applies to the SwaadExpress customer, Restaurant, Delivery and Seller apps.
         </p>
 
         <h2 className="mt-8 text-lg font-semibold text-gray-900">Delete from the app</h2>
@@ -46,7 +50,7 @@ export default function DeleteAccountPage() {
             {SUPPORT_EMAIL}
           </a>{" "}
           from any address with the subject "Delete my account". Include the mobile number registered on
-          your account and which app it is (customer, Restaurant or Delivery). We will confirm by phone or
+          your account and which app it is (customer, Restaurant, Delivery or Seller). We will confirm by phone or
           SMS and delete the account within 7 working days.
         </p>
 
@@ -54,6 +58,7 @@ export default function DeleteAccountPage() {
         <ul className="mt-2 list-disc list-inside text-gray-600 space-y-1">
           <li>Deleted: your profile, saved addresses, photos, uploaded documents, bank details, support tickets and notification tokens.</li>
           <li>Anonymised: past orders and payments stay in our accounts, but your name, phone and email are removed from them.</li>
+          <li>Shops: running orders, open returns and the return period of recent orders must be over first. Earned money is still paid out, so the payout records keep the bank details it was sent to.</li>
           <li>Kept: a deletion record (name, phone number, number and value of orders, any pending refund or balance) so that refunds, payouts and tax audits can still be settled, for as long as Indian tax and accounting law requires.</li>
         </ul>
 

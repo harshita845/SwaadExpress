@@ -57,6 +57,7 @@ export const sellerRegister = newShop.extend({ otp });
 export const sellerCreate = newShop;
 export const sellerLogin = z.object({ phone: t.phone, password: z.string().min(1).max(72) });
 export const sellerReset = z.object({ phone: t.phone, otp, password });
+export const accountDelete = z.object({ password: z.string().min(1).max(72) });
 export const passwordChange = z.object({ currentPassword: z.string().min(1).max(72), newPassword: password });
 export const sellerProfile = z.object(shopFields).partial();
 export const sellerAdminUpdate = z.object({ ...shopFields, phone: t.phone, isActive: bool }).partial();
