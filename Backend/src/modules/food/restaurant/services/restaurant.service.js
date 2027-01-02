@@ -1186,8 +1186,12 @@ export const updateRestaurantProfile = async (restaurantId, body = {}) => {
         reason = 'Restaurant Name Change';
     }
 
-    update.pendingUpdateReason = reason;
-    update.status = 'pending';
+    // A new logo alone needs no approval: an approved restaurant stays visible to customers.
+    const needsReview = currentRestaurant.status !== 'approved' || updatedFields.some((f) => f !== 'profileImage');
+    if (needsReview) {
+        update.pendingUpdateReason = reason;
+        update.status = 'pending';
+    }
 
     try {
         const doc = await FoodRestaurant.findByIdAndUpdate(
@@ -1252,7 +1256,7 @@ export const updateRestaurantProfile = async (restaurantId, body = {}) => {
             }
         ).lean();
 
-        if (currentRestaurant.status !== 'pending') {
+        if (needsReview && currentRestaurant.status !== 'pending') {
             const restaurantNameForNotification =
                 update.restaurantName || currentRestaurant.restaurantName || doc?.restaurantName;
             void notifyAdminsAboutRestaurantProfileReview(restaurantId, restaurantNameForNotification);
@@ -1272,31 +1276,22 @@ export const uploadRestaurantProfileImage = async (restaurantId, file) => {
     if (!file?.buffer) throw new ValidationError('Image file is required');
 
     const currentRestaurant = await FoodRestaurant.findById(restaurantId)
-        .select('restaurantName status')
+        .select('restaurantName')
         .lean();
     if (!currentRestaurant) throw new ValidationError('Restaurant not found');
 
     const url = await uploadRestaurantImage(file.buffer);
-    const doc = await FoodRestaurant.findByIdAndUpdate(
-        restaurantId,
-        {
-            $set: {
-                profileImage: url,
-                status: 'pending'
-            },
-            $unset: {
-                rejectedAt: 1,
-                rejectionReason: 1
-            }
-        },
-        { new: true, projection: 'profileImage coverImages restaurantName cuisines location menuImages addressLine1 addressLine2 area city state pincode landmark ownerName ownerEmail ownerPhone primaryContactNumber pureVegRestaurant openingTime closingTime openDays status approvedAt pendingUpdateReason createdAt updatedAt' }
-    ).lean();
+    const saved = await FoodRestaurant.updateOne({ _id: restaurantId }, { $set: { profileImage: url } });
+    if (!saved.matchedCount) throw new ValidationError('Restaurant not found');
 
-    if (!doc) throw new ValidationError('Restaurant not found');
-
-    if (currentRestaurant.status !== 'pending') {
-        void notifyAdminsAboutRestaurantProfileReview(restaurantId, currentRestaurant.restaurantName || doc.restaurantName);
-    }
+    // A new logo needs no approval: an approved restaurant stays visible to customers, a new one keeps
+    // waiting. Only a rejected one goes back to the admin. The status is checked as it is now, because
+    // the admin may have decided while the picture was uploading.
+    const sentBack = await FoodRestaurant.updateOne(
+        { _id: restaurantId, status: 'rejected' },
+        { $set: { status: 'pending', pendingUpdateReason: 'Photo/Banner Update' }, $unset: { rejectedAt: 1, rejectionReason: 1 } }
+    );
+    if (sentBack.modifiedCount) void notifyAdminsAboutRestaurantProfileReview(restaurantId, currentRestaurant.restaurantName);
 
     return { profileImage: { url } };
 };

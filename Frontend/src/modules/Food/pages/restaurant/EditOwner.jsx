@@ -440,6 +440,18 @@ export default function EditOwner() {
         }
       }
 
+      // Only the photo changed: it is saved already and needs no approval, so the details are not sent again.
+      const details = (data) => JSON.stringify({ ...data, photo: null })
+      if (profileImageFile && details(formData) === details(ownerData)) {
+        window.dispatchEvent(new Event("ownerDataUpdated"))
+        toast.success("Photo updated")
+        setOwnerData({ ...formData })
+        setProfileImageFile(null)
+        setHasChanges(false)
+        setTimeout(() => goBack(), 1500)
+        return
+      }
+
       // Update owner details in backend
       const updatePayload = {
         ownerName: formData.name.trim(),

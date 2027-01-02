@@ -80,7 +80,7 @@ export function updateAcceptingOrders(isAcceptingOrders) {
     .then(cacheCurrent);
 }
 
-// POST /food/restaurant/profile/profile-image, multipart "file" -> data.profileImage.url. Status becomes "pending".
+// POST /food/restaurant/profile/profile-image, multipart "file" -> data.profileImage.url. An approved restaurant stays approved.
 export function uploadProfileImage(file) {
   if (!file) return Promise.reject(new Error("File is required"));
   return api.post("/food/restaurant/profile/profile-image", buildFormData({ file: toUploadFile(file) }), {
